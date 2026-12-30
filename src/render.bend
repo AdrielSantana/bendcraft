@@ -611,30 +611,28 @@ def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<
 # coordinates plus 64 and the corner's remainders (fm, Cam.far). A far
 # cell is solid under its column's solid top (World.far_solid_top) and in
 # its canopy.
-def far_solid(+y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
-  (w, +word) = r
-  (w, (y < Util.u2f(World.far_solid_top(word)) : F32)
-    || ((y >= Util.u2f(World.field(word, 10n)) : F32) && (y < Util.u2f(World.field(word, 15n)) : F32)))
+def far_solid(+y: F32, +word: U32) -> Bool:
+  (y < Util.u2f(World.far_solid_top(word)) : F32)
+    || ((y >= Util.u2f(World.field(word, 10n)) : F32) && (y < Util.u2f(World.field(word, 15n)) : F32))
 
-def cell_solid(far: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & Bool:
-  match far:
-    case False{}:
-      World.solid(w, base, x, y, z)
-    case True{}:
-      far_solid(y, Array.get(U32, w, World.far_at(Util.f2u((x + 320.0 + Util.u2f((fm / 256 : U32)) : F32)),
-        Util.f2u((z + 320.0 + Util.u2f((fm % 256 : U32)) : F32)))))
+def solid_word(+far: Bool, +y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
+  (w, +word) = r
+  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < 32.0 : F32) && Util.on(word, U32.shln(1, U32.to_nat(Util.f2u(y))))))
 
 # a cell past the window's side is the far map's, for a block near it too
 def solid_in(distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & Bool:
-  cell_solid(distant || Bool.not(inside(128.0, x, z)), w, base, fm, x, y, z)
+  +far = distant || Bool.not(inside(128.0, x, z))
+  solid_word(far, y, Array.get(U32, w, Bool.pick(U32, far,
+    World.far_at(Util.f2u((x + 320.0 + Util.u2f((fm / 256 : U32)) : F32)), Util.f2u((z + 320.0 + Util.u2f((fm % 256 : U32)) : F32))),
+    World.col_at(base, Util.f2u(x), Util.f2u(z)))))
 
 # the word that holds the block's type: the window's, or the far column's own
-def type_of(distant: Bool, w: Array<U32>, +base: U32, +word: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<U32> & U32:
-  match distant:
-    case False{}:
-      type_word(w, base, hx, hy, hz)
-    case True{}:
-      (w, word)
+def type_fin(+distant: Bool, +word: U32, r: Array<U32> & U32) -> Array<U32> & U32:
+  (w, own) = r
+  (w, Bool.pick(U32, distant, word, own))
+
+def type_of(+distant: Bool, w: Array<U32>, +base: U32, +word: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<U32> & U32:
+  type_fin(distant, word, type_word(w, base, hx, hy, hz))
 
 # the shadow: a glance over 23 cells towards the sun from a hair before the
 # face, the far walk for a far block and past the window's side, to where

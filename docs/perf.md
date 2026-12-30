@@ -182,6 +182,12 @@ grass's three walks of up to 64.
     now a record (`Render.Met`) that one copy shades. The program is 40%
     smaller, its build 8 s and not 23, and the picture the same: 7.53 → 7.55 ms
     at 735×462, 21.2 → 21.4 at 1470×924, which 35 took back.
+- **35. A cell's word read once, whichever map holds it** — kept
+    (2026-12-30). Each of the eight cells round a face asked whether it was the
+    window's or the far map's and read its word in that branch; now the
+    address is picked and one read serves both, and so with the block's
+    type. The picture the same: 7.55 → 7.48 ms at 735×462, 22.0 → 21.7 at 1470×924, five and
+    four alternated rounds.
 
 ## Fewer steps
 
