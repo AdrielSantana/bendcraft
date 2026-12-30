@@ -206,10 +206,10 @@ done. Next:
 
 ## The budget
 
-At 1470×796 a frame is 15 ms with a ray for every pixel and 6 at scale 2
+At 1470×796 a frame is 13 ms with a ray for every pixel and 5 at scale 2
 (the bench's fastest frames, 2026-12-30). At 60
-frames a second that leaves 10 ms at scale 2 for the looks still to
-come, and 2 at 120. What each look took is in engine.md; what a ray
+frames a second that leaves 11 ms at scale 2 for the looks still to
+come, and 3 at 120. What each look took is in engine.md; what a ray
 caster can do to cost less, and what was tried, in [perf.md](perf.md).
 
 ## Bend: waiting on a decision

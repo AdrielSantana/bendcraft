@@ -559,12 +559,12 @@ fastest of the five (2026-12-30):
 
 | render | a frame |
 |---|---|
-| 512×512 | 6 ms |
-| 512×512, 300 blocks placed | 6 ms |
-| 735×398, a 14" MacBook at scale 2 | 6 ms |
-| 960×540, a 1920×1080 window at scale 2 | 8 ms |
-| 1470×796, a 14" MacBook at every pixel | 15 ms |
-| 1920×1080 | 24 ms |
+| 512×512 | 4 ms |
+| 512×512, 300 blocks placed | 4 ms |
+| 735×398, a 14" MacBook at scale 2 | 5 ms |
+| 960×540, a 1920×1080 window at scale 2 | 7 ms |
+| 1470×796, a 14" MacBook at every pixel | 13 ms |
+| 1920×1080 | 21 ms |
 
 **The profile.** `make profile` renders a view five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
@@ -574,40 +574,40 @@ sizes, then at 1470×796 the meadow from the start's hill, night looking at
 the moon, the meadow at night with a torch in hand and five on the ground,
 the rain of the second morning, the lake in that rain, a lake looking
 west, under its water, the night lake with the moon in it, and the lake
-with partial water in the window. The least of two rounds (2026-12-30), ms
+with partial water in the window. The least of four rounds (2026-12-30), ms
 a frame, a few tenths over the game's own, whose looks the compiler knows
 ([perf.md](perf.md), 28):
 
 | | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
 |---|---|---|---|---|---|---|
-| all on | 5.2 | 15.6 | 18.6 | 19.0 | 17.8 | 8.8 |
-| shadow off | 5.2 | 15.0 | 16.8 | 18.0 | 16.6 | 9.0 |
-| occlusion off | 5.0 | 15.4 | 18.4 | 18.2 | 17.2 | 9.4 |
-| texture off | 5.0 | 15.6 | 18.2 | 19.2 | 17.6 | 8.6 |
-| water off | 5.2 | 15.2 | 18.4 | 16.2 | 14.4 | 9.0 |
-| sky reflection off | 5.0 | 16.0 | 18.8 | 16.4 | 14.0 | 9.2 |
-| world mirror off | 5.6 | 16.2 | 18.4 | 17.2 | 16.0 | 8.8 |
-| caustic off | 6.0 | 16.6 | 18.4 | 19.0 | 17.8 | 9.2 |
-| clouds off | 5.0 | 14.8 | 17.6 | 18.0 | 16.2 | 6.6 |
-| cloud shadows off | 5.0 | 16.4 | 17.8 | 18.8 | 17.6 | 8.8 |
-| meadow off | 4.2 | 12.8 | 10.6 | 13.8 | 13.8 | 8.8 |
-| shafts off | 5.6 | 16.2 | 17.8 | 18.8 | 17.6 | 8.8 |
-| rays alone | 3.2 | 8.4 | 7.0 | 7.2 | 6.6 | 6.0 |
+| all on | 4.8 | 13.8 | 16.2 | 17.4 | 16.0 | 8.0 |
+| shadow off | 4.6 | 12.8 | 15.0 | 16.2 | 15.2 | 8.0 |
+| occlusion off | 4.8 | 13.2 | 15.4 | 16.6 | 15.6 | 8.0 |
+| texture off | 4.8 | 14.0 | 16.2 | 17.0 | 16.0 | 7.8 |
+| water off | 4.6 | 13.4 | 15.8 | 14.6 | 13.2 | 8.0 |
+| sky reflection off | 4.6 | 13.6 | 16.2 | 15.0 | 13.0 | 8.2 |
+| world mirror off | 4.8 | 13.8 | 16.0 | 15.4 | 14.0 | 8.0 |
+| caustic off | 5.0 | 13.8 | 16.4 | 17.0 | 16.0 | 8.0 |
+| clouds off | 4.6 | 13.8 | 15.4 | 16.6 | 15.6 | 6.0 |
+| cloud shadows off | 4.8 | 13.8 | 16.0 | 16.8 | 16.0 | 8.0 |
+| meadow off | 4.2 | 11.4 | 9.2 | 12.2 | 12.2 | 8.0 |
+| shafts off | 4.6 | 13.8 | 15.8 | 17.0 | 15.6 | 8.0 |
+| rays alone | 3.2 | 8.0 | 6.4 | 7.0 | 6.8 | 5.2 |
 
 Differences under half a millisecond are the clock's noise. A frame that
 traces no ray but the shafts' is 1.9 ms at 735×462 and 3.0 at 1470×924, and
 the eye's two walks 0.7 and 2.6 more; the rest is the look. In the bench's
 view 49% of the rays reach a block, and at the lake 77%. At 1470×796:
 
-- **The meadow** is the dearest look: 3 ms of the bench's view, 8 where the
-  view is all meadow, 10 in the rain, nothing where it is sky; its fine
+- **The meadow** is the dearest look: 2 ms of the bench's view, 7 where the
+  view is all meadow, 9 at the lake in the rain, nothing where it is sky; its fine
   walk is most of it, and [perf.md](perf.md) splits it.
-- **The water** 3 to 4 at a lake, nearly all of it its mirror; of that the
-  world in the mirror about 2, 5 in the rain, where the puddles mirror too,
+- **The water** 3 at a lake, nearly all of it its mirror; of that the
+  world in the mirror about 2, 4 in the rain, where the puddles mirror too,
   and the meadow in the mirror under 1, 3 in the rain.
-- **The clouds** 1, and 2 where the whole frame is sky.
+- **The clouds** up to 1, and 2 where the whole frame is sky.
 - **The rain** 0.2 to 0.3 at 735×462 where it rains
-  ([perf.md](perf.md), 45), **the wet** 1.5, and 5 at the lake.
+  ([perf.md](perf.md), 45), **the wet** 1, and 4 at the lake.
 - **The shadow** 1 to 2.
 - **The rest** (the occlusion, the texture, the leaves' holes, light and
   wind, the clouds' shadows, the shafts, the lens, the torches, the fogs,
@@ -628,7 +628,7 @@ does not find a later one's yet.
 
 ```
 main.bend           the window's loop, the elapsed time, the steps due, the view
-src/frame.bend      the frame's three turns, its one `!` and the game's view: all that relies on @unsafe
+src/frame.bend      the frame's two turns, its one `!` and the game's view: all that relies on @unsafe
 src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a corner's shafts
 src/screen.bend     which lane draws which pixel, the pixels' words in the world's array, the image's tile read from them
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light

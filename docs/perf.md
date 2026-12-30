@@ -490,6 +490,15 @@ means revisiting that rule first. What the runtime allows:
     0.18 slower, a branch where there was a sum; the lens laid on in the
     image's turn, so that no walk carries the camera's axes, 0.03 slower and
     0.11 faster. What a pixel carries costs more than what it computes.
+- **49. One mirror for the lake and the puddles** — dropped (2026-12-30). A
+    pixel mirrors the world in one thing at most, so the water's top and a
+    wet face could walk one mirror, after the shading, and the lanes over a
+    shore walk it together. Every view slower, the dry ones too, whose
+    program has no puddle left: the mean of eight 5.70 → 5.93 ms at 735×462,
+    16.2 → 17.2 at 1470×924. What there is to save at the lake in the rain,
+    of its 7.8 and 23.5 ms: the wet's look on the faces 0.8 and 2.7, of
+    which the puddles' walks 0.6 and 1.8, the puddles among the blades 0.7
+    and 2.0, the drops 0.25 and 0.3.
 
 ## The runtime
 
