@@ -280,9 +280,9 @@ def dda(~water: Bool, ~partial: Bool, fuel: Nat, go: Bool, +qx: U32, +qz: U32, +
 # crossings and its rim are distances from o.
 def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32, +fl: U32, wind: U32,
               +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32) -> Array<U32> & Ray:
-  +vx = F32.floor(F32.max(px, 0.0))
+  +vx = F32.floor(px)
   +vy = F32.floor(F32.max(py, 0.0))
-  +vz = F32.floor(F32.max(pz, 0.0))
+  +vz = F32.floor(pz)
   +up = (dy > 0.0 : F32)
   +ax = F32.max(Util.absf(dx), 0.00001)
   +ay = F32.max(Util.absf(dy), 0.00001)
