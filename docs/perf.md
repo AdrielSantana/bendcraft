@@ -308,6 +308,13 @@ means revisiting that rule first. What the runtime allows:
     10.29 ms at 735×462 and 33.2 → 31.5 at 1470×924; the night's sky 7.3 →
     6.1 and 20.8 → 15.8, the meadow by torchlight 10.8 → 10.2 and 35.0 →
     31.3, the lake 0.1 slower and the lake in the rain 0.2 at the small size.
+- **28. Looks the compiler knows** — kept (2026-12-30). The game draws with
+    every look on, yet each pixel tested their bits. `Screen.plain` spells
+    the looks out in the camera, and the compiler folds the tests away;
+    only the profile and the tests, which turn looks off, run the program
+    that asks (`Screen.pixel`). Eight alternated rounds, the mean of eight
+    views, 10.29 → 10.03 ms at 735×462 and 31.5 → 30.1 at 1470×924. Both
+    programs in one kernel, the game's chosen as it runs, gained nothing.
 
 ## The runtime
 

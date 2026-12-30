@@ -1606,6 +1606,12 @@ def shade_aim(+ox: F32, +oy: F32, +oz: F32, +base: U32, +far: U32, +fl: U32, +lx
   lensed(Util.on(fl, 524288), seen, u, v, dx, dy, dz, fx, fy, fz, rx, rz, ex, ey, ez, lx, ly, lz,
     clipped(w, base, far, ck, ox, oy, oz, dx, dy, dz, Clouds.sky(fl, ck, dx, dy, dz, lx, ly, lz), fl, lx, ly, lz, prof))
 
+# the camera with the game's own looks, spelt out for the compiler, which
+# leaves out of the GPU's program what only another look would run
+def plain(cam: Cam) -> Cam:
+  Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, seen} = cam
+  Cam{px, py, pz, yaw, pit, (base .|. looks_base() : U32), far, looks(), rw, rh, lx, ly, lz, clock, seen}
+
 # sh holds the tile's shafts (beams), which the pixel weighs by its place
 def shade_px(+cam: Cam, w: Array<U32>, +pxi: U32, +pyi: U32, +sh: Shafts.Beams) -> Array<U32> & U32:
   Cam{ox, oy, oz, yaw, pit, base, far, +fl, +rw, +rh, +lx, +ly, +lz, +ck, +seen} = cam

@@ -4,6 +4,7 @@ import ../src/frame.bend as Frame
 import ../src/render.bend as Render
 import ../src/world.bend as World
 import ../src/water.bend as Water
+import ../src/screen.bend as Screen
 import ./profile.bend as Profile
 import ./sky.bend as Export
 
@@ -20,7 +21,7 @@ def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   Frame.view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-    Frame.cast(phase_camera(Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.looks_base(),
+    Frame.cast(~Screen.pixel, phase_camera(Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.looks_base(),
       sel, Render.looks(), rw, rh, clock), t), Pix{0}, ring, rw, rh))
 
 def motion(n: Nat, +i: U32, g: Player.Game) -> IO(Unit):

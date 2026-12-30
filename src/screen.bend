@@ -48,6 +48,10 @@ def room(+rw: U32, +rh: U32) -> Nat:
 # once for the four tiles around it, or a pixel, which reads its tile's
 # four corners after the pixels' grid g.
 
+# finds what the word (x, y) of the grid g holds, in the array
+def Draw() -> Type:
+  @+cam: Render.Cam -> @+g: Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32
+
 def corner(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
   Render.corner(cam, w, (x * 4 : U32), (y * 4 : U32))
 
@@ -77,13 +81,16 @@ def pixel_fin(+cam: Render.Cam, +x: U32, +y: U32, r: Array<U32> & Shafts.Beams) 
 def pixel(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
   pixel_fin(cam, x, y, beams(w, place(corners(g), (x / 4 : U32), (y / 4 : U32)), place(corners(g), (x / 4 : U32), (y / 4 + 1 : U32))))
 
+# the game's own, whose looks the compiler knows
+def plain(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
+  pixel(Render.plain(cam), g, x, y, w)
+
 def kept(+at: U32, r: Array<U32> & U32) -> Array<U32>:
   (w, c) = r
   Array.set(U32, w, at, c)
 
 # the word (x, y) of the block b and of every 512th after it
-def share(~draw: @+cam: Render.Cam -> @+g: Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32,
-          n: Nat, +cam: Render.Cam, +g: Grid, +wide: U32, +b: U32, +x: U32, +y: U32, w: Array<U32>) -> Array<U32>:
+def share(~draw: Draw(), n: Nat, +cam: Render.Cam, +g: Grid, +wide: U32, +b: U32, +x: U32, +y: U32, w: Array<U32>) -> Array<U32>:
   match n:
     case 0n:
       w
@@ -94,8 +101,7 @@ def share(~draw: @+cam: Render.Cam -> @+g: Grid -> @+x: U32 -> @+y: U32 -> Array
 
 # the lane i of 2^14: its group in the low seven bits, its place there in the
 # rest, 32 to a SIMD group, whose first block is its number of the 512
-def lane(~draw: @+cam: Render.Cam -> @+g: Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32,
-         +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> Array<U32>:
+def lane(~draw: Draw(), +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> Array<U32>:
   Grid{at, +wide, +high} = g
   +b = (i % 128 * 4 + i / 4096 : U32)
   share(~draw, U32.to_nat(((wide * high + 511 - b) / 512 : U32)), cam, g, wide, b, (i / 128 % 8 : U32), (i / 1024 % 4 : U32), w)

@@ -16,8 +16,7 @@ import ./player.bend as Player
 # of the lane's index, since the runtime deals the tasks of one split in
 # turn (Screen.lane).
 @unsafe
-def lanes(~draw: @+cam: Render.Cam -> @+g: Screen.Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32,
-          +n: Nat, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
+def lanes(~draw: Screen.Draw(), +n: Nat, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
   match n:
     case 0n:
       Screen.lane(~draw, cam, g, w, i)
@@ -33,9 +32,9 @@ def shafts(on: Bool, +cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<
     case True{}:
       lanes(~Screen.corner, 14n, cam, Screen.corners(g), w, 0, 1)
 
-def pixels(+cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<U32>:
+def pixels(~draw: Screen.Draw(), +cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<U32>:
   Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, clock, seen} = cam
-  lanes(~Screen.pixel, 14n, cam, g, shafts(Shafts.on(fl, base, ly), cam, g, w), 0, 1)
+  lanes(~draw, 14n, cam, g, shafts(Shafts.on(fl, base, ly), cam, g, w), 0, 1)
 
 def pair(l: Array<U32> & Image, r: Array<U32> & Image) -> Array<U32> & Image:
   (wl, p) = l
@@ -127,19 +126,19 @@ def depth(+rw: U32, +rh: U32) -> Nat:
 # pixels, and the image of them over the last one, `old`. The camera is
 # shared as Data, the array by the lanes, which write words of their own.
 @unsafe
-def turns(+cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), pixels(cam, Screen.pixels(rw, rh), w), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), pixels(~draw, cam, Screen.pixels(rw, rh), w), rw, rh, h, 0, 0)
 
 @unsafe
-def cast(+cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
-  turns!(cam, old, w, rw, rh)
+def cast(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+  turns!(~draw, cam, old, w, rw, rh)
 
 # the frame of a camera that saw the sun (Render.sighted)
-def cast_seen(old: Image, r: Array<U32> & Render.Cam, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Render.Cam, +rw: U32, +rh: U32) -> Array<U32> & Image:
   (ring, cam) = r
-  cast(cam, old, ring, rw, rh)
+  cast(~draw, cam, old, ring, rw, rh)
 
 def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
              held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, meta: World.Meta,
@@ -147,27 +146,32 @@ def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
   (ring, img) = r
   (Player.G{World.W{ring, meta}, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, img)
 
-def view_w(old: Image, +px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, vy: F32,
+def view_w(~draw: Screen.Draw(), old: Image, +px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, vy: F32,
            held: U32, edge: U32, +sel: U32, +res: U32, +clock: U32, +bag: List<&2, Nat>, +fl: U32, more: U32, w: World.World) -> Player.Game & Image:
   World.W{ring, +meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-           cast_seen(old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock)), rw, rh))
+           cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock)), rw, rh))
 
 # the frame with the render's flags (Render.Cam), all looks on for the game;
 # `more` holds the looks the flags word has no room for (Render.looks_base).
 # `old` is the image it takes the place of, given back to the heap
 def view_more(old: Image, g: Player.Game, +fl: U32, more: U32) -> Player.Game & Image:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  view_w(old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
+  view_w(~Screen.pixel, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
 
 def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
   view_more(Pix{0}, g, fl, Render.looks_base())
 
+# the game's own, over the last image
+def view_over(old: Image, g: Player.Game) -> Player.Game & Image:
+  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  view_w(~Screen.plain, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Render.looks(), Render.looks_base(), w)
+
 def view(g: Player.Game) -> Player.Game & Image:
-  view_with(g, Render.looks())
+  view_over(Pix{0}, g)
 
 def back(at: Player.Spot, r: Player.Game & Image) -> Player.Game & Image:
   (g, img) = r
@@ -177,4 +181,4 @@ def back(at: Player.Spot, r: Player.Game & Image) -> Player.Game & Image:
 # its end, over the last image
 def view_between(old: Image, from: Player.Spot, +a: F32, r: Player.Game & Player.Spot) -> Player.Game & Image:
   (g, +at) = r
-  back(at, view_more(old, Player.put(g, Player.between(from, at, a)), Render.looks(), Render.looks_base()))
+  back(at, view_over(old, Player.put(g, Player.between(from, at, a))))

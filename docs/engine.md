@@ -542,10 +542,10 @@ fastest of the five (2026-12-30):
 |---|---|
 | 512×512 | 7 ms |
 | 512×512, 300 blocks placed | 7 ms |
-| 735×398, a 14" MacBook at scale 2 | 7 ms |
+| 735×398, a 14" MacBook at scale 2 | 8 ms |
 | 960×540, a 1920×1080 window at scale 2 | 12 ms |
 | 1470×796, a 14" MacBook at every pixel | 23 ms |
-| 1920×1080 | 38 ms |
+| 1920×1080 | 37 ms |
 
 **The profile.** `make profile` renders a view five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
@@ -555,31 +555,34 @@ sizes, then at 1470×796 the meadow from the start's hill, night looking at
 the moon, the meadow at night with a torch in hand and five on the ground,
 the rain of the second morning, the lake in that rain, a lake looking
 west, under its water, the night lake with the moon in it, and the lake
-with partial water in the window. The least of four rounds on a busy
-machine (2026-09-28, before the leaves' holes and the lanes of
-[perf.md](perf.md), 20), ms a frame:
+with partial water in the window. The least of two rounds (2026-12-30), ms
+a frame, a few tenths over the game's own, whose looks the compiler knows
+([perf.md](perf.md), 28):
 
 | | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
 |---|---|---|---|---|---|---|
-| all on | 12.0 | 45.6 | 56.8 | 51.4 | 39.6 | 21.8 |
-| shadow off | 12.0 | 42.4 | 53.0 | 45.6 | 40.4 | 21.4 |
-| occlusion off | 11.8 | 44.2 | 55.8 | 48.0 | 38.6 | 21.2 |
-| texture off | 12.4 | 45.6 | 55.0 | 47.4 | 37.8 | 21.6 |
-| water off | 11.4 | 38.4 | 53.6 | 45.2 | 33.4 | 19.8 |
-| sky reflection off | 11.8 | 45.4 | 58.6 | 45.2 | 34.8 | 22.0 |
-| world mirror off | 12.4 | 44.4 | 59.0 | 49.4 | 36.0 | 21.6 |
-| caustic off | 12.6 | 45.4 | 57.4 | 51.6 | 40.0 | 21.8 |
-| clouds off | 12.4 | 46.2 | 49.4 | 48.6 | 35.8 | 14.0 |
-| cloud shadows off | 13.4 | 45.2 | 56.0 | 48.8 | 38.6 | 21.6 |
-| meadow off | 8.4 | 27.8 | 20.6 | 28.2 | 25.8 | 22.6 |
-| rays alone | 4.0 | 13.8 | 10.4 | 12.4 | 10.8 | 9.8 |
+| all on | 8.0 | 24.0 | 27.6 | 30.2 | 26.8 | 13.6 |
+| shadow off | 7.6 | 22.6 | 25.2 | 27.6 | 26.0 | 13.0 |
+| occlusion off | 7.8 | 22.8 | 26.6 | 29.0 | 26.0 | 13.2 |
+| texture off | 8.2 | 23.6 | 27.2 | 30.4 | 26.6 | 13.6 |
+| water off | 7.8 | 22.4 | 27.0 | 25.4 | 21.4 | 13.8 |
+| sky reflection off | 7.8 | 23.4 | 27.6 | 25.6 | 21.0 | 14.0 |
+| world mirror off | 8.2 | 23.8 | 27.4 | 27.0 | 23.2 | 13.8 |
+| caustic off | 8.0 | 24.0 | 27.4 | 30.0 | 27.0 | 14.0 |
+| clouds off | 7.4 | 21.8 | 25.6 | 28.4 | 24.6 | 11.4 |
+| cloud shadows off | 8.0 | 23.4 | 26.4 | 29.4 | 26.6 | 13.4 |
+| meadow off | 6.8 | 19.6 | 15.8 | 21.4 | 20.2 | 13.4 |
+| shafts off | 7.0 | 22.2 | 25.6 | 28.4 | 24.8 | 12.4 |
+| rays alone | 3.8 | 10.2 | 8.2 | 9.4 | 8.6 | 7.8 |
 
 The rays alone are a third of a frame. After them come the walks a look
-adds, since a DDA step costs about the same wherever it happens: the shadow's 24 steps, the mirror's 32, the
-clouds' 16. In the bench's view 49% of the rays reach a block, after 41.4
-steps with a sky ray's 60; at the lake 77%, after 31.3. Each later look
-was measured alone, against the build before it or with its bit off, at
-1470×796 and, after it, at scale 2 (735×398):
+adds, since a DDA step costs about the same wherever it happens: the
+shadow's 24 steps, the mirror's 32, the clouds' 16. In the bench's view
+49% of the rays reach a block, and a ray walks 38 steps on the mean, to
+its block or over the world's top; at the lake 77%, and 31. Each later
+look was measured alone, against the build before it or with its bit off,
+at 1470×796 and, after it, at scale 2 (735×398); since the lanes were dealt
+by neighbours ([perf.md](perf.md), 20) most cost half of that or less:
 
 - **The meadow** is the dearest look: 18 ms of the bench's view and 4 at
   scale 2, 36 where the view is all meadow, nothing where it is sky; its

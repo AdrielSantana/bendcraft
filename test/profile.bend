@@ -124,7 +124,7 @@ def per_frame(+ms5: Nat) -> String:
 def said(+kind: U32, +ms5: Nat, +sum: U32, +px: U32) -> String:
   Bool.pick(String, U32.is_eq(kind, 0), " " ++ Nat.show(ms5) ++ " ms, one frame",
     Bool.pick(String, U32.is_eq(kind, 2), U32.show((sum * 100 / px : U32)) ++ " % of the rays reach a block",
-      Bool.pick(String, U32.is_eq(kind, 3), dec((sum * 10 / px : U32)) ++ " a ray to its hit, of the 60 it walks (a sky ray's 60 count)",
+      Bool.pick(String, U32.is_eq(kind, 3), dec((sum * 10 / px : U32)) ++ " a ray, to its hit or over the world's top",
         " " ++ per_frame(ms5) ++ " ms a frame")))
 
 law runs:
