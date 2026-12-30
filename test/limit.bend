@@ -7,7 +7,8 @@ import ./sky.bend as Export
 
 # The limit's bench: eight views, the camera turning, the `!` alone.
 #   limit time W H SKIP N     a line a view: name, us a frame (N timed after
-#                             SKIP), the hash of its first picture
+#                             SKIP, the last image given back as the game
+#                             does), the hash of its last picture
 #   limit shots W H PREFIX    each view's first picture, PREFIX<view>.tree
 
 def mix(+a: U32, b: U32) -> U32:
@@ -61,45 +62,42 @@ law frames:
   for skip: Nat
   for +all: Nat
   for +ms: Nat
-  for +h: U32
   for +i: U32
+  for old: Image
   for g: Player.Game
   IO(Unit)
 
 @unsafe
-def timed(skip: Nat, n: Nat, +all: Nat, sum: Nat, old: Nat, +h: U32, +i: U32, g: Player.Game) -> IO(Unit):
+def timed(skip: Nat, n: Nat, +all: Nat, sum: Nat, old: Nat, +i: U32, img: Image, g: Player.Game) -> IO(Unit):
   match skip:
     case 0n:
-      frames(n, 0n, all, sum, h, i, g)
+      frames(n, 0n, all, sum, i, img, g)
     case 1n+m:
-      frames((1n + n : Nat), m, all, old, h, i, g)
+      frames((1n + n : Nat), m, all, old, i, img, g)
 
 @unsafe
-def frames_fin(n: Nat, skip: Nat, +all: Nat, +ms: Nat, +h: U32, +i: U32, +t0: Nat, +t1: Nat, r: Player.Game & Image) -> IO(Unit):
+def frames_fin(n: Nat, skip: Nat, +all: Nat, +ms: Nat, +i: U32, +t0: Nat, +t1: Nat, r: Player.Game & Image) -> IO(Unit):
   (g, img) = r
-  do IO<Unit>:
-    +s : U32 = hash(12n, img)
-    IO.pure(Unit, Unit{})
-    timed(skip, n, all, (ms + (t1 - t0 : Nat) : Nat), ms, Bool.pick(U32, U32.is_eq(h, 0), s, h), i, turn(g))
+  timed(skip, n, all, (ms + (t1 - t0 : Nat) : Nat), ms, i, img, turn(g))
 
 @unsafe
-def frames(n, skip, all, ms, h, i, g):
+def frames(n, skip, all, ms, i, old, g):
   match n:
     case 0n:
-      IO.print("view " ++ name(i) ++ " us " ++ Nat.show(Nat.div(Nat.mul(ms, 1000n), all)) ++ " hash " ++ U32.show(h))
+      IO.print("view " ++ name(i) ++ " us " ++ Nat.show(Nat.div(Nat.mul(ms, 1000n), all)) ++ " hash " ++ U32.show(hash(12n, old)))
     case 1n+m:
       do IO<Unit>:
         +t0 : Nat <- IO.now()
-        r : Player.Game & Image = Frame.view(g)
+        r : Player.Game & Image = Frame.view_over(old, g)
         +t1 : Nat <- IO.now()
-        frames_fin(m, skip, all, ms, h, i, t0, t1, r)
+        frames_fin(m, skip, all, ms, i, t0, t1, r)
 
 def views(n: Nat, +i: U32, +w: U32, +h: U32, +skip: U32, +count: U32) -> IO(Unit):
   match n:
     case 0n: IO.pure(Unit, Unit{})
     case 1n+m:
       do IO<Unit>:
-        frames(U32.to_nat(count), U32.to_nat(skip), U32.to_nat(count), 0n, 0, i, view(i, Player.start_at(Player.res_of(w, h))))
+        frames(U32.to_nat(count), U32.to_nat(skip), U32.to_nat(count), 0n, i, Pix{0}, view(i, Player.start_at(Player.res_of(w, h))))
         views(m, (i + 1 : U32), w, h, skip, count)
 
 def shots(n: Nat, +i: U32, +w: U32, +h: U32, +to: String) -> IO(Unit):
