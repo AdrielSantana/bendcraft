@@ -5,8 +5,6 @@
 # git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
 BEND ?= bun ../bend/bend2/main.ts --relaxed-math
 PYTHON ?= python3
-# the web-wasm fork of the compiler (bendlang/bend#866), for the page
-BEND_WEB ?= ../bend-web/bend2/main.ts
 
 build/bendcraft: main.bend src/*.bend
 	@mkdir -p build
@@ -120,23 +118,21 @@ flow-bench: test/flow_bench.bend src/*.bend
 	$(BEND) test/flow_bench.bend -o build/flow_bench
 	./build/flow_bench
 
-# the page: WebAssembly, a worker a core, the service worker for the headers
+# the page, site/: the game as WebAssembly, a worker a core (Emscripten), under
+# a page of its own. Straight-line SIMD, which the compiler leaves off, takes
+# 3 to 7% from its frame
 page: main.bend src/*.bend
-	bun $(BEND_WEB) main.bend -o site/index.html
-	node site/notes.mjs site/index.html
+	EMCC_CFLAGS=-fslp-vectorize $(BEND) main.bend --library -o site/bendcraft.wasm.js
 
 # the page onto the gh-pages branch (a worktree under build/)
 publish: page
 	@test -d build/ghp || git worktree add build/ghp gh-pages
-	cp site/index.html site/index.js site/index.wasm site/coi-serviceworker.js build/ghp/
+	cd build/ghp && git rm -rq --ignore-unmatch . && touch .nojekyll
+	cp site/* build/ghp/
 	cd build/ghp && git add -A && git commit -q -m "page: $$(git -C ../.. log --format=%s -1)" && git push -q origin gh-pages
 
-# the page in headless Chrome: drag, click, place, jump; hashes and fps
-# (make's shell has no job control, so the server is stopped by its pid)
+# the page in headless Chrome: look, break, place, jump, save, come back
 page-test:
-	(cd site && exec python3 ../test/serve.py 8770) & echo $$! > build/serve.pid; sleep 1; \
-	node test/page.mjs 'http://127.0.0.1:8770/index.html?threads=10' build/shot_; \
-	node test/fps.mjs 'http://127.0.0.1:8770/index.html?threads=1' 8; \
-	kill $$(cat build/serve.pid); rm -f build/serve.pid
+	node test/page.mjs site build/page-
 
 .PHONY: mirror run full check test test-native bench limit profile sky clouds water page publish page-test

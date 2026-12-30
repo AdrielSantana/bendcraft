@@ -1,8 +1,8 @@
 .env
 build/
 *.gpu
-site/index.js
-site/index.wasm
+site/*.wasm
+site/*.wasm.js
 bendcraft.save
 .DS_Store
 __pycache__/

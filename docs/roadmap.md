@@ -226,9 +226,9 @@ they are released it goes back to the stock `bend`.
 | 8ee07314, our branch's | Metal divides a U32 by a constant itself, a shift, a mask or a multiplication, and only a divisor known as it runs pays for the guard of #824: 4.87 to 4.23 ms at 735×462 and 14.31 to 12.33 at 1470×924 ([perf.md](perf.md), 30) | not yet proposed; tested over every dividend by some 800 constants, on an M5 | the stock `bend` | our branch |
 | 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
 
-The page's compiler is a fork of its own (`BEND_WEB`, the web target of
-[#866](https://github.com/bendlang/bend/pull/866), which was closed). The
-page is not ready until it runs on WebGPU.
+The page is built by the same branch (`--library`, the shape asked for when
+[#866](https://github.com/bendlang/bend/pull/866) was closed): it is not ready
+until it runs on WebGPU.
 
 **The routine, for every `bend update`:** `make check test test-native bench profile`;
 the thirty checksums and the physics hash stay the same, or the update

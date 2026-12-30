@@ -665,8 +665,8 @@ test/limit.bend     eight views, the camera turning, the last image given back a
 test/profile.bend   what costs what: each look off in turn, the rays' hits and steps
 test/*_view.bend    fixed views for the contact sheets below, with sky.bend
 test/trace.py       the frame's turns, pass by pass, on the GPU's clock, from the emitted C
-test/page.mjs       the page in headless Chrome: drag, click, place, jump; fps.mjs its fps on N threads
-site/               the page: notes.mjs post-processes the built index.html
+test/page.mjs       the page played in headless Chrome: look, walk, break, place, save, come back
+site/               the page: its canvas, its menu and the saved world; `make page` builds the game into it
 ```
 
 ```sh
@@ -684,8 +684,12 @@ make flow-bench # a lake draining through shafts: ms a tick on the host
 make mirror     # four views, the mirror on and off (Pillow)
 ```
 
-The page, the game in the browser on every core as WebAssembly, is built
-with the web target of Bend from
-[bendlang/bend#866](https://github.com/bendlang/bend/pull/866), a checkout
-of that branch at `../bend-web` (`make page`, `make page-test` in headless
-Chrome). It is not ready until it runs on WebGPU.
+The page, the game in the browser on every core, is `main.bend` built by our
+branch of Bend as WebAssembly (`make page`, which needs Emscripten; `make
+page-test` plays it in headless Chrome). `site/index.html` calls the module's
+`run` with its canvas, hands it the world kept in the browser's storage and
+keeps the one it saves; Bend's `guide/EFFECTS.md` has the rest. On an M5's
+ten cores the start view runs at 52 frames a second with 367×231 rays and at
+14 with 735×462, the picture is the native cores' to the bit, and the eight
+views of `make limit` take 1.2 times the native cores' time. It is not ready
+until it runs on WebGPU.

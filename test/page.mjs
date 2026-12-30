@@ -1,54 +1,139 @@
-// mouse.mjs <url> <out-prefix>: opens Bendcraft, then: a left drag (look), a left click (break), a right click (place), space (jump, then land), F (the readout); hashes the canvas after each and reports fps
+// page.mjs SITE OUT [QUERY]: plays the page in headless Chrome, on the cores.
+// It looks, walks, breaks, places, saves, quits and comes back, asks the saved
+// world what happened, and prints the frames a second. Pictures go to OUT.
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-const url = process.argv[2], out = process.argv[3], port = 9222 + Math.floor(Math.random() * 500);
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  ["--headless=new", "--disable-gpu", "--no-sandbox", "--window-size=800,900", "--user-data-dir=" + mkdtempSync(join(tmpdir(), "cp-")), "--remote-debugging-port=" + port, "about:blank"], { stdio: "ignore", detached: true });
+import { extname, join } from "node:path";
+
+const [site, out, query = ""] = process.argv.slice(2);
+const TYPES = { ".js": "text/javascript", ".html": "text/html", ".wasm": "application/wasm" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ws, id = 0, waits = new Map(), errors = [];
-const send = (method, params = {}) => new Promise((res) => { const i = ++id; waits.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
-const grab = async (name) => { const r = await send("Runtime.evaluate", { expression: "document.getElementById('bend').toDataURL('image/png')", returnByValue: true }); writeFileSync(out + name + ".png", Buffer.from(r.result.value.split(",")[1], "base64"));
-  const d = await send("Runtime.evaluate", { expression: "(() => { const c = document.getElementById('bend'); const x = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let h = 0; for (let i = 0; i < x.length; i += 4) h = (h * 31 + x[i] + x[i+1] * 7 + x[i+2] * 13) >>> 0; return h; })()", returnByValue: true }); return d.result.value; };
-const mouse = (type, x, y, button, extra = {}) => send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1, ...extra });
+
+const server = createServer((ask, answer) => {
+  const name = new URL(ask.url, "http://x").pathname;
+  try {
+    const body = readFileSync(join(site, name === "/" ? "index.html" : name));
+    answer.writeHead(200, { "content-type": TYPES[extname(name)] ?? "text/html",
+      "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" });
+    answer.end(body);
+  } catch {
+    answer.writeHead(404).end();
+  }
+}).listen(0, "127.0.0.1");
+const port = 9300 + Math.floor(Math.random() * 600);
+const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu",
+  "--user-data-dir=" + mkdtempSync(join(tmpdir(), "page-")), "--remote-debugging-port=" + port,
+  "about:blank"], { stdio: "ignore" });
+let failed = 0;
 try {
-  let targets;
-  for (let i = 0; i < 50 && !targets; i++) { await sleep(200); try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); } catch {} }
-  ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+  let tabs;
+  while (!tabs) {
+    await sleep(200);
+    tabs = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json(), () => null);
+  }
+  const ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
   await new Promise((r) => ws.onopen = r);
-  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && waits.has(d.id)) { waits.get(d.id)(d.result); waits.delete(d.id); }
-    if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description?.split("\n")[0]); };
-  await send("Runtime.enable"); await send("Page.navigate", { url }); await sleep(6000);
-  const rc = await send("Runtime.evaluate", { expression: "(() => { const r = document.getElementById('bend').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()", returnByValue: true });
-  const [cx, cy] = rc.result.value;
-  const h0 = await grab("0");
-  // a drag of 120 px to the right: the camera turns, no block breaks
-  await mouse("mousePressed", cx, cy, "left"); await sleep(50);
-  for (let i = 1; i <= 6; i++) { await mouse("mouseMoved", cx + 20 * i, cy, "left", { buttons: 1 }); await sleep(40); }
-  await mouse("mouseReleased", cx + 120, cy, "left"); await sleep(600);
-  const h1 = await grab("1");
-  // a left click: the block under the crosshair breaks
-  await mouse("mousePressed", cx, cy, "left"); await sleep(50); await mouse("mouseReleased", cx, cy, "left"); await sleep(600);
-  const h2 = await grab("2");
-  // a right click: a block is placed
-  await mouse("mousePressed", cx, cy, "right"); await sleep(50); await mouse("mouseReleased", cx, cy, "right"); await sleep(600);
-  const h3 = await grab("3");
-  // space: a jump; the frame at the top differs from the one before, and the one after landing from the top (the sun moves 1.2 degrees in the 3.5 s, so the exact return is test/physics.bend's to assert, not a hash's)
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: " ", code: "Space", windowsVirtualKeyCode: 32 }); await sleep(60);
-  await send("Input.dispatchKeyEvent", { type: "keyUp", key: " ", code: "Space", windowsVirtualKeyCode: 32 }); await sleep(500);
-  const h4 = await grab("4"); await sleep(3000); const h5 = await grab("5");
-  // 4 then a right click: a sand block, not the grass one; then P saves
-  const key = async (k, code, vk) => { await send("Input.dispatchKeyEvent", { type: "keyDown", key: k, code, windowsVirtualKeyCode: vk }); await sleep(60); await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code, windowsVirtualKeyCode: vk }); await sleep(300); };
-  await mouse("mousePressed", cx, cy, "left"); await sleep(50); await mouse("mouseReleased", cx, cy, "left"); await sleep(600);
-  await key("4", "Digit4", 52);
-  await mouse("mousePressed", cx, cy, "right"); await sleep(50); await mouse("mouseReleased", cx, cy, "right"); await sleep(600);
-  const h6 = await grab("6");
-  await key("p", "KeyP", 80); await sleep(600);
-  // F: the readout comes up in the corner, its numbers half a second later
-  await key("f", "KeyF", 70); await sleep(1300);
-  const h7 = await grab("7");
-  const out = await send("Runtime.evaluate", { expression: "document.getElementById('bend-out').textContent", returnByValue: true });
-  const f = await send("Runtime.evaluate", { expression: "document.body.innerText.match(/\\d+ fps/)?.[0] || ''", returnByValue: true });
-  console.log("hashes", h0, h1, h2, h3, h4, h5, h6, "| drag turned:", h0 !== h1, "click broke:", h1 !== h2, "right placed:", h2 !== h3, "jump rose:", h3 !== h4, "came down:", h5 !== h4, "sand differs:", h6 !== h3, "readout up:", h7 !== h6, "saved:", !out.result.value.includes("could not save"), "|", f.result.value, errors.length ? "ERRORS " + errors.join(" | ") : "");
-} finally { try { process.kill(-chrome.pid, "SIGKILL"); } catch {} chrome.kill(); }
+  let id = 0;
+  const waits = new Map();
+  ws.onmessage = ({ data }) => {
+    const { id, result, error, method, params } = JSON.parse(data);
+    waits.get(id)?.(result ?? error);
+    if (method === "Runtime.exceptionThrown") {
+      say(false, "no error on the page", params.exceptionDetails.exception?.description);
+    }
+  };
+  const send = (method, params = {}) => new Promise((r) => {
+    waits.set(++id, r);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  const run = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.value;
+  const say = (ok, what, got) => {
+    failed += !ok;
+    console.log((ok ? "ok   " : "FAIL ") + what + (ok ? "" : ": " + got));
+  };
+  const key = async (key, code, vk, ms = 60) => {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: vk });
+    await sleep(ms);
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk });
+    await sleep(250);
+  };
+  const mouse = (type, x, y, button = "none") => send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: 1 });
+  const click = async (x, y, button) => {
+    await mouse("mousePressed", x, y, button);
+    await sleep(80);
+    await mouse("mouseReleased", x, y, button);
+    await sleep(400);
+  };
+  // the world as saved now: where the player stands, what the bag counts, the columns edited
+  const world = async () => {
+    await run("localStorage.clear()");
+    await key("p", "KeyP", 80);
+    return read();
+  };
+  const read = async () => {
+    const [head, ...cols] = (await run("localStorage.getItem('bendcraft.save')") ?? "").split("\n");
+    const [, , , , x, , z, yaw, pitch, , , ...bag] = head.split(" ").map(Number);
+    return { x, z, yaw, pitch, bag: bag.reduce((a, b) => a + b, 0), cols: cols.length };
+  };
+  const shot = async (name) => writeFileSync(out + name + ".png",
+    Buffer.from((await send("Page.captureScreenshot")).data, "base64"));
+  const play = async () => {
+    const [x, y] = await run("(() => { const r = play.getBoundingClientRect(); return [r.x + 9, r.y + 9]; })()");
+    await click(x, y, "left");
+    for (let i = 0; i < 100 && !(await run("frames > 9")); i += 1) {
+      await sleep(100);
+    }
+  };
+
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width: 1470, height: 924, screenWidth: 1470, screenHeight: 924, deviceScaleFactor: 1, mobile: false });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "var frames = 0; { const f = CanvasRenderingContext2D.prototype, c = f.clearRect;"
+    + " f.clearRect = function(...a) { frames += 1; return c.apply(this, a); }; }" });
+  await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/${query}` });
+  await sleep(800);
+  await send("Page.bringToFront");
+  await shot("menu");
+  await play();
+  await shot("start");
+  say(await run("frames > 9"), "it draws", await run("say.textContent"));
+  say(await run("document.pointerLockElement === game"), "it holds the mouse", "no lock");
+  const w0 = await world();
+  await mouse("mouseMoved", 600, 400);
+  await mouse("mouseMoved", 700, 640);
+  const w1 = await world();
+  say(w1.yaw !== w0.yaw && w1.pitch !== w0.pitch, "the mouse looks", JSON.stringify([w0, w1]));
+  await key("w", "KeyW", 87, 500);
+  const w2 = await world();
+  say(w2.x !== w1.x || w2.z !== w1.z, "W walks", JSON.stringify([w1, w2]));
+  await click(700, 640, "left");
+  const w3 = await world();
+  say(w3.bag === 1 && w3.cols > 0, "a click breaks a block into the bag", JSON.stringify(w3));
+  await shot("broken");
+  // away from the player's own feet, where nothing can be placed
+  await mouse("mouseMoved", 700, 450);
+  await click(700, 450, "left");
+  const w4 = await world();
+  await click(700, 450, "right");
+  const w5 = await world();
+  say(w4.bag === 2 && w5.bag === 1, "a right click places one", JSON.stringify([w4, w5]));
+  await run("void (frames = 0)");
+  await sleep(5000);
+  console.log("frames a second: " + await run("frames") / 5);
+  await run("document.exitPointerLock()");
+  await key("Escape", "Escape", 27);
+  await sleep(500);
+  say(await run("say.textContent === 'Your world is saved.' && !document.querySelector('main').hidden"), "Esc saves and quits", await run("say.textContent"));
+  const left = await read();
+  await run("void (frames = 0)");
+  await play();
+  const back = await world();
+  say(back.x === left.x && back.z === left.z && back.cols === left.cols && back.yaw === left.yaw, "the world is there again", JSON.stringify([left, back]));
+  await shot("back");
+} finally {
+  chrome.kill("SIGKILL");
+  server.close();
+}
+process.exit(failed);
