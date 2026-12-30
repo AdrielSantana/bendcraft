@@ -611,6 +611,15 @@ means revisiting that rule first. What the runtime allows:
     hold from run to run and build to build, but a GPU frame is no longer
     the CPU's bit for bit.
 
+- **55. Splits of eight** — kept (2026-12-30). The runtime grows a turn's
+    tasks to 128 in one group, then each of those to 128 in a group of its
+    own, a round a split, and a round costs the same whatever it makes. The
+    pixels' 2^14 tasks came of fourteen halvings; six splits, 2, 8 and 8 ways
+    and again, take a third off that growth: 5.43 → 5.27 ms at 735×462 and
+    15.48 → 15.39 at 1470×924, six alternated rounds, the mean of eight views,
+    the same picture. Four ways in eight splits gives as much, 16 and 8 ways
+    in four less than none.
+
 ## Tried, and worth nothing here
 
 - Typed picks, `pick(c, a: F32, b: F32)` and `word` for U32, in place of

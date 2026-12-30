@@ -22,17 +22,28 @@ def shares(~draw: Screen.Draw(), on: Bool, +cam: Render.Cam, +g: Screen.Grid, w:
     case True{}:
       Screen.lane(~Screen.corner, cam, Screen.corners(g), Screen.lane(~draw, cam, g, w, i), i)
 
-# A task for each of the GPU's 2^14 lanes: the first split is the low bit
-# of the lane's index, since the runtime deals the tasks of one split in
-# turn (Screen.lane).
+# A task for each of the GPU's 2^14 lanes, in six splits, 2, 8 and 8 ways
+# and again: the runtime grows the tasks to 128 and then each of those to
+# 128, and every round of it costs what the one before did, so eight ways
+# take fewer. It deals the tasks of one split in turn, so the first split is
+# the low bits of the lane's index (Screen.lane), and k, the tasks there are
+# before a split, is what its parts lie apart.
 @unsafe
-def lanes(~draw: Screen.Draw(), +n: Nat, +on: Bool, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
+def lanes(~draw: Screen.Draw(), +n: Nat, two: Bool, +on: Bool, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
   match n:
     case 0n:
       shares(~draw, on, cam, g, w, i)
     case 1n+m:
-      a b = lanes(~draw, m, on, cam, g, w, i, (k * 2 : U32)) lanes(~draw, m, on, cam, g, w, (i + k : U32), (k * 2 : U32))
-      Array.join(U32, a, b)
+      match two:
+        case True{}:
+          +k2 = (k * 2 : U32)
+          a b = lanes(~draw, m, False{}, on, cam, g, w, i, k2) lanes(~draw, m, False{}, on, cam, g, w, (i + k : U32), k2)
+          Array.join(U32, a, b)
+        case False{}:
+          +t = U32.is_eq(k, 16)
+          +k8 = (k * 8 : U32)
+          a b c d p q r s = lanes(~draw, m, t, on, cam, g, w, i, k8) lanes(~draw, m, t, on, cam, g, w, (i + k : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 2 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 3 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 4 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 5 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 6 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 7 : U32), k8)
+          Array.join(U32, Array.join(U32, Array.join(U32, a, b), Array.join(U32, c, d)), Array.join(U32, Array.join(U32, p, q), Array.join(U32, r, s)))
 
 def pair(l: Array<U32> & Image, r: Array<U32> & Image) -> Array<U32> & Image:
   (wl, p) = l
@@ -129,7 +140,7 @@ def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> 
   +on = Shafts.on(fl, base, ly)
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), cam, Shafts.haze(on, weather, ly), lanes(~draw, 14n, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), cam, Shafts.haze(on, weather, ly), lanes(~draw, 6n, True{}, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
 
 @unsafe
 def cast(~draw: Screen.Draw(), cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
