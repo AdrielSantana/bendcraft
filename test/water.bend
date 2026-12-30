@@ -32,7 +32,7 @@ def probe_w(~wet: Bool, +axis: U32, +pos: Bool, +under: Bool, +blocked: Bool, w:
     Bool.pick(F32, wet && Bool.not(under) && Bool.not(blocked), 2.5, 0.0),
     Bool.pick(F32, blocked, 0.0, (yes * Bool.pick(F32, under, 0.5, 1.0) : F32)),
     Bool.pick(F32, blocked || under, 1.5, 4.5),
-    Render.dda(~wet, ~wet, 60n, 0, x, y, z, sign, sign, sign,
+    Render.dda(~wet, ~wet, 60n, True{}, 0, x, y, z, sign, sign, sign,
       Bool.pick(F32, U32.is_eq(axis, 0), 0.5, 50000.0),
       Bool.pick(F32, U32.is_eq(axis, 1), 0.5, 50000.0),
       Bool.pick(F32, U32.is_eq(axis, 2), 0.5, 50000.0),
@@ -152,7 +152,7 @@ def partial_trace_w(+level: Bool, +x: F32, +y: F32, +z: F32, +axis: U32, w: Worl
   +move_y = Bool.pick(Bool, level, U32.is_eq(axis, 1), True{})
   +move_z = level && U32.is_eq(axis, 2)
   +ay = Bool.pick(F32, level, 1.0, 0.25)
-  trace_of(Render.dda(~True{}, ~True{}, 60n, 0, F32.floor(x), vy, F32.floor(z), 1.0, (0.0 - 1.0 : F32), 1.0,
+  trace_of(Render.dda(~True{}, ~True{}, 60n, True{}, 0, F32.floor(x), vy, F32.floor(z), 1.0, (0.0 - 1.0 : F32), 1.0,
     Bool.pick(F32, move_x, (F32.floor(x) + 1.0 - x : F32), 50000.0),
     Bool.pick(F32, move_y, ((y - vy) / ay : F32), ((y - vy) / 0.00001 : F32)),
     Bool.pick(F32, move_z, (F32.floor(z) + 1.0 - z : F32), 50000.0),

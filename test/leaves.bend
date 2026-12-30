@@ -33,7 +33,7 @@ def up_glance(+u: F32, +v: F32, +open: U32, +wind: U32) -> F32:
   glanced(Render.run_glance(24n, ring(), 0, (64.0 + u : F32), 8.5, (64.0 + v : F32), 0.0, 1.0, 0.0, open, wind))
 
 def up_ray(+u: F32, +v: F32, +leafy: Bool, +wind: U32) -> F32:
-  rayed(Render.dda(~False{}, ~False{}, 60n, 0, 64.0, 8.0, 64.0, 1.0, 1.0, 1.0,
+  rayed(Render.dda(~False{}, ~False{}, 60n, True{}, 0, 64.0, 8.0, 64.0, 1.0, 1.0, 1.0,
     ((1.0 - u) * 100000.0 : F32), 0.5, ((1.0 - v) * 100000.0 : F32), 100000.0, 1.0, 100000.0, 0.00001, 1.0, 0.00001, leafy, wind,
     1.0, 0, 0.0, (0.0 - 1.0 : F32), 0.0, 0, 256, Water.Trace{0.0, 0.0},
     Render.column_words(~False{}, ~False{}, ring(), World.col_at(0, 64, 64), 256, 8, 1.0, 0.5, 1.0)))

@@ -68,7 +68,8 @@ Metal ones part from it in 1 and 5 pixels.
 | the game's program, the same rays (flag 32) | 3.5 | 10.4 |
 
 So Bend costs about a millisecond a `!` at scale 2 and some 1.6 times
-Metal's time a ray; leaving a loop early, which Metal gains by, it loses by.
+Metal's time a ray. Leaving a loop early, which Metal gains by, it lost by
+while a lane drew a 4×4 tile, as these rows' did; no longer (27).
 The game's own walk costs more than that: the plane it reads with every
 column and the rim it keeps at every step are a millisecond of the frame's
 14, and standing in one kernel with all the looks up to 0.7 more. The
@@ -298,6 +299,15 @@ means revisiting that rule first. What the runtime allows:
     new one, a tile letting its 8×8 go (the shaders guide's dead `Four`):
     the frame and the image given back, eight alternated rounds, the mean
     of eight views, 12.5 → 11.1 ms and 39.7 → 35.8.
+- **27. A walk ends at its answer** — kept (2026-12-30). The eye's walk, the
+    mirrors' and the sun's glances took all their steps whatever they met,
+    since lanes that left a loop apart cost more than the steps they saved
+    (15 → 17 ms at 1470×796, 2026-09-21). With a SIMD group's rays side by
+    side (20) they leave nearly together: out at the hit and over the
+    world's top, eight alternated rounds, the mean of eight views, 10.55 →
+    10.29 ms at 735×462 and 33.2 → 31.5 at 1470×924; the night's sky 7.3 →
+    6.1 and 20.8 → 15.8, the meadow by torchlight 10.8 → 10.2 and 35.0 →
+    31.3, the lake 0.1 slower and the lake in the rain 0.2 at the small size.
 
 ## The runtime
 

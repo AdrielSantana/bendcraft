@@ -180,17 +180,11 @@ deal the work to the lanes, not to the tree: the pixels of a block of 8x4 to
 one group (`Screen.lane`), its blocks far apart. All 32 lanes on one same
 pixel is 1.3 ms faster than that, the most that any sorting of the rays
 could buy.
-- Uniform control flow beats less work. A loop that exits early for some
-rays made the frame slower: lanes of a SIMD group that part ways are run
-one case at a time. The DDA walks its 60 steps whatever happens, on
-purpose.
-- The far walk is the exception, measured (2026-09-22): with its cell
-skip, 64 fixed steps read 47 ms at 1470x796 and stopping at the hit, the
-map's edge and the world's top 40. Its lanes part by kind, open sky or
-far ground, not by a few steps, so a SIMD group of open sky leaves
-together. With the far look's occlusion, shadow and mirror after it,
-lanes that spin to the fuel's end once done read 48 ms (128 steps) and
-47 (64) against 46.
+- A walk stops when it has its answer: at the hit, at the map's edge, over
+the world's top. The lanes of a SIMD group leave together because their
+pixels are neighbours; while they were not, the same exits made the frame
+slower. A miss's t is then only where the walk let the ray go: the rain
+falls past it (`Render.shade_fin`).
 - A division in a walk's step is dear, even in a pick's unused side: the
 far walk's three a step took 9 of its 31 ms. Multiply by an inverse
 computed once.

@@ -72,12 +72,16 @@ def refetch(need: Bool, +open: U32, w: Array<U32>, +base: U32, +x: U32, +z: U32,
 
 # the hit is a word: 0 none, else 1 + the face's axis; its look comes after
 # the loop (a match, not the strict Bool.pick, so only a hit pays for it)
-def hit(here: Bool, +axis: F32, +col: U32) -> U32:
+def hit(here: Bool, +axis: F32) -> U32:
   match here:
     case True{}:
       (1 + Util.f2u(axis) : U32)
     case False{}:
-      col
+      0
+
+# a ray that climbed over the top of the world meets nothing more in it
+def topped(+sy: F32, +vy: F32) -> Bool:
+  (sy > 0.0 : F32) && (vy > 31.5 : F32)
 
 # The leaves' holes: a leaf block's face is an 8x8 tile of texels, as its
 # texture is, and `open` in a hundred of them are open; a walk that enters
@@ -283,14 +287,12 @@ def dda_end(+col: U32, +n: U32, t: F32, rim: F32, rim_end: F32, tr: Water.Trace,
   (w, bits) = r
   (w, Ray{(col + n * 4 : U32), t, rim, rim_end, tr})
 
-# The loop walks its 60 steps whatever happens, the state frozen after the
-# hit (t stops moving there): an exit at the hit (or on leaving the box)
-# walked a third of the steps and made the frame slower, 15 -> 17 ms at
-# 1470 x 796 and 28 -> 32 at 1920 x 1080 (2026-09-21, the same checksums),
-# since the lanes of a SIMD group then leave the loop at different steps
-# and the runtime's switch over segments runs them one case at a time.
-# Uniform beats less. The mask moves one bit a step, never by a variable.
-def dda(~water: Bool, ~partial: Bool, fuel: Nat, +base: U32,
+# The walk ends at the hit, or over the world's top (`go`): the 32 lanes of a
+# SIMD group draw one block of 8x4 pixels, and leave the loop close together
+# (Screen.lane). While a group's tiles lay all over the screen the same
+# exits made the frame slower. The mask moves one bit a step, never by a
+# variable.
+def dda(~water: Bool, ~partial: Bool, fuel: Nat, go: Bool, +base: U32,
         +vx: F32, +vy: F32, +vz: F32,
         +sx: F32, +sy: F32, +sz: F32,
         +mx: F32, +my: F32, +mz: F32,
@@ -300,38 +302,43 @@ def dda(~water: Bool, ~partial: Bool, fuel: Nat, +base: U32,
     case 0n:
       dda_end(col, n, t, rim, rim_end, tr, r)
     case 1n+f:
-      (w, words) = r
-      Column{+bits, +wetbits, +partialbits, +leafbits, +lo, +hi} = words
-      +inside = World.inside(vx, vy, vz)
-      +plane = inside && Util.on(leafbits, ymask) && (col < 1 : U32)
-      +stop = through(plane, Util.on(bits, ymask), leafy, wind, base, vx, vy, vz, axis, t, mx, my, mz, sx, sy, sz, ax, ay, az, ex, ey, ez)
-      +here = Bool.pick(Bool, plane, (stop >= 0.0 : F32), inside && Util.on(bits, ymask) && (col < 1 : U32))
-      +torch = plane && (stop >= 0.0 : F32) && Bool.not(Util.on(bits, ymask))
-      +ncol = hit(here, axis, col)
-      +ux = (mx < my : F32) && (mx < mz : F32)
-      +uy = Bool.pick(Bool, ux, False{}, (my < mz : F32))
-      +nvx = Bool.pick(F32, ux, (vx + sx : F32), vx)
-      +nvy = Bool.pick(F32, uy, (vy + sy : F32), vy)
-      +nvz = Bool.pick(F32, ux, vz, Bool.pick(F32, uy, vz, (vz + sz : F32)))
-      nmx = Bool.pick(F32, ux, (mx + ex : F32), mx)
-      +nmy = Bool.pick(F32, uy, (my + ey : F32), my)
-      nmz = Bool.pick(F32, ux, mz, Bool.pick(F32, uy, mz, (mz + ez : F32)))
-      naxis = Bool.pick(F32, ux, 0.0, Bool.pick(F32, uy, 1.0, 2.0))
-      +nymask = Bool.pick(U32, uy,
-        Bool.pick(U32, (sy > 0.0 : F32), U32.shl(ymask), U32.shr(ymask)), ymask)
-      +nt = Bool.pick(F32, (ncol < 1 : U32), Bool.pick(F32, ux, mx, Bool.pick(F32, uy, my, mz)), Bool.pick(F32, torch, (t + stop : F32), t))
-      +ws = seg_start(partial, t, lo)
-      +we = seg_end(partial, nt, hi)
-      +wet = inside && (ncol < 1 : U32) && Util.on(wetbits, ymask) && (ws < we : F32)
-      nn = Water.crossed_top(water, wet, t, ws, we, axis, sy, tr, came_wet(partial, n),
-        keep_wet(partial, Bool.pick(U32, (ncol < 1 : U32), (n + 1 : U32), Bool.pick(U32, torch, (n + 256 : U32), n)), inside && Util.on(wetbits, ymask)))
-      +over = inside && (col < 1 : U32) && Bool.not(Util.on(bits, ymask)) && Util.on(bits, U32.shr(ymask))
-        && Bool.pick(Bool, (sy > 0.0 : F32), ((my - t : F32) > ((1.0 - Grass.top()) * ey : F32) : F32), ((my - nt : F32) < (Grass.top() * ey : F32) : F32))
-      dda(~water, ~partial, f, base, nvx, nvy, nvz, sx, sy, sz, nmx, nmy, nmz, ex, ey, ez, ax, ay, az, leafy, wind, naxis, ncol, nt,
-          Bool.pick(F32, over && (rim < 0.0 : F32), t, rim), Bool.pick(F32, over, nt, rim_end), nn, nymask,
-          Water.crossed(water, wet, ws, we, tr),
-          step_in(~water, ~partial, Bool.not(uy) && (ncol < 1 : U32), w, World.col_at(base, Util.f2u(nvx), Util.f2u(nvz)), nymask, Util.f2u(nvy), sy, nmy, ey,
-            bits, wetbits, partialbits, leafbits))
+      match go:
+        case False{}:
+          dda_end(col, n, t, rim, rim_end, tr, r)
+        case True{}:
+          (w, words) = r
+          Column{+bits, +wetbits, +partialbits, +leafbits, +lo, +hi} = words
+          +inside = World.inside(vx, vy, vz)
+          +plane = inside && Util.on(leafbits, ymask)
+          +stop = through(plane, Util.on(bits, ymask), leafy, wind, base, vx, vy, vz, axis, t, mx, my, mz, sx, sy, sz, ax, ay, az, ex, ey, ez)
+          +here = Bool.pick(Bool, plane, (stop >= 0.0 : F32), inside && Util.on(bits, ymask))
+          +torch = plane && (stop >= 0.0 : F32) && Bool.not(Util.on(bits, ymask))
+          +ncol = hit(here, axis)
+          +past = Bool.not(here)
+          +ux = (mx < my : F32) && (mx < mz : F32)
+          +uy = Bool.pick(Bool, ux, False{}, (my < mz : F32))
+          +nvx = Bool.pick(F32, ux, (vx + sx : F32), vx)
+          +nvy = Bool.pick(F32, uy, (vy + sy : F32), vy)
+          +nvz = Bool.pick(F32, ux, vz, Bool.pick(F32, uy, vz, (vz + sz : F32)))
+          nmx = Bool.pick(F32, ux, (mx + ex : F32), mx)
+          +nmy = Bool.pick(F32, uy, (my + ey : F32), my)
+          nmz = Bool.pick(F32, ux, mz, Bool.pick(F32, uy, mz, (mz + ez : F32)))
+          naxis = Bool.pick(F32, ux, 0.0, Bool.pick(F32, uy, 1.0, 2.0))
+          +nymask = Bool.pick(U32, uy,
+            Bool.pick(U32, (sy > 0.0 : F32), U32.shl(ymask), U32.shr(ymask)), ymask)
+          +nt = Bool.pick(F32, past, Bool.pick(F32, ux, mx, Bool.pick(F32, uy, my, mz)), Bool.pick(F32, torch, (t + stop : F32), t))
+          +ws = seg_start(partial, t, lo)
+          +we = seg_end(partial, nt, hi)
+          +wet = inside && past && Util.on(wetbits, ymask) && (ws < we : F32)
+          nn = Water.crossed_top(water, wet, t, ws, we, axis, sy, tr, came_wet(partial, n),
+            keep_wet(partial, Bool.pick(U32, past, (n + 1 : U32), Bool.pick(U32, torch, (n + 256 : U32), n)), inside && Util.on(wetbits, ymask)))
+          +over = inside && Bool.not(Util.on(bits, ymask)) && Util.on(bits, U32.shr(ymask))
+            && Bool.pick(Bool, (sy > 0.0 : F32), ((my - t : F32) > ((1.0 - Grass.top()) * ey : F32) : F32), ((my - nt : F32) < (Grass.top() * ey : F32) : F32))
+          dda(~water, ~partial, f, past && Bool.not(topped(sy, nvy)), base, nvx, nvy, nvz, sx, sy, sz, nmx, nmy, nmz, ex, ey, ez, ax, ay, az, leafy, wind, naxis, ncol, nt,
+              Bool.pick(F32, over && (rim < 0.0 : F32), t, rim), Bool.pick(F32, over, nt, rim_end), nn, nymask,
+              Water.crossed(water, wet, ws, we, tr),
+              step_in(~water, ~partial, Bool.not(uy) && past, w, World.col_at(base, Util.f2u(nvx), Util.f2u(nvz)), nymask, Util.f2u(nvy), sy, nmy, ey,
+                bits, wetbits, partialbits, leafbits))
 
 # The walk of a ray from p, t0 along it from its origin o (p = o + d t0):
 # the eye's from the eye, the mirror's from the water's surface. Its
@@ -352,7 +359,7 @@ def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32
   +nz = Bool.pick(F32, gz, (vz + 1.0 - pz : F32), (pz - vz : F32))
   +sy = Bool.pick(F32, gy, 1.0, (0.0 - 1.0 : F32))
   +ymask = U32.shln(1, F32.to_nat(F32.max(py, 0.0)))
-  dda(~water, ~partial, fuel, base, vx, vy, vz,
+  dda(~water, ~partial, fuel, True{}, base, vx, vy, vz,
     Bool.pick(F32, gx, 1.0, (0.0 - 1.0 : F32)),
     sy,
     Bool.pick(F32, gz, 1.0, (0.0 - 1.0 : F32)),
@@ -399,10 +406,9 @@ def blockcol(+what: U32, +side: Bool, +yf: F32) -> U32:
 
 # ---------- the glance: a walk over the solid bits ----------
 # The sun's walks, for a shadow and the shafts, and the underside's: as
-# the eye's without the water and the torches, which cast no shadow: the
-# fuel's steps whatever happens, the state frozen at the hit,
-# the column read once per crossing (refetch), the hit word as the
-# primary's and t its distance.
+# the eye's without the water and the torches, which cast no shadow, the
+# column read once per crossing (refetch), the hit word as the primary's
+# and t its distance.
 type Glance is Data:
   Glance{col: U32, t: F32}
 
@@ -410,31 +416,36 @@ def glance_end(+col: U32, t: F32, r: Array<U32> & Masks) -> Array<U32> & Glance:
   (w, masks) = r
   (w, Glance{col, t})
 
-def glance(fuel: Nat, +base: U32, +vx: F32, +vy: F32, +vz: F32, +sx: F32, +sy: F32, +sz: F32,
+def glance(fuel: Nat, go: Bool, +base: U32, +vx: F32, +vy: F32, +vz: F32, +sx: F32, +sy: F32, +sz: F32,
            +mx: F32, +my: F32, +mz: F32, +ex: F32, +ey: F32, +ez: F32, +ax: F32, +ay: F32, +az: F32, +open: U32, +wind: U32,
            +axis: F32, +col: U32, +t: F32, +ymask: U32, r: Array<U32> & Masks) -> Array<U32> & Glance:
   match fuel:
     case 0n:
       glance_end(col, t, r)
     case 1n+f:
-      (w, masks) = r
-      Masks{+bits, +leaf} = masks
-      +solid = World.inside(vx, vy, vz) && Util.on(bits, ymask) && (col < 1 : U32)
-      +here = solid && Bool.not(pierced(solid && Util.on(leaf, ymask), open, wind, base, vx, vy, vz, axis, t, mx, my, mz, sx, sy, sz, ax, ay, az))
-      +ncol = hit(here, axis, col)
-      +ux = (mx < my : F32) && (mx < mz : F32)
-      +uy = Bool.pick(Bool, ux, False{}, (my < mz : F32))
-      +nvx = Bool.pick(F32, ux, (vx + sx : F32), vx)
-      +nvy = Bool.pick(F32, uy, (vy + sy : F32), vy)
-      +nvz = Bool.pick(F32, ux, vz, Bool.pick(F32, uy, vz, (vz + sz : F32)))
-      nmx = Bool.pick(F32, ux, (mx + ex : F32), mx)
-      +nmy = Bool.pick(F32, uy, (my + ey : F32), my)
-      nmz = Bool.pick(F32, ux, mz, Bool.pick(F32, uy, mz, (mz + ez : F32)))
-      naxis = Bool.pick(F32, ux, 0.0, Bool.pick(F32, uy, 1.0, 2.0))
-      nymask = Bool.pick(U32, uy, Bool.pick(U32, (sy > 0.0 : F32), U32.shl(ymask), U32.shr(ymask)), ymask)
-      nt = Bool.pick(F32, (ncol < 1 : U32), Bool.pick(F32, ux, mx, Bool.pick(F32, uy, my, mz)), t)
-      glance(f, base, nvx, nvy, nvz, sx, sy, sz, nmx, nmy, nmz, ex, ey, ez, ax, ay, az, open, wind, naxis, ncol, nt, nymask,
-             refetch(Bool.not(uy) && (ncol < 1 : U32), open, w, base, Util.f2u(nvx), Util.f2u(nvz), bits, leaf))
+      match go:
+        case False{}:
+          glance_end(col, t, r)
+        case True{}:
+          (w, masks) = r
+          Masks{+bits, +leaf} = masks
+          +solid = World.inside(vx, vy, vz) && Util.on(bits, ymask)
+          +here = solid && Bool.not(pierced(solid && Util.on(leaf, ymask), open, wind, base, vx, vy, vz, axis, t, mx, my, mz, sx, sy, sz, ax, ay, az))
+          +ncol = hit(here, axis)
+          +past = Bool.not(here)
+          +ux = (mx < my : F32) && (mx < mz : F32)
+          +uy = Bool.pick(Bool, ux, False{}, (my < mz : F32))
+          +nvx = Bool.pick(F32, ux, (vx + sx : F32), vx)
+          +nvy = Bool.pick(F32, uy, (vy + sy : F32), vy)
+          +nvz = Bool.pick(F32, ux, vz, Bool.pick(F32, uy, vz, (vz + sz : F32)))
+          nmx = Bool.pick(F32, ux, (mx + ex : F32), mx)
+          +nmy = Bool.pick(F32, uy, (my + ey : F32), my)
+          nmz = Bool.pick(F32, ux, mz, Bool.pick(F32, uy, mz, (mz + ez : F32)))
+          naxis = Bool.pick(F32, ux, 0.0, Bool.pick(F32, uy, 1.0, 2.0))
+          nymask = Bool.pick(U32, uy, Bool.pick(U32, (sy > 0.0 : F32), U32.shl(ymask), U32.shr(ymask)), ymask)
+          nt = Bool.pick(F32, past, Bool.pick(F32, ux, mx, Bool.pick(F32, uy, my, mz)), t)
+          glance(f, past && Bool.not(topped(sy, nvy)), base, nvx, nvy, nvz, sx, sy, sz, nmx, nmy, nmz, ex, ey, ez, ax, ay, az, open, wind, naxis, ncol, nt, nymask,
+                 refetch(Bool.not(uy) && past, open, w, base, Util.f2u(nvx), Util.f2u(nvz), bits, leaf))
 
 def run_glance(fuel: Nat, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
                +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32) -> Array<U32> & Glance:
@@ -450,7 +461,7 @@ def run_glance(fuel: Nat, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F3
   +ex = (1.0 / ax : F32)
   +ey = (1.0 / ay : F32)
   +ez = (1.0 / az : F32)
-  glance(fuel, base, vx, vy, vz,
+  glance(fuel, True{}, base, vx, vy, vz,
          Bool.pick(F32, px, 1.0, (0.0 - 1.0 : F32)),
          Bool.pick(F32, py, 1.0, (0.0 - 1.0 : F32)),
          Bool.pick(F32, pz, 1.0, (0.0 - 1.0 : F32)),
@@ -1352,19 +1363,21 @@ def after_walk(near: Bool, +c: U32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: 
         run_far(128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach(), Util.on(fl, 2097152), Water.Trace{entry, depth}))
 
 # The grass stands from the rim to its end, what the ray met or the
-# water it went into, which hides what it holds.
+# water it went into, which hides what it holds. A ray that met nothing has
+# no end: its t is only where the walk let it go.
 # The shafts (sh, Shafts) lie over the air the ray crossed to what it met,
 # or to its water, or as far as they reach where the window's walk let it
 # go on; the rain falls in that air, over the grass and behind it.
 def shade_fin(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
               +c: U32, +t: F32, +rim: F32, +rim_end: F32, +sh: U32, w: Array<U32>, tr: Water.Trace) -> Array<U32> & U32:
   Water.Trace{+entry, +depth} = tr
-  +end = Bool.pick(F32, (depth > 0.0 : F32), entry, t)
+  +met = ((c % 4 : U32) > 0 : U32)
+  +end = Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, met, t, Sky.reach()))
   rimmed(Util.on(fl, 2048) && (rim >= 0.0 : F32),
-    base, fw, ck, fl, oy, ox, oy, oz, dx, dy, dz, rim, F32.min(F32.min(t, rim_end), end), v, lx, ly, lz, sh, Rain.falling(Util.on(fl, 512), ck), end,
-    Shafts.over(Shafts.on(fl, base, ly), sh, Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, ((c % 4 : U32) > 0 : U32), t, Shafts.open_air(oy, dy))), 1.0,
+    base, fw, ck, fl, oy, ox, oy, oz, dx, dy, dz, rim, F32.min(rim_end, end), v, lx, ly, lz, sh, Rain.falling(Util.on(fl, 512), ck), end,
+    Shafts.over(Shafts.on(fl, base, ly), sh, Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, met, t, Shafts.open_air(oy, dy))), 1.0,
       ck, dx, dy, dz, lx, ly, lz,
-      after_walk(((c % 4 : U32) > 0 : U32) || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, entry, depth, w)))
+      after_walk(met || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, entry, depth, w)))
 
 def shade(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
           +sh: U32, ct: Ray) -> Array<U32> & U32:
