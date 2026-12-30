@@ -590,13 +590,14 @@ law water_puts_a_torch_out:
 law the_light_follows_the_flow_s_marks:
   {(World.light_at(0), (World.light_at(262128) + 3 : U32)) == ((World.mark_at(262128) + 1 : U32), 606207) : U32 & U32}
 
-# The frame's camera lies past the light's plane, its pixels 32 words past
-# it, their air past them and a row of blocks more, the corners of their
-# tiles past as many again, and the array has room for all: 2^21 words at the
-# player's 735x462, 2^22 with a ray for every point of the same screen.
+# The frame's camera lies past the light's plane, 32 words, its pixels past
+# it and the 32 that count their blocks, their air past them and a row of
+# blocks more, the corners of their tiles past as many again and 32 of their
+# own, and the array has room for all: 2^21 words at the player's 735x462,
+# 2^22 with a ray for every point of the same screen.
 law the_screen_follows_the_light:
   {(Render.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
-    == ((World.light_at(262128) + 4 : U32), (Render.cam_word() + 32 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468)) : U32 & U32 & U32 & U32}
+    == ((World.light_at(262128) + 4 : U32), (Render.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
 
 law the_array_holds_the_screen:
   {(Screen.room(735, 462), Screen.room(1470, 924)) == (21n, 22n) : Nat & Nat}

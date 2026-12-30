@@ -179,9 +179,12 @@ reads it anyway, the image's.
 - What a lane costs is what its 32 neighbours cost: a SIMD group waits for
 its slowest lane at every loop, and takes every branch any lane takes. So
 deal the work to the lanes, not to the tree: the pixels of a block of 8x4 to
-one group (`Screen.lane`), its blocks far apart. All 32 lanes on one same
+one group (`Screen.lane`). All 32 lanes on one same
 pixel is 1.3 ms faster than that, the most that any sorting of the rays
 could buy.
+- Work of uneven cost is taken, not dealt: a group done with a block adds to
+a count in the array and gets the next (`Screen.take`), which gave 0.6 ms of
+5.0 (`docs/perf.md`, 21). What is written must not know who wrote it.
 - A walk stops when it has its answer: at the hit, at the map's edge, over
 the world's top. The lanes of a SIMD group leave together because their
 pixels are neighbours; while they were not, the same exits made the frame
@@ -384,9 +387,9 @@ reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that
 cell is lit (`Render.glow_read`), and the day fades the light out
 (`Torch.night`). The array's words from 606208 are the frame's: 32 for
-the camera (`Render.cam_word`), then the
+the camera (`Render.cam_word`), 32 that count the blocks taken, then the
 pixels, a word each of their air (`Shafts.air`), then the
-corners' shafts, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,
+corners' shafts after 32 counts of their own, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,
 `Screen.corners`), as deep an array as they need
 (`Screen.room`); a frame writes them and nothing else reads them.
 - The flow (`src/flow.bend`): `Flow.tick(w, odd, budget)` steps the

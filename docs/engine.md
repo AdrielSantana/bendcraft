@@ -34,13 +34,14 @@ The first has a task for each of the GPU's 2^14 lanes, and what a
 lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at
 a time, and the 32 wait for the slowest of them at every loop and take
 every branch any of them takes: they draw the 32 pixels of a block of 8×4
-together, whose rays meet the same things, and the blocks of one group lie
-all over the screen, so that each of the 512 groups has its share of the
-sky and of the meadow. Until 2026-12-30 a lane drew a 4×4 tile of its own
-and gave it back as a leaf of the image: no buffer, but the 32 tiles of a
-group lay up to sixty pixels apart, every tile found its own four corners,
-and the same picture took 17.5 ms where this takes 10.3 (735×462, the mean of
-eight views). [perf.md](perf.md), 20, has the parts.
+together, whose rays meet the same things. A group done with its block takes
+the next one nobody has, by a count in the array each of its lanes adds to
+(`Screen.take`), so all end within a block of each other, whatever a block
+of sky and one of meadow cost. Until 2026-12-30 a lane drew a 4×4 tile of
+its own and gave it back as a leaf of the image: no buffer, but the 32 tiles
+of a group lay up to sixty pixels apart, every tile found its own four
+corners, and the frame took 1.7 times as long. [perf.md](perf.md), 20 and 21,
+has the parts.
 
 A ray's walk stops at its hit, over the world's top or at the window's side.
 Its state is small, since the loop carries it at every step: the column's
@@ -635,7 +636,7 @@ does not find a later one's yet.
 main.bend           the window's loop, the elapsed time, the steps due, the view
 src/frame.bend      the frame's two turns, its one `!` and the game's view: all that relies on @unsafe
 src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a corner's shafts
-src/screen.bend     which lane draws which pixel, the pixels' words in the world's array, the image's tile read from them
+src/screen.bend     how the lanes take the pixels, the pixels' words in the world's array, the image's tile read from them
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
 src/hud.bend        the HUD's image: the hotbar, the crosshair, the readout, the torch in the hand
 src/player.bend     Game, events, picking, physics, the step, where a frame sees the player

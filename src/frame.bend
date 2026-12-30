@@ -30,9 +30,11 @@ def lane(~draw: Screen.Draw(), +i: U32, r: Array<U32> & Render.Cam) -> Array<U32
 # A task for each of the GPU's 2^14 lanes, in six splits, 2, 8 and 8 ways
 # and again: the runtime grows the tasks to 128 and then each of those to
 # 128, and every round of it costs what the one before did, so eight ways
-# take fewer. It deals the tasks of one split in turn, so the first split is
-# the low bits of the lane's index (Screen.lane), and k, the tasks there are
-# before a split, is what its parts lie apart.
+# take fewer. It deals the tasks of one split in turn, so 32 lanes in a row
+# of a group take 32 places in a row (Screen.lane), as long as the tasks that
+# split last are lanes of one SIMD group, 16 here: 32 or 64 straddle two, and
+# those deal out of turn. k, the tasks there are before a split, is what its
+# parts lie apart.
 @unsafe
 def lanes(~draw: Screen.Draw(), +n: Nat, two: Bool, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
   match n:
@@ -154,7 +156,7 @@ def turns(~draw: Screen.Draw(), +rw: U32, +rh: U32, old: Image, w: Array<U32>) -
 @unsafe
 def cast(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
   Render.Cam{px, py, pz, yaw, pit, base, far, fl, +rw, +rh, lx, ly, lz, clock, weather, wet, seen} = cam
-  turns!(~draw, rw, rh, old, Render.cam_put(w, cam))
+  turns!(~draw, rw, rh, old, Render.cam_put(Screen.fresh(rw, rh, w), cam))
 
 # the frame of a camera that saw the sun (Render.sighted)
 def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Render.Cam) -> Array<U32> & Image:

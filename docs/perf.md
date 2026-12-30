@@ -551,10 +551,23 @@ means revisiting that rule first. What the runtime allows:
 
 ## The runtime
 
-- **21. Lanes that share the work.** More tasks than lanes, handed out as
-    lanes free up, would bring a frame nearer its lanes' mean. Since 20 each
-    SIMD group's blocks are a sample of the whole screen, and there is
-    little of a tail left to take.
+- **21. Lanes that share the work** — kept (2026-12-30). Since 20 each of the
+    512 SIMD groups had some twenty blocks of the screen, spread over it,
+    and this note held that there was little of a tail left. There was: a
+    block's cost is its own, and the frame waited for the group with the
+    dearest. Now a group done with a block takes the next one: 32 words
+    before the grid count the blocks taken, one for each place in a block,
+    and a lane adds to its place's (`Array.atomic.add`, `Screen.take`). The
+    32 lanes of a group add together, so they get one block, and whoever
+    draws a pixel draws the same: the same picture bit for bit. Six
+    alternated rounds, the mean of eight views 5.03 → 4.45 ms at 735×462,
+    14.94 → 12.59 at 1470×924; the lake in the rain 6.97 → 6.00 and 21.3 →
+    17.7. It leans on 55: the lanes of a group must stand in the order of
+    their places, and with the pixels' tasks split two ways, 14 times, the
+    frame read 4.94, four ways 5.60, since the last tasks to split were then
+    lanes of two groups, which deal out of turn. No gain, tried on the port by
+    hand: the blocks from the foot of the screen up, two or four taken at
+    once, one counter for all.
 - **23. No call at every step** — kept (2026-09-30), in Bend since 2.0.37.
     Bend emitted a def whose C passed 256 lines (`SPIN_FAR` in comp.ts) as
     a real call, and the grass walk called a cell's blades (434 lines) at
@@ -617,8 +630,8 @@ means revisiting that rule first. What the runtime allows:
     pixels' 2^14 tasks came of fourteen halvings; six splits, 2, 8 and 8 ways
     and again, take a third off that growth: 5.43 → 5.27 ms at 735×462 and
     15.48 → 15.39 at 1470×924, six alternated rounds, the mean of eight views,
-    the same picture. Four ways in eight splits gives as much, 16 and 8 ways
-    in four less than none.
+    the same picture. Four ways in eight splits gave as much, until 21; 16
+    and 8 ways in four less than none.
 
 - **56. The camera out of the tasks** — kept (2026-12-30). A task carries
     its def's arguments, written by the task that splits and read by the one

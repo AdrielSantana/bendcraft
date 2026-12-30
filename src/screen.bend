@@ -12,19 +12,19 @@ import ./rain.bend as Rain
 # The GPU runs its lanes 32 at a time, and the 32 wait for the slowest at
 # every loop and take every branch any of them takes. A lane that drew a
 # tile of its own ran beside tiles up to sixty pixels away; here the 32 draw
-# the 32 pixels of a block of 8x4, whose rays meet the same things. The
-# blocks of one SIMD group lie all over the screen, so that each of the 512
-# has its share of the sky and of the meadow, and none ends long after the
-# others.
+# the 32 pixels of a block of 8x4, whose rays meet the same things. A
+# SIMD group done with a block takes the next one, whatever the last one
+# cost, so none ends more than a block after the others.
 
 # A grid of blocks of 8x4 words, `wide` of them across and `high` down, its
-# rows one after another from the word `at`.
+# rows one after another from the word `at`. The 32 words before it count,
+# for each place in a block, the blocks taken there.
 type Grid is Data:
   Grid{at: U32, wide: U32, high: U32}
 
 # past the camera's words (Render.cam_put)
 def pixels(+rw: U32, +rh: U32) -> Grid:
-  Grid{606240, ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
+  Grid{606272, ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
 
 # The other two grids stand past the pixels' and a row of blocks more, which
 # no lane writes and the image's last tiles of 8x8 may reach: a word a pixel
@@ -36,7 +36,7 @@ def airs(g: Grid) -> Grid:
 
 def corners(g: Grid) -> Grid:
   Grid{+at, +wide, +high} = g
-  Grid{(at + wide * (high + 1) * 64 : U32), (wide / 4 + 1 : U32), ((high + 1) / 4 + 1 : U32)}
+  Grid{(at + wide * (high + 1) * 64 + 32 : U32), (wide / 4 + 1 : U32), ((high + 1) / 4 + 1 : U32)}
 
 def past(g: Grid) -> U32:
   Grid{at, wide, high} = g
@@ -45,6 +45,18 @@ def past(g: Grid) -> U32:
 def place(g: Grid, +x: U32, +y: U32) -> U32:
   Grid{at, wide, high} = g
   (at + y * wide * 8 + x : U32)
+
+def untaken(n: Nat, +at: U32, w: Array<U32>) -> Array<U32>:
+  match n:
+    case 0n:
+      w
+    case 1n+m:
+      untaken(m, (at + 1 : U32), Array.set(U32, w, at, 0))
+
+# a frame's grids, none of their blocks taken
+def fresh(+rw: U32, +rh: U32, w: Array<U32>) -> Array<U32>:
+  +g = pixels(rw, rh)
+  untaken(32n, (place(g, 0, 0) - 32 : U32), untaken(32n, (place(corners(g), 0, 0) - 32 : U32), w))
 
 # the depth of the world's array that holds a render's grids too: 2^21
 # words to 735x462, 2^22 to 1470x924
@@ -75,22 +87,40 @@ def kept(+at: U32, r: Array<U32> & U32) -> Array<U32>:
   (w, c) = r
   Array.set(U32, w, at, c)
 
-# the word (x, y) of the block b and of every 512th after it
-def share(~draw: Draw(), n: Nat, +cam: Render.Cam, +g: Grid, +wide: U32, +b: U32, +x: U32, +y: U32, w: Array<U32>) -> Array<U32>:
+def taken(~draw: Draw(), on: Bool, +cam: Render.Cam, +g: Grid, +gx: U32, +gy: U32, w: Array<U32>) -> Array<U32>:
+  match on:
+    case False{}:
+      w
+    case True{}:
+      kept(place(g, gx, gy), draw(cam, g, gx, gy, w))
+
+# The word (x, y) of the block r found next, and of each it takes after.
+# Lanes of one place never get one block twice, and what a word holds does
+# not know which lane drew it, so the frame is the same whoever comes first.
+def take(~draw: Draw(), n: Nat, go: Bool, +cam: Render.Cam, +g: Grid, +wide: U32, +all: U32, +x: U32, +y: U32, +next: U32, r: Array<U32> & U32) -> Array<U32>:
   match n:
     case 0n:
+      (w, b) = r
       w
     case 1n+m:
-      +gx = (b % wide * 8 + x : U32)
-      +gy = (b / wide * 4 + y : U32)
-      share(~draw, m, cam, g, wide, (b + 512 : U32), x, y, kept(place(g, gx, gy), draw(cam, g, gx, gy, w)))
+      match go:
+        case False{}:
+          (w, b) = r
+          w
+        case True{}:
+          (w, +b) = r
+          +on = (b < all : U32)
+          take(~draw, m, on, cam, g, wide, all, x, y, next,
+            Array.atomic.add(taken(~draw, on, cam, g, (b % wide * 8 + x : U32), (b / wide * 4 + y : U32), w), next, 1))
 
 # the lane i of 2^14: its group in the low seven bits, its place there in the
-# rest, 32 to a SIMD group, whose first block is its number of the 512
+# rest, 32 to a SIMD group, each with a word of the block they draw
 def lane(~draw: Draw(), +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> Array<U32>:
-  Grid{at, +wide, +high} = g
-  +b = (i % 128 * 4 + i / 4096 : U32)
-  share(~draw, U32.to_nat(((wide * high + 511 - b) / 512 : U32)), cam, g, wide, b, (i / 128 % 8 : U32), (i / 1024 % 4 : U32), w)
+  Grid{+at, +wide, +high} = g
+  +all = (wide * high : U32)
+  +place = (i / 128 % 32 : U32)
+  +next = (at - 32 + place : U32)
+  take(~draw, U32.to_nat(all), True{}, cam, g, wide, all, (place % 8 : U32), (place / 8 : U32), next, Array.atomic.add(w, next, 1))
 
 # ---------- the image's tile, straight-line ----------
 # 8x8 pixels of the grid g, each read back with its air, lit by the
