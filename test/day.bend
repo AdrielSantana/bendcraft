@@ -37,14 +37,14 @@ def warmth(t: Sky.Tint) -> F32:
 
 def seen_in(r: Array<U32> & Render.Cam) -> F32:
   (w, cam) = r
-  Render.Cam{px, py, pz, yaw, pit, base, far, sel, items, stat, fl, rw, rh, lx, ly, lz, clock, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, seen} = cam
   seen
 
 # how much of the fixed sun (0.48, 0.8, 0.36) an eye at (64.5, 10.5, 64.5)
 # of the world w sees, the lens on with the flags more; with the day's
 # cycle (33554432) at night, of the moon, at the same place in the sky
 def eye_sun(w: Array<U32>, +more: U32) -> F32:
-  seen_in(Render.sighted(w, Render.camera(64.5, 10.5, 64.5, 0.0, 0.0, 0, 0, 0, 0, 0, 0,
+  seen_in(Render.sighted(w, Render.camera(64.5, 10.5, 64.5, 0.0, 0.0, 0, 0, 0, 0,
     (524288 + more : U32), 64, 64, (524288 + Day.morning() : U32))))
 
 def near_corner(r: Array<U32> & Shafts.Beams) -> U32:
@@ -55,7 +55,7 @@ def near_corner(r: Array<U32> & Shafts.Beams) -> U32:
 # the shafts along the ray from an eye at y 20 of the world w straight
 # ahead, level, under the fixed sun, the clouds' shadows off
 def shafts_in(w: Array<U32>) -> U32:
-  near_corner(Render.beams(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 0, 0, 64, 64, 0), w, 32, 32))
+  near_corner(Render.beams(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
 def clock(g: Player.Game) -> U32:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag} = g

@@ -4,7 +4,7 @@ import ../src/inventory.bend as Inventory
 import ../src/player.bend as Player
 import ../src/world.bend as World
 import ../src/save.bend as Save
-import ../src/render.bend as Render
+import ../src/hud.bend as Hud
 import ../src/util.bend as Util
 
 def counts(e: Inventory.Edit, +i: Nat, n: Nat, changed: Bool) -> Bool:
@@ -164,8 +164,8 @@ def main() -> IO(Unit):
     Lib.expect(packing(102n), "all display counts read back in every slot")
     Lib.expect(U32.is_eq(Inventory.hud_pail(Inventory.empty()), 0) && U32.is_eq(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 254n)), 0)
       && U32.is_eq(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 255n)), 1) && U32.is_eq(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 25500n)), 100)
-      && U32.is_eq(Render.stat_pail(Render.with_pail(Render.stat_of(999, 255), 100)), 100) && U32.is_eq(Render.stat_fps(Render.with_pail(Render.stat_of(999, 255), 100)), 255)
-      && U32.is_eq(Render.stat_ms(Render.with_pail(Render.stat_of(999, 255), 100)), 999),
+      && U32.is_eq(Hud.stat_pail(Hud.with_pail(Hud.stat_of(999, 255), 100)), 100) && U32.is_eq(Hud.stat_fps(Hud.with_pail(Hud.stat_of(999, 255), 100)), 255)
+      && U32.is_eq(Hud.stat_ms(Hud.with_pail(Hud.stat_of(999, 255), 100)), 999),
       "the HUD shows the bucket's full cells, 99+ at a hundred, above the readout's numbers")
     # the bucket, the ninth slot
     Lib.expect(U32.is_eq(selected(press(57, fixture(Inventory.empty(), 0))), 8), "9 chooses the bucket")
@@ -190,7 +190,6 @@ def main() -> IO(Unit):
     Lib.expect(cell(press(106, fixture(sand(), 8)), sand(), World.pk_u(64, 10, 66), True{}, 3)
       && cell(press(108, fixture(sand(), 8)), sand(), World.pk_u(64, 10, 65), False{}, 0),
       "the bucket over dry ground breaks nothing and places nothing, and the sand count stays")
-    Lib.expect(U32.is_eq(Render.hud_if(False{}, 0, 0, 0, 0, 171, 269, 512, 288), 0), "HUD flag hides counts")
     saved : Player.Game <- Save.save_to("build/inventory-test.save", fixture([0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n], 6))
     loaded : Player.Game <- Save.load_from("build/inventory-test.save", Player.res512())
     Lib.expect(cell(loaded, [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n], World.pk_u(64, 10, 66), True{}, 3), "file roundtrip keeps counts and cell type")

@@ -46,3 +46,11 @@ def screen(+c: U32, +a: F32) -> U32:
 
 def dim(+c: U32, +k: F32) -> U32:
   rgb(scale((c / 65536 : U32), k), scale((c / 256 % 256 : U32), k), scale((c % 256 : U32), k))
+
+# the halvings from a square that covers `side` down to one of m
+def levels(fuel: Nat, +m: U32, +side: U32, +k: U32) -> U32:
+  match fuel:
+    case 0n:
+      k
+    case 1n+f:
+      Bool.pick(U32, (m >= side : U32), k, levels(f, (m * 2 : U32), side, (k + 1 : U32)))

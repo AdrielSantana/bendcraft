@@ -15,6 +15,7 @@ import ./src/inventory.bend as Inventory
 import ./src/water.bend as Water
 import ./src/flow.bend as Flow
 import ./src/meadow.bend as Meadow
+import ./src/hud.bend as Hud
 
 # --- a cell as one word: (lx * 32 + y) * 128 + lz, and back ---------------
 # The pick's and the light's rounds'. The checker computes integers, not
@@ -148,16 +149,16 @@ law wheel_goes_around:
 # are the game's frame, and a frame a second shows
 
 law stat_reads_back:
-  {(Render.stat_ms(Render.stat_of(164, 60)), Render.stat_fps(Render.stat_of(164, 60))) == (164, 60) : U32 & U32}
+  {(Hud.stat_ms(Hud.stat_of(164, 60)), Hud.stat_fps(Hud.stat_of(164, 60))) == (164, 60) : U32 & U32}
 
 law stat_stops_at_its_room:
-  {(Render.stat_ms(Render.stat_of(5000, 900)), Render.stat_fps(Render.stat_of(5000, 900))) == (999, 255) : U32 & U32}
+  {(Hud.stat_ms(Hud.stat_of(5000, 900)), Hud.stat_fps(Hud.stat_of(5000, 900))) == (999, 255) : U32 & U32}
 
 law stat_zero_is_the_game:
-  {Render.stat_on(Render.stat_of(0, 0)) == False{} : Bool}
+  {Hud.stat_on(Hud.stat_of(0, 0)) == False{} : Bool}
 
 law a_frame_a_second_shows:
-  {Render.stat_on(Render.stat_of(0, 1)) == True{} : Bool}
+  {Hud.stat_on(Hud.stat_of(0, 1)) == True{} : Bool}
 
 # The integer phase is the sole input to the sun's trigonometry. A whole
 # turn returns it for every clock word, including U32 wrap.
@@ -217,8 +218,8 @@ law inventory_keeps_slot_count:
   for +solid: Bool
   {List.length(&2, Nat, Inventory.edited(Inventory.edit(xs, i, put, solid))) == List.length(&2, Nat, xs) : Nat}
 
-# Seven-bit HUD counts occupy sel's spare bits and one extra word. These
-# boundary and mixed-slot packings use the same host and device defs.
+# Seven-bit HUD counts occupy sel's spare bits and one extra word: boundary
+# and mixed-slot packings.
 def hud_sample() -> List<&2, Nat>:
   [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n]
 
@@ -354,7 +355,7 @@ law the_bucket_is_the_ninth_slot:
   {(Inventory.hud_lo(8, Inventory.empty()) % 16 : U32) == 8 : U32}
 
 law the_bucket_shows_its_full_cells:
-  {(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 765n)), Render.stat_pail(Render.with_pail(Render.stat_of(164, 60), 99)), Render.stat_fps(Render.with_pail(Render.stat_of(164, 60), 99))) == (3, 99, 60) : U32 & (U32 & U32)}
+  {(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 765n)), Hud.stat_pail(Hud.with_pail(Hud.stat_of(164, 60), 99)), Hud.stat_fps(Hud.with_pail(Hud.stat_of(164, 60), 99))) == (3, 99, 60) : U32 & (U32 & U32)}
 
 # --- the far map: a word a column past the window ----------------------------
 # The window's slots wrap in the array's low 2^18 words; the far map's
@@ -590,6 +591,11 @@ law a_word_of_torches_is_all_fourteen:
 
 law no_torch_no_light:
   {World.lit_byte(8n, 0, 0, 0) == 0 : U32}
+
+# --- the HUD's image: solid where it draws, clear where the scene shows ----
+
+law the_hud_is_solid_or_clear:
+  {(Hud.ink(0), Hud.ink(16777215)) == (0, 4294967295) : U32 & U32}
 
 # --- the steps a second ----------------------------------------------------
 # The player moves by steps, sixty a second of the clock whatever the frames.

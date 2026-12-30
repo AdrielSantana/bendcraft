@@ -57,7 +57,7 @@ def frames(n, fl, more, lv, acc, ssum, g):
     case 1n+m:
       do IO<Player.Game & (Nat & U32)>:
         t0 : Nat <- IO.now()
-        r : Player.Game & Image = Frame.view_more(g, fl, 0, more)
+        r : Player.Game & Image = Frame.view_more(g, fl, more)
         t1 : Nat <- IO.now()
         frames_fin(m, fl, more, lv, acc, ssum, t0, t1, r)
 
@@ -72,7 +72,7 @@ def off(name: String, +fl: U32, +more: U32) -> Run:
   Run{name, 1, (Render.looks() .&. U32.not(fl) : U32), (Render.looks_base() .&. U32.not(more) : U32)}
 
 # the renders, in order: a warm-up, all on, each look off, the rays alone,
-# the hits, the steps. HUD off includes the inventory labels under flag 16.
+# the hits, the steps
 def plan() -> List<Run>:
   [Run{"warm-up, the GPU program loads", 0, Render.looks(), Render.looks_base()},
    off("all on           ", 0, 0),
@@ -80,7 +80,6 @@ def plan() -> List<Run>:
    off("occlusion off    ", 2, 0),
    off("texture off      ", 4, 0),
    off("distance fog off ", 8, 0),
-   off("HUD off          ", 16, 0),
    off("day cycle off    ", 33554432, 0),
    off("sky gradient off ", 67108864, 0),
    off("sun disc off     ", 134217728, 0),

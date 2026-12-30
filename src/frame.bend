@@ -1,7 +1,7 @@
 import Base
 import ./world.bend as World
 import ./render.bend as Render
-import ./inventory.bend as Inventory
+import ./util.bend as Util
 import ./player.bend as Player
 
 # THE FRAME: the one `!` a frame, and the game's view through it. Its tree
@@ -81,15 +81,8 @@ def fork(+f: Nat, +wide: Bool, v: Bool, +cam: Render.Cam, +w: Array<U32>, +rw: U
               top(fork(g, True{}, ((x + h : U32) < rw : U32), cam, w, rw, rh, h, x, y))
 
 # the levels of fork that cover the larger side with 4x4 leaves
-def depth_at(fuel: Nat, +side: U32, +m: U32, +k: U32) -> U32:
-  match fuel:
-    case 0n:
-      k
-    case 1n+f:
-      Bool.pick(U32, (side >= m : U32), k, depth_at(f, (side * 2 : U32), m, (k + 1 : U32)))
-
 def depth(+rw: U32, +rh: U32) -> Nat:
-  U32.to_nat(depth_at(12n, 4, U32.max(rw, rh), 0))
+  U32.to_nat(Util.levels(12n, 4, U32.max(rw, rh), 0))
 
 # the frame: one `!` over the lane cube, the camera shared as Data and the
 # ring as the array both sides may read
@@ -111,36 +104,32 @@ def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
   (Player.G{World.W{ring, meta}, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, img)
 
 def view_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, vy: F32,
-           held: U32, edge: U32, +sel: U32, +res: U32, +clock: U32, +bag: List<&2, Nat>, +fl: U32, stat: U32, more: U32, w: World.World) -> Player.Game & Image:
+           held: U32, edge: U32, +sel: U32, +res: U32, +clock: U32, +bag: List<&2, Nat>, +fl: U32, more: U32, w: World.World) -> Player.Game & Image:
   World.W{ring, +meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-           cast_seen(Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), Inventory.hud_lo(sel, bag), Inventory.hud_hi(bag), Render.with_pail(stat, Inventory.hud_pail(bag)), fl, rw, rh, clock)), rw, rh))
+           cast_seen(Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock)), rw, rh))
 
 # the frame with the render's flags (Render.Cam), all looks on for the game;
-# `more` holds the looks the flags word has no room for (Render.looks_base),
-# `stat` the readout's numbers (Render.stat_of), zero for none
-def view_more(g: Player.Game, +fl: U32, stat: U32, more: U32) -> Player.Game & Image:
+# `more` holds the looks the flags word has no room for (Render.looks_base)
+def view_more(g: Player.Game, +fl: U32, more: U32) -> Player.Game & Image:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  view_w(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, stat, more, w)
+  view_w(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
 
 def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
-  view_more(g, fl, 0, Render.looks_base())
+  view_more(g, fl, Render.looks_base())
 
 def view(g: Player.Game) -> Player.Game & Image:
   view_with(g, Render.looks())
-
-# the game's frame with the readout in its corner; zeros hide it
-def view_stat(g: Player.Game, +ms10: U32, +fps: U32) -> Player.Game & Image:
-  view_more(g, Render.looks(), Render.stat_of(ms10, fps), Render.looks_base())
 
 def back(at: Player.Spot, r: Player.Game & Image) -> Player.Game & Image:
   (g, img) = r
   (Player.put(g, at), img)
 
-# the same, seen a part `a` of the way from the last step's start to its end
-def view_between(from: Player.Spot, +a: F32, +ms10: U32, +fps: U32, r: Player.Game & Player.Spot) -> Player.Game & Image:
+# the game's frame, seen a part `a` of the way from the last step's start to
+# its end
+def view_between(from: Player.Spot, +a: F32, r: Player.Game & Player.Spot) -> Player.Game & Image:
   (g, +at) = r
-  back(at, view_stat(Player.put(g, Player.between(from, at, a)), ms10, fps))
+  back(at, view(Player.put(g, Player.between(from, at, a))))

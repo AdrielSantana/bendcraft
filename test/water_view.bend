@@ -4,7 +4,6 @@ import ../src/frame.bend as Frame
 import ../src/render.bend as Render
 import ../src/world.bend as World
 import ../src/water.bend as Water
-import ../src/inventory.bend as Inventory
 import ./profile.bend as Profile
 import ./sky.bend as Export
 
@@ -12,17 +11,17 @@ import ./sky.bend as Export
 # the clock runs their loop from the scene's own, whose weather it keeps,
 # and the wind moves the clouds four columns in it.
 def phase_camera(cam: Render.Cam, t: U32) -> Render.Cam:
-  Render.Cam{px, py, pz, yaw, pit, base, far, sel, items, stat, fl, rw, rh, lx, ly, lz, +clock, seen} = cam
-  Render.Cam{px, py, pz, yaw, pit, base, far, sel, items, stat, fl, rw, rh, lx, ly, lz, (clock - Water.phase(clock) + t : U32), seen}
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, +clock, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, (clock - Water.phase(clock) + t : U32), seen}
 
 def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
-  Player.G{w, +px, +py, +pz, +yaw, +pit, vy, held, edge, +sel, +res, +clock, +bag} = g
+  Player.G{w, +px, +py, +pz, +yaw, +pit, vy, held, edge, +sel, +res, +clock, bag} = g
   World.W{ring, +meta} = w
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   Frame.view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
     Frame.cast(phase_camera(Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.looks_base(),
-      Inventory.hud_lo(sel, bag), Inventory.hud_hi(bag), 0, Render.looks(), rw, rh, clock), t), ring, rw, rh))
+      sel, Render.looks(), rw, rh, clock), t), ring, rw, rh))
 
 def motion(n: Nat, +i: U32, g: Player.Game) -> IO(Unit):
   match n:
@@ -56,7 +55,7 @@ def main() -> IO(Unit):
     a : Player.Game <- Export.save("build/water-default.tree", Frame.view(g))
     b : Player.Game <- Export.save("build/water-lake.tree", Frame.view(Profile.lake(a)))
     q0 : Player.Game <- Export.save("build/water-caustic.tree", Frame.view(Export.aim(Profile.lake(b), 300000, (0.0 - 1.5707963 : F32), (0.0 - 0.75 : F32))))
-    q1 : Player.Game <- Export.save("build/water-caustic-off.tree", Frame.view_more(q0, Render.looks(), 0, (Render.looks_base() .&. U32.not(268435456) : U32)))
+    q1 : Player.Game <- Export.save("build/water-caustic-off.tree", Frame.view_more(q0, Render.looks(), (Render.looks_base() .&. U32.not(268435456) : U32)))
     q2 : Player.Game <- Export.save("build/water-bed.tree", Frame.view(diver(q1)))
     q : Player.Game <- Export.save("build/water-levels.tree", Frame.view(Export.aim(stair(7n, Profile.lake(q2), 0), 300000, (0.0 - 1.5707963 : F32), (0.0 - 0.5 : F32))))
     r : Player.Game <- Export.save("build/water-reflection-off.tree", Frame.view_with(q, (Render.looks() .&. U32.not(16777216) : U32)))

@@ -19,7 +19,7 @@ every decision with its measurements.
 
 What makes that safe is the other half of Bend. The rules the game
 promises are laws in [`LAWS.bend`](LAWS.bend), and `bend PROOF.bend`
-proves all 142 of them before every commit. Ten hold for every input;
+proves all 143 of them before every commit. Ten hold for every input;
 the rest are checked on the exact values the game uses. For example:
 
 - every cell of the window reads back from the one word that names it;
@@ -79,12 +79,17 @@ placing spends one of the chosen type.
 
 ## Build and run
 
-Bend 2.0.40 with three changes of ours: a loop over a Nat checks for errors
-once, as it enters, `--relaxed-math` lets Metal reorder and fuse floats, and
-the Mac's window smooths an image it enlarges. A frame takes about 15% less than on stock 2.0.40. The game stays off 2.0.41
-for now ([docs/roadmap.md](docs/roadmap.md)).
-The Makefile runs it with `bun` from a checkout beside this one;
-`make BEND=bend` builds with the installed Bend.
+The game needs our branch of Bend, 2.0.40 with four changes: a loop over a
+Nat checks for errors once, as it enters, `--relaxed-math` lets Metal
+reorder and fuse floats, the Mac's window smooths an image it enlarges, and
+it lays a second image, the HUD, over the frame. A frame takes about 15%
+less than on stock 2.0.40, and the game stays off 2.0.41 for now
+([docs/roadmap.md](docs/roadmap.md)). The Makefile runs it with `bun` from a
+checkout beside this one:
+
+```sh
+git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
+```
 
 ```sh
 git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend

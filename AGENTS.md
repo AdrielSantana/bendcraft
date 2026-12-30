@@ -20,7 +20,7 @@ from Bend 1. Read before you write:
 - `bend guide` (the language), `bend guide shaders` (what makes a `!` fast
 or slow, written by AIs for AIs from a 120 FPS demo) and `bend base` (the
 Base library's source). All ship with the compiler, which here is the
-Makefile's `BEND`: 2.0.40 with three changes of ours
+Makefile's `BEND`: 2.0.40 with four changes of ours
 (`docs/roadmap.md`), not released, from a checkout at `../bend` (README, "Build and run"), so `bend guide` reads
 `bun ../bend/bend2/main.ts guide`. An older installed `bend` lacks what
 the game uses.
@@ -86,7 +86,8 @@ pure. That is why the whole game runs in tests with no window. A loop is
 a recursion with fuel (a `Nat`), and a tail call compiles to a real loop.
 - **No new effects to get around the language.** `bend guide effects`
 shows how a C or JS effect is written; here that is a last resort, never
-a way to draw, and the user decides. What the platform
+a way to draw, and the user decides. The one we have is theirs
+(2026-12-29): `Window.overlay`, the HUD's image over the frame's. What the platform
 lacks is reported upstream, not patched around.
 - **Rules are proved.** A rule of the game is a law in `LAWS.bend`, closed
 in `PROOF.bend`. That is the other half of why this is written in Bend.
@@ -105,7 +106,7 @@ make bench      # five frames at six sizes on Metal, a checksum a frame
 make profile    # what each look costs, at four sizes
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `54fe688ea6f4e89951ef8bd167036ffd` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `400e3fbfebdb96053ad50fab7792b00e` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
 digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
@@ -195,7 +196,7 @@ shows a crack of sky. Step the column's index by the axis crossed.
 task. A four-way tree, a pruned four-way tree, 8x8 leaves: all tried, all
 slower. Do not change `fork`'s shape without the bench.
 - The GPU never shifts by a variable: pick by a division and a mask, or by
-a chain of `Bool.pick` (see `nib_at`, `row_div`).
+a chain of `Bool.pick` (see `nib_at`).
 - A float under zero converts to U32 as 0: floor with `F32.floor`, never
 through U32 (the far look west and north of the window, 2026-09-25).
 - A tile's fixed squares are unrolled, as the shaders guide says (`t4` is
@@ -224,19 +225,18 @@ this game (`docs/perf.md`).
 - What every lane shares must be flat (`Cam`: scalars, copied by words) or
 the one array (`w`, read at a plain load). A `+` tree read by every lane
 costs a count a node a pixel, on every node of that type.
-- A new parameter rides in every task. A fifteenth and a sixteenth
-camera word (the readout's `Cam.stat` and the far map's `Cam.far`,
-2026-09-22) each measured free, so a number with a meaning of its own
-gets a word, not spare bits of another; measure. The seventeenth, the
+- A new parameter rides in every task. The far map's `Cam.far`
+(2026-09-22) measured free, so a number with a meaning of its own
+gets a word, not spare bits of another; measure. The
 game's clock (`Cam.clock`, 2026-09-27), handed through the fifteen defs
 from a ray to the clouds, read about 1 ms at 1470×796 and none at scale 2.
-The eighteenth, how much of the sun or the moon the eye sees (`Cam.seen`, found on
+How much of the sun or the moon the eye sees (`Cam.seen`, found on
 the host by `Render.sighted` for the lens, 2026-09-29), read within the
 noise.
 
 ## The code's fixed points
 
-- `Cam.fl`: 1 shadow, 2 occlusion, 4 texture, 8 fog, 16 HUD; 32 and 64 are the profile's debug renders; 128 the clouds, 256 their shadows, 512 the rain, 1024 the wet, 2048 the meadow, 4096 the leaves' holes, 8192 the sun through them, 16384 the leaves in the wind, 32768 the surface seen from under the water, 65536 the meadow in the water's mirrors, 131072 the light's colour, 262144 the sun's halo, 524288 the lens; none is spare.
+- `Cam.fl`: 1 shadow, 2 occlusion, 4 texture, 8 fog; 32 and 64 are the profile's debug renders; 128 the clouds, 256 their shadows, 512 the rain, 1024 the wet, 2048 the meadow, 4096 the leaves' holes, 8192 the sun through them, 16384 the leaves in the wind, 32768 the surface seen from under the water, 65536 the meadow in the water's mirrors, 131072 the light's colour, 262144 the sun's halo, 524288 the lens; 16 is spare.
 Bit 20 is ripples, bit 21 water, bit 22 water fog,
 bit 23 Fresnel and bit 24 sky reflection. Bits 25..31 enable day cycle, sky gradient, sun disc,
 horizon glow, stars, moon and height fog (`Render.looks()`); the moon's bit is its disc, its sky and its light on the world once the sun has set (`Sky.side`). Test flags by mask (`Util.on`), never by `<`.
@@ -253,21 +253,24 @@ looks `Cam.fl` has no room for: `Render.looks_base()` holds the ones on
 by default and `Water.with_looks` puts them in; 27 is the world in the
 water's mirror, 28 the caustic on its bed, 29 says the window holds
 partial water (`Render.with_partial`, from `World.partials`; the DDA is
-specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from `Cam.sel` with bit 31 on). Bits 14..25 are spare.
+specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from the choice, with bit 31 on). Bits 14..25 are spare.
 - A walk is the unit of cost: a DDA step is about 0.1 ms a frame at
 1470×796 (0.16 on 2.0.25) wherever it happens (primary 60, shadow 24, mirror 32, the shafts'
 six glances of 16 at a tile's four corners), because
 the frame is its slowest lane. Count the steps a new look adds before
 writing it.
-- `Cam.sel`: selection in bits 0..3 (eight types, the bucket 8, the torch 9, key `0`, no count), four
-seven-bit display counts in bits 4..31; `Cam.items` holds the other four in bits 0..27. A display count of 100
-means `99+`. `Game.bag` keeps nine full `Nat` counts on the host, the
-bucket's units the ninth; labels share HUD flag 16. Old saves without
-counts load with an empty bag.
-- `Cam.stat`: the readout, bits 0..9 the tenths of a millisecond and
-10..17 the frames a second (`Render.stat_of`; zero hides it), and bits
-18..24 the bucket's full cells (`Render.with_pail`, the hotbar's ninth
-count).
+- The HUD (`src/hud.bend`) is an image of its own over the frame's, sharp
+at any scale; no ray draws it, and the bench does not hold it. It is
+drawn again only when a word of `Hud` changes (`Hud.same`): `sel` the
+selection in bits 0..3 (eight types, the bucket 8, the torch 9, key `0`,
+no count) and four seven-bit display counts in bits 4..31, `items` the
+other four in bits 0..27 (100 means `99+`), `stat` the readout, bits 0..9
+the tenths of a millisecond and 10..17 the frames a second
+(`Hud.stat_of`; zero hides it), 18..24 the bucket's full cells
+(`Hud.with_pail`), and `flame` the torch in the hand. A new part needs its
+box in `Hud.touched`, or the tree leaves it out. `Game.bag` keeps nine full
+`Nat` counts, the bucket's units the ninth; old saves without counts load
+with an empty bag.
 - The key mask in `Player` (`kmask`): 1 2 4 8 WASD, 16..128 arrows, 256 P,
 512 F, 1024 2048 J L, 4096 Esc, 8192 space, 16384 32768 G H (the day run
 back and fast, `Day.run`), 65536 T; F's and T's bits are also main.bend's

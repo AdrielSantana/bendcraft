@@ -214,7 +214,7 @@ caster can do to cost less, and what was tried, in [perf.md](perf.md).
 
 ## Bend: waiting on a decision
 
-The game builds with 2.0.40 and the three changes below, from the
+The game builds with 2.0.40 and the four changes below, from the
 `bendcraft` branch of AdrielSantana/bend (the Makefile's `BEND`); once
 they are released it goes back to the stock `bend`.
 
@@ -223,6 +223,7 @@ they are released it goes back to the stock `bend`.
 | 8010e3ab, our branch's | a loop over a Nat checks the error word as it enters, not every turn; 5 to 7% of the meadow, the rain and the lake ([perf.md](perf.md), 24) | not yet proposed | the stock `bend` | our branch |
 | ef10ac88, our branch's | `--relaxed-math`: Metal may reorder and fuse floats; 5 to 13% a frame, nearly every pixel within two levels ([perf.md](perf.md), 25) | not yet proposed: Bend computes floats as written on purpose | the stock `bend`, the flag kept | our branch |
 | f29082d8, our branch's | the Mac's window smooths an image it enlarges, where 2.0.40 repeats its pixels, and a grabbed mouse moves in the screen's points, whatever the image's size: 735×462 rays fill a 1470×924 screen without squares, at the same 0.54 ms of GPU | not yet proposed: a filter asked of `Window.fullscreen`, say | the stock `bend`, the filter asked for | our branch |
+| f5e20210, our branch's | `Window.overlay` shows a second image over the frames, its own size and never smoothed, a colour's top byte its opacity: the HUD is sharp over 367×231 rays on a 2940×1848 screen, on the Mac alone | not yet proposed | the stock `bend`, an image over the frame | our branch |
 | 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
 
 The frame's tree is binary because of how Metal's scheduler filled its

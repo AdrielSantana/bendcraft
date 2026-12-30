@@ -1428,7 +1428,7 @@ def clipped(w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +
 
 # The camera is Data, shared down the fork; the world is the array, threaded.
 # `v` down the leaf is the ray's atmospheric colour, ready for the fog. `fl` is the
-# flags: 1 shadow, 2 occlusion, 4 texture, 8 fog, 16 HUD (the game passes
+# flags: 1 shadow, 2 occlusion, 4 texture, 8 fog (the game passes
 # Render.looks()); 32 makes the pixel the ray's steps to its hit, 64 makes it 1 on a
 # hit and 0 on sky: `make profile` renders with each and prints what costs
 # what. Bit 7 is the clouds, 8 their shadows, 9 the rain, 10 the wet, 11 the meadow, 12 the leaves' holes, 13 the sun through them,
@@ -1436,18 +1436,15 @@ def clipped(w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +
 # mirrors, 17 the light's colour, 18 the sun's halo, 19 the lens; bit 20 enables ripples. Bits 21..24
 # hold water (21), water fog (22), Fresnel (23) and sky reflection (24). Bits 25..31 enable the day cycle, sky
 # gradient, sun disc, horizon glow, stars, moon and height fog, respectively.
-# sel holds selection in its low four bits, then four seven-bit counts;
-# items holds the other four. Counts are capped for the HUD. stat holds
-# the readout's numbers and the bucket's full cells (stat_of, with_pail).
 # base keeps the ring's low 14 bits; far the far map's base
 # (World.far_cam); clock the game's, whose days the weather follows and
 # whose milliseconds the ripples; seen how much of the sun, or the moon,
 # the eye sees (sighted), for the lens.
 type Cam is Data:
-  Cam{px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, sel: U32, items: U32, stat: U32, fl: U32, rw: U32, rh: U32, lx: F32, ly: F32, lz: F32, clock: U32, seen: F32}
+  Cam{px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, fl: U32, rw: U32, rh: U32, lx: F32, ly: F32, lz: F32, clock: U32, seen: F32}
 
 # Bit 25 selects the clock's sun; disabled, the profile uses the old sun.
-def looks() -> U32: 4294967199
+def looks() -> U32: 4294967183
 
 # the looks that ride in the camera's base, bits 27..31: 27 the world in
 # the water's mirror, 28 the caustic on its bed; 29 says the window holds
@@ -1460,10 +1457,10 @@ def looks_base() -> U32: 3623878656
 def with_partial(+more: U32, some: Bool) -> U32:
   Bool.pick(U32, some, (more .|. 536870912 : U32), more)
 
-def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, more: U32, +sel: U32, items: U32, stat: U32,
+def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, more: U32, sel: U32,
            +fl: U32, rw: U32, rh: U32, +clock: U32) -> Cam:
   +cycle = Util.on(fl, 33554432)
-  Cam{px, py, pz, yaw, pit, Torch.in_hand(Water.with_looks(base, more), sel), far, sel, items, stat, fl, rw, rh,
+  Cam{px, py, pz, yaw, pit, Torch.in_hand(Water.with_looks(base, more), sel), far, fl, rw, rh,
       Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
       Bool.pick(F32, cycle, Day.sun_y(clock), 0.8),
       Bool.pick(F32, cycle, Day.sun_z(clock), 0.36), clock, 0.0}
@@ -1540,8 +1537,8 @@ def sight(on: Bool, w: Array<U32>, +base: U32, +fw: U32, +fl: U32, +ck: U32, +ox
         body_rays(13n, base, fw, fl, ck, ox, oy, oz, lx, ly, lz, ax, az, (0.0 - az * ly : F32), (az * lx - ax * lz : F32), (ax * ly : F32), 0, (w, 0.0)))
 
 def with_seen(cam: Cam, +s: F32) -> Cam:
-  Cam{px, py, pz, yaw, pit, base, far, sel, items, stat, fl, rw, rh, lx, ly, lz, clock, seen} = cam
-  Cam{px, py, pz, yaw, pit, base, far, sel, items, stat, fl, rw, rh, lx, ly, lz, clock, s}
+  Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, seen} = cam
+  Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, s}
 
 def seen_into(+cam: Cam, r: Array<U32> & F32) -> Array<U32> & Cam:
   (w, +s) = r
@@ -1549,7 +1546,7 @@ def seen_into(+cam: Cam, r: Array<U32> & F32) -> Array<U32> & Cam:
 
 # the camera with the sun or the moon it sees, the lens on (Cam.fl bit 19)
 def sighted(w: Array<U32>, +cam: Cam) -> Array<U32> & Cam:
-  Cam{+px, +py, +pz, yaw, pit, +base, +far, sel, items, stat, +fl, rw, rh, +lx, +ly, +lz, +clock, seen} = cam
+  Cam{+px, +py, +pz, yaw, pit, +base, +far, +fl, rw, rh, +lx, +ly, +lz, +clock, seen} = cam
   +s = Sky.side(Sky.moon_on(fl), ly)
   seen_into(cam, sight(Util.on(fl, 524288), w, base, far, fl, clock, px, py, pz, (s * lx : F32), (s * ly : F32), (s * lz : F32), Sky.strength(Sky.moon_on(fl), ly)))
 
@@ -1600,173 +1597,11 @@ def shade_aim(+ox: F32, +oy: F32, +oz: F32, +base: U32, +far: U32, +fl: U32, +lx
 
 # sh holds the tile's shafts (beams), which the pixel weighs by its place
 def shade_px(+cam: Cam, w: Array<U32>, +pxi: U32, +pyi: U32, +sh: Shafts.Beams) -> Array<U32> & U32:
-  Cam{ox, oy, oz, yaw, pit, base, far, sel, items, stat, +fl, +rw, +rh, +lx, +ly, +lz, +ck, +seen} = cam
+  Cam{ox, oy, oz, yaw, pit, base, far, +fl, +rw, +rh, +lx, +ly, +lz, +ck, +seen} = cam
   +u = p2f(pxi, rw, rh)
   +v = p2f(pyi, rh, rh)
   shade_aim(ox, oy, oz, base, far, fl, lx, ly, lz, ck, seen, u, v,
     Shafts.profile(sh, (U32.to_f32((pxi % 4 : U32)) * 0.25 : F32), (U32.to_f32((pyi % 4 : U32)) * 0.25 : F32)), w, aim(yaw, pit, u, v))
-
-# a crosshair straight over the middle
-def cross_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> Bool:
-  +hx = (rw / 2 : U32)
-  +hy = (rh / 2 : U32)
-  +dx = Bool.pick(U32, (pxi > hx : U32), (pxi - hx : U32), (hx - pxi : U32))
-  +dy = Bool.pick(U32, (pyi > hy : U32), (pyi - hy : U32), (hy - pyi : U32))
-  ((dx < 1 : U32) && (dy < 5 : U32)) || ((dy < 1 : U32) && (dx < 5 : U32))
-
-# the hotbar: the eight block types, the bucket and the torch in a row
-# along the bottom, 20 px each 4 apart, the chosen one framed in white
-def slot_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
-  +x0 = (rw / 2 - 118 : U32)
-  +y0 = (rh - 30 : U32)
-  +inx = (pxi >= x0 : U32) && (pxi < (x0 + 236 : U32) : U32)
-  +iny = (pyi >= y0 : U32) && (pyi < (y0 + 20 : U32) : U32)
-  +inslot = ((pxi - x0) % 24 < 20 : U32)
-  Bool.pick(U32, inx && iny && inslot, ((pxi - x0) / 24 + 1 : U32), 0)
-
-# ---------- the readout: the `!`'s milliseconds and the frames a second ----------
-# The two numbers ride in the camera's stat word (main.bend measures
-# them): bits 0..9 the tenths of a millisecond, to 99.9, bits 10..17 the
-# frames a second, to 255; bits 18..24 hold the bucket's full cells, the
-# hotbar's ninth count. Zeros hide the readout. "16.4 MS  60 FPS" in
-# the top left corner, glyphs of 3 x 5 drawn 2 px a dot, a bit a dot from
-# the top left: 0-9, then . blank M F P and + (S is the 5). The GPU never
-# shifts by a variable, so a row and a dot are picked by a division and a
-# mask.
-
-def stat_of(+ms10: U32, +fps: U32) -> U32:
-  (U32.min(ms10, 999) + 1024 * U32.min(fps, 255) : U32)
-
-def stat_ms(+stat: U32) -> U32: (stat % 1024 : U32)
-def stat_fps(+stat: U32) -> U32: (stat / 1024 % 256 : U32)
-
-# the numbers' eighteen bits
-def stat_on(+stat: U32) -> Bool: (stat % 262144 > 0 : U32)
-
-def with_pail(+stat: U32, +cells: U32) -> U32: (stat + 262144 * cells : U32)
-def stat_pail(+stat: U32) -> U32: (stat / 262144 % 128 : U32)
-
-def glyph(+i: U32) -> U32:
-  Bool.pick(U32, U32.is_eq(i, 0), 31599,
-    Bool.pick(U32, U32.is_eq(i, 1), 29850,
-    Bool.pick(U32, U32.is_eq(i, 2), 29671,
-    Bool.pick(U32, U32.is_eq(i, 3), 31207,
-    Bool.pick(U32, U32.is_eq(i, 4), 18925,
-    Bool.pick(U32, U32.is_eq(i, 5), 31183,
-    Bool.pick(U32, U32.is_eq(i, 6), 31695,
-    Bool.pick(U32, U32.is_eq(i, 7), 18727,
-    Bool.pick(U32, U32.is_eq(i, 8), 31727,
-    Bool.pick(U32, U32.is_eq(i, 9), 31215,
-    Bool.pick(U32, U32.is_eq(i, 10), 8192,
-    Bool.pick(U32, U32.is_eq(i, 11), 0,
-    Bool.pick(U32, U32.is_eq(i, 12), 23549,
-    Bool.pick(U32, U32.is_eq(i, 13), 4815,
-    Bool.pick(U32, U32.is_eq(i, 14), 5103,
-    Bool.pick(U32, U32.is_eq(i, 15), 1488,
-    0))))))))))))))))
-
-def stat_cell(+c: U32, +ms: U32, +fps: U32) -> U32:
-  Bool.pick(U32, U32.is_eq(c, 0), Bool.pick(U32, (ms < 100 : U32), 11, (ms / 100 : U32)),
-    Bool.pick(U32, U32.is_eq(c, 1), (ms / 10 % 10 : U32),
-    Bool.pick(U32, U32.is_eq(c, 2), 10,
-    Bool.pick(U32, U32.is_eq(c, 3), (ms % 10 : U32),
-    Bool.pick(U32, U32.is_eq(c, 4), 11,
-    Bool.pick(U32, U32.is_eq(c, 5), 12,
-    Bool.pick(U32, U32.is_eq(c, 6), 5,
-    Bool.pick(U32, U32.is_eq(c, 7), 11,
-    Bool.pick(U32, U32.is_eq(c, 8), Bool.pick(U32, (fps < 100 : U32), 11, (fps / 100 : U32)),
-    Bool.pick(U32, U32.is_eq(c, 9), Bool.pick(U32, (fps < 10 : U32), 11, (fps / 10 % 10 : U32)),
-    Bool.pick(U32, U32.is_eq(c, 10), (fps % 10 : U32),
-    Bool.pick(U32, U32.is_eq(c, 11), 11,
-    Bool.pick(U32, U32.is_eq(c, 12), 13,
-    Bool.pick(U32, U32.is_eq(c, 13), 14,
-    Bool.pick(U32, U32.is_eq(c, 14), 5,
-    11)))))))))))))))
-
-def row_div(+r: U32) -> U32:
-  Bool.pick(U32, U32.is_eq(r, 0), 1, Bool.pick(U32, U32.is_eq(r, 1), 8, Bool.pick(U32, U32.is_eq(r, 2), 64,
-    Bool.pick(U32, U32.is_eq(r, 3), 512, 4096))))
-
-def dot_bit(+d: U32) -> U32:
-  Bool.pick(U32, U32.is_eq(d, 0), 1, Bool.pick(U32, U32.is_eq(d, 1), 2, Bool.pick(U32, U32.is_eq(d, 2), 4, 0)))
-
-def stat_px(inside: Bool, +stat: U32, +pxi: U32, +pyi: U32) -> U32:
-  match inside:
-    case False{}:
-      0
-    case True{}:
-      +lx = (pxi - 4 : U32)
-      +ly = (pyi - 4 : U32)
-      +intext = (pxi >= 4 : U32) && (pxi < 124 : U32) && (pyi >= 4 : U32) && (pyi < 14 : U32)
-      +g = glyph(stat_cell((lx / 8 : U32), stat_ms(stat), stat_fps(stat)))
-      +row = (g / row_div((ly / 2 : U32)) % 8 : U32)
-      +lit = intext && Util.on(row, dot_bit((lx % 8 / 2 : U32)))
-      Bool.pick(U32, lit, (1 + Util.rgb(255, 255, 255) : U32), (1 + Util.rgb(16, 16, 24) : U32))
-
-# Counts share the HUD flag. Only pixels inside a slot decode them; the
-# host list never reaches a lane. A dark strip keeps each digit legible.
-def count_glyph(+n: U32, +cell: U32) -> U32:
-  +v = U32.min(n, 99)
-  Bool.pick(U32, U32.is_eq(cell, 0), Bool.pick(U32, (v < 10 : U32), 11, (v / 10 : U32)),
-    Bool.pick(U32, U32.is_eq(cell, 1), (v % 10 : U32), Bool.pick(U32, (n > 99 : U32), 15, 11)))
-
-def count_col(+n: U32, +lx: U32, +ly: U32) -> U32:
-  +g = glyph(count_glyph(n, ((lx - 5) / 4 : U32)))
-  +row = (g / row_div((ly - 11 : U32)) % 8 : U32)
-  +lit = (lx >= 5 : U32) && (lx < 16 : U32) && (ly >= 11 : U32) && (ly < 16 : U32)
-    && Util.on(row, dot_bit(((lx - 5) % 4 : U32)))
-  Bool.pick(U32, lit, Bool.pick(U32, U32.is_eq(n, 0), Util.rgb(144, 144, 152), Util.rgb(255, 255, 255)), Util.rgb(16, 16, 24))
-
-# the bucket's swatch is the water's blue, its count the full cells it
-# holds; the torch's is a torch, with no count
-def slot_col(+sel: U32, items: U32, +stat: U32, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
-  +i = (slot - 1 : U32)
-  +lx = ((pxi - (rw / 2 - 118)) % 24 : U32)
-  +ly = (pyi - (rh - 30) : U32)
-  +border = (lx < 2 : U32) || (lx >= 18 : U32) || (ly < 2 : U32) || (ly >= 18 : U32)
-  +label = (lx >= 4 : U32) && (lx < 18 : U32) && (ly >= 10 : U32) && (ly < 17 : U32)
-  Bool.pick(U32, border, Bool.pick(U32, U32.is_eq(i, (sel % 16 : U32)), Util.rgb(255, 255, 255), Util.rgb(40, 40, 40)),
-    Bool.pick(U32, U32.is_eq(i, Torch.slot()), Torch.icon((lx - 2 : U32), (ly - 2 : U32)),
-      Bool.pick(U32, label, count_col(Bool.pick(U32, U32.is_eq(i, 8), stat_pail(stat), Inventory.hud_count(sel, items, i)), lx, ly),
-        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), blockcol(i, False{}, 1.0)))))
-
-def slot_px(inside: Bool, sel: U32, items: U32, stat: U32, slot: U32, pxi: U32, pyi: U32, rw: U32, rh: U32) -> U32:
-  match inside:
-    case False{}: 0
-    case True{}: (1 + slot_col(sel, items, stat, slot, pxi, pyi, rw, rh) : U32)
-
-# what lies over the scene at this pixel: 0 nothing, else 1 + the colour;
-# the torch chosen stands in the hand
-def hud(+sel: U32, +items: U32, +stat: U32, +ck: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
-  +slot = slot_at(pxi, pyi, rw, rh)
-  +text = stat_px(stat_on(stat) && (pxi < 128 : U32) && (pyi < 18 : U32), stat, pxi, pyi)
-  +hand = Torch.in_view(Torch.chosen(sel), ck, pxi, pyi, rw, rh)
-  Bool.pick(U32, (text > 0 : U32), text,
-    Bool.pick(U32, cross_at(pxi, pyi, rw, rh), (1 + Util.rgb(255, 255, 255) : U32),
-      Bool.pick(U32, (hand > 0 : U32), hand,
-        slot_px((slot > 0 : U32), sel, items, stat, slot, pxi, pyi, rw, rh))))
-
-def hud_if(on: Bool, +sel: U32, items: U32, +stat: U32, +ck: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
-  match on:
-    case True{}:
-      hud(sel, items, stat, ck, pxi, pyi, rw, rh)
-    case False{}:
-      0
-
-def hud_of(+cam: Cam, +pxi: U32, +pyi: U32) -> U32:
-  Cam{ox, oy, oz, yaw, pit, base, far, sel, items, stat, +fl, rw, rh, lx, ly, lz, ck, seen} = cam
-  hud_if(Util.on(fl, 16), sel, items, stat, ck, pxi, pyi, rw, rh)
-
-def paint(over: Bool, +code: U32, +cam: Cam, w: Array<U32>, +pxi: U32, +pyi: U32, +sh: Shafts.Beams) -> Array<U32> & U32:
-  match over:
-    case True{}:
-      (w, (code - 1 : U32))
-    case False{}:
-      shade_px(cam, w, pxi, pyi, sh)
-
-def pixel(+cam: Cam, w: Array<U32>, +pxi: U32, +pyi: U32, +sh: Shafts.Beams) -> Array<U32> & U32:
-  +code = hud_of(cam, pxi, pyi)
-  paint((code > 0 : U32), code, cam, w, pxi, pyi, sh)
 
 # ---------- the sun's shafts in the air ----------
 # The tile's shafts (src/shafts.bend): along the rays through its four
@@ -1815,7 +1650,7 @@ def beam_aim(+base: U32, +fm: U32, +ck: U32, +clouds: Bool, +open: U32, +wind: U
   beam(8n, base, fm, ck, clouds, open, wind, ox, oy, oz, dx, dy, dz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), 0, 1, (w, 0))
 
 def corner(+cam: Cam, w: Array<U32>, +cx: U32, +cy: U32) -> Array<U32> & U32:
-  Cam{ox, oy, oz, yaw, pit, base, far, sel, items, stat, +fl, +rw, +rh, lx, ly, lz, +ck, seen} = cam
+  Cam{ox, oy, oz, yaw, pit, base, far, +fl, +rw, +rh, lx, ly, lz, +ck, seen} = cam
   beam_aim(base, far, ck, Util.on(fl, 256), sun_gaps(fl), wind_of(fl, ck), ox, oy, oz, lx, ly, lz, w, aim(yaw, pit, p2f(cx, rw, rh), p2f(cy, rh, rh)))
 
 def beams_fin(+a: U32, +b: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
@@ -1843,7 +1678,7 @@ def beams_if(on: Bool, +cam: Cam, w: Array<U32>, +x: U32, +y: U32) -> Array<U32>
 
 # the shafts of the tile at (x, y)
 def beams(+cam: Cam, w: Array<U32>, +x: U32, +y: U32) -> Array<U32> & Shafts.Beams:
-  Cam{ox, oy, oz, yaw, pit, +base, far, sel, items, stat, +fl, rw, rh, lx, +ly, lz, ck, seen} = cam
+  Cam{ox, oy, oz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, ck, seen} = cam
   beams_if(Shafts.on(fl, base, ly), cam, w, x, y)
 
 # ---------- tile, straight-line ----------
@@ -1863,18 +1698,18 @@ def t2d(+k0: U32, +k1: U32, +k2: U32, r: Array<U32> & U32) -> Array<U32> & Image
 
 def t2c(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, +k0: U32, +k1: U32, r: Array<U32> & U32) -> Array<U32> & Image:
   (w, k2) = r
-  t2d(k0, k1, k2, pixel(cam, w, (x + 1 : U32), (y + 1 : U32), sh))
+  t2d(k0, k1, k2, shade_px(cam, w, (x + 1 : U32), (y + 1 : U32), sh))
 
 def t2b(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, +k0: U32, r: Array<U32> & U32) -> Array<U32> & Image:
   (w, k1) = r
-  t2c(cam, x, y, sh, k0, k1, pixel(cam, w, x, (y + 1 : U32), sh))
+  t2c(cam, x, y, sh, k0, k1, shade_px(cam, w, x, (y + 1 : U32), sh))
 
 def t2a(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, r: Array<U32> & U32) -> Array<U32> & Image:
   (w, k0) = r
-  t2b(cam, x, y, sh, k0, pixel(cam, w, (x + 1 : U32), y, sh))
+  t2b(cam, x, y, sh, k0, shade_px(cam, w, (x + 1 : U32), y, sh))
 
 def t2(+cam: Cam, w: Array<U32>, +x: U32, +y: U32, +sh: Shafts.Beams) -> Array<U32> & Image:
-  t2a(cam, x, y, sh, pixel(cam, w, x, y, sh))
+  t2a(cam, x, y, sh, shade_px(cam, w, x, y, sh))
 
 def t4d(a: Image, b: Image, c: Image, r: Array<U32> & Image) -> Array<U32> & Image:
   (w, d) = r

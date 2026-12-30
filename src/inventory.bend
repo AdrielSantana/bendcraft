@@ -78,9 +78,10 @@ def edited(e: Edit) -> List<&2, Nat>:
   Edit{xs, changed} = e
   xs
 
-# Only bounded words cross the render fork. Four seven-bit display counts
-# fit above sel's four bits, the other four fill a second word, and the
-# bucket's full cells ride above the readout's numbers (Render.with_pail).
+# What the HUD shows, in words that say at a glance whether it changed. Four
+# seven-bit display counts fit above sel's four bits, the other four fill a
+# second word, and the bucket's full cells ride above the readout's numbers
+# (Hud.with_pail).
 # 100 means "99+" in the HUD, without truncating the saved natural count.
 def display(n: Nat) -> U32:
   U32.from_nat(Nat.min(n, 100n))

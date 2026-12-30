@@ -22,7 +22,7 @@ run: build/bendcraft
 
 SCALE ?= 2
 full: build/bendcraft
-	./build/bendcraft +RTS --gpu 2GB -RTS $$(swift -e 'import AppKit; let s = NSScreen.main!; print(Int(s.frame.width / $(SCALE)), Int((s.frame.height - s.safeAreaInsets.top) / $(SCALE)))') 1 full
+	./build/bendcraft +RTS --gpu 2GB -RTS $$(swift -e 'import AppKit; let s = NSScreen.main!; print(Int(s.frame.width / $(SCALE)), Int((s.frame.height - s.safeAreaInsets.top) / $(SCALE)), 1, Int(s.frame.width))')
 
 # the checker: the modules, the tests and the laws. A program relies on
 # @unsafe (Render.frame shares the ring with the GPU), so its verdict is

@@ -159,26 +159,30 @@ def icon(+lx: U32, +ly: U32) -> U32:
 
 # the torch in the hand, over the bottom right corner: a texel a 144th of
 # the window's height, a stick 2 wide under a flame of 4 x 5 whose top
-# flickers; 0 where the scene shows, else 1 + the colour
-def sprite(inside: Bool, +ck: U32, +tx: U32, +ty: U32) -> U32:
+# flickers; 0 where the scene shows
+def sprite(inside: Bool, +high: Bool, +tx: U32, +ty: U32) -> U32:
   match inside:
     case False{}:
       0
     case True{}:
-      +high = (flicker(ck) > 0.9 : F32)
       +mid = (tx >= 2 : U32) && (tx < 4 : U32)
       +core = mid && (((ty >= 2 : U32) && (ty < 5 : U32)) || U32.is_eq(ty, Bool.pick(U32, high, 0, 1)))
       +flame = (tx >= 1 : U32) && (tx < 5 : U32) && (ty >= Bool.pick(U32, high, 1, 2) : U32) && (ty < 6 : U32)
-      Bool.pick(U32, core, (1 + Util.rgb(255, 238, 160) : U32),
-        Bool.pick(U32, flame, (1 + Util.rgb(240, 136, 36) : U32),
-          Bool.pick(U32, mid && (ty >= 6 : U32), (1 + Bool.pick(U32, U32.is_eq(tx, 3), Util.rgb(84, 58, 30), Util.rgb(112, 80, 42)) : U32), 0)))
+      Bool.pick(U32, core, Util.rgb(255, 238, 160),
+        Bool.pick(U32, flame, Util.rgb(240, 136, 36),
+          Bool.pick(U32, mid && (ty >= 6 : U32), Bool.pick(U32, U32.is_eq(tx, 3), Util.rgb(84, 58, 30), Util.rgb(112, 80, 42)), 0)))
 
-def in_view(chosen: Bool, +ck: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
-  match chosen:
-    case False{}:
-      0
-    case True{}:
-      +u = U32.max((rh / 144 : U32), 2)
-      +x0 = (rw - 18 * u : U32)
-      +y0 = (rh - 22 * u : U32)
-      sprite((pxi >= x0 : U32) && (pyi >= y0 : U32) && ((pxi - x0) / u < 6 : U32), ck, ((pxi - x0) / u : U32), ((pyi - y0) / u : U32))
+# the torch in the hand: 0 when another slot is chosen, 1 the flame low, 2
+# high
+def flame(+sel: U32, ck: U32) -> U32:
+  Bool.pick(U32, chosen(sel), Bool.pick(U32, (flicker(ck) > 0.9 : F32), 2, 1), 0)
+
+# a texel of the torch in the hand, a 144th of the screen's height
+def unit(+h: U32) -> U32:
+  U32.max((h / 144 : U32), 2)
+
+def in_view(+flame: U32, +x: U32, +y: U32, +w: U32, +h: U32) -> U32:
+  +u = unit(h)
+  +x0 = (w - 18 * u : U32)
+  +y0 = (h - 22 * u : U32)
+  sprite((flame > 0 : U32) && (x >= x0 : U32) && (y >= y0 : U32) && ((x - x0) / u < 6 : U32), U32.is_eq(flame, 2), ((x - x0) / u : U32), ((y - y0) / u : U32))

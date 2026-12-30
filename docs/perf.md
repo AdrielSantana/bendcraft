@@ -143,8 +143,8 @@ grass's three walks of up to 64.
    adaptive sampling) — dropped (2026-09-28). A tile
    shades one ray per 2×2 first; where the four agree within 8 levels a
    channel, each paints its 2×2, and elsewhere the other twelve are
-   shaded, none wasted. No pass and no buffer: the tile's own recursion,
-   the HUD laid over every pixel. It coarsens a quarter of the pixels of
+   shaded, none wasted. No pass and no buffer: the tile's own recursion.
+   It coarsens a quarter of the pixels of
    the meadow's views, in the sky and inside the blades too; what it loses
    is a two-pixel step on some edges, of leaves and blades, and features
    under two pixels between the samples. Six runs, the flag off → on:

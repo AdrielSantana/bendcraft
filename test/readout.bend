@@ -1,11 +1,10 @@
 import Base
-import ../src/player.bend as Player
-import ../src/frame.bend as Frame
-import ../src/render.bend as Render
+import ../src/hud.bend as Hud
+import ./lib.bend as Lib
 
-# The readout, windowless: a frame with "16.4 MS  60 FPS" asked for, and its
-# top left corner printed a character a pixel: # a lit dot, . the box, a
-# blank the scene. `bend test/readout.bend`.
+# The HUD's image, windowless: with "16.4 MS  60 FPS" asked for, its top
+# left corner printed a character a pixel: # a lit dot, . the box, a blank
+# where the scene shows. `bend test/readout.bend`.
 
 def look(img: Image, top: Bool, left: Bool, +h: U32, +x: U32, +y: U32) -> U32:
   match img:
@@ -27,7 +26,7 @@ def look(img: Image, top: Bool, left: Bool, +h: U32, +x: U32, +y: U32) -> U32:
               look(br, ((y - h) < (h / 2) : U32), ((x - h) < (h / 2) : U32), (h / 2 : U32), (x - h : U32), (y - h : U32))
 
 def mark(+c: U32) -> String:
-  Bool.pick(String, U32.is_eq(c, 16777215), "#", Bool.pick(String, U32.is_eq(c, 1052696), ".", " "))
+  Bool.pick(String, U32.is_eq(c, Hud.ink(16777215)), "#", Bool.pick(String, U32.is_eq(c, Hud.ink(1052696)), ".", " "))
 
 def row(n: Nat, +img: Image, +x: U32, +y: U32) -> String:
   match n:
@@ -45,9 +44,25 @@ def rows(n: Nat, +img: Image, +y: U32) -> IO(Unit):
         IO.print(row(130n, img, 0, y))
         rows(m, img, (y + 1 : U32))
 
-def shown(r: Player.Game & Image) -> IO(Unit):
-  (g, +img) = r
-  rows(19n, img, 0)
+# a HUD with everything on: the torch chosen and in the hand, counts, the
+# readout
+def full(w: U32, h: U32) -> Hud.Hud:
+  Hud.Hud{w, h, (9 + 16 * 1234567 : U32), 7654321, Hud.with_pail(Hud.stat_of(164, 60), 5), 2}
+
+# how many of n pixels spread over the HUD of 735 x 462 are solid, or a
+# number past them all if its tree and Hud.colour part at one
+def solid(n: Nat, +img: Image, +i: U32, +sum: U32) -> U32:
+  match n:
+    case 0n:
+      sum
+    case 1n+m:
+      +x = (i * 37 % 735 : U32)
+      +y = (i * 13 % 462 : U32)
+      +c = look(img, (y < 512 : U32), (x < 512 : U32), 512, x, y)
+      solid(m, img, (i + 1 : U32), (sum + Bool.pick(U32, U32.is_eq(c, Hud.ink(Hud.colour(full(735, 462), x, y))), Bool.pick(U32, (c > 0 : U32), 1, 0), 1000000) : U32))
+
+def between(+n: U32, low: U32, high: U32) -> Bool:
+  (n > low : U32) && (n < high : U32)
 
 def packing_ok(ok: Bool) -> IO(Unit):
   match ok:
@@ -59,11 +74,12 @@ def packing(n: Nat, +fps: U32) -> IO(Unit):
     case 0n: IO.pure(Unit, Unit{})
     case 1n+m:
       do IO<Unit>:
-        +stat : U32 = Render.stat_of(5000, fps)
-        packing_ok(U32.is_eq(Render.stat_ms(stat), 999) && U32.is_eq(Render.stat_fps(stat), U32.min(fps, 255)))
+        +stat : U32 = Hud.stat_of(5000, fps)
+        packing_ok(U32.is_eq(Hud.stat_ms(stat), 999) && U32.is_eq(Hud.stat_fps(stat), U32.min(fps, 255)))
         packing(m, (fps + 1 : U32))
 
 def main() -> IO(Unit):
   do IO<Unit>:
     packing(257n, 0)
-    shown(Frame.view_stat(Player.start(), 164, 60))
+    rows(19n, Hud.image(full(512, 512)), 0)
+    Lib.expect(between(solid(16170n, Hud.image(full(735, 462)), 0, 0), 300, 16170), "the HUD's tree leaves no part of it out")

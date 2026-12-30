@@ -465,21 +465,28 @@ the chosen slot. Spending from zero, occupied cells and a placement
 anywhere through the player's height are refused without changing either
 side, and a block is never placed on the player. A break and a place in
 the same step run in that order, so the new item may fund the placement.
-The counts stay on the host: the HUD gets four seven-bit numbers in
-`Cam.sel` and four in `Cam.items`, each capped at 100, shown as `99+`.
-The hotbar shows the eight blocks, the bucket and the torch, frames the
+The HUD shows each count to 99, then `99+`. The hotbar shows the eight blocks, the bucket and the torch, frames the
 chosen one, and writes each block's count under its swatch and the full
 cells the bucket holds under its own.
 
+**The HUD is a second image** (`src/hud.bend`): the hotbar, the
+crosshair, the readout and the torch in the hand, on a screen of their own
+735 to 1469 wide (the window's own width if it is smaller, `laid` in
+main.bend), which the window lays over the frame with its pixels whole
+(`Window.overlay`, our compiler branch's). So it is sharp and of one size
+whatever the scale of the render, and no ray pays for it. It is a quadtree
+like the frame, a clear pixel for every square that meets no part of it,
+some 12 thousand nodes, built on the host in 0.6 ms; it and its showing
+take 3 ms, only when a count, the choice, the readout or the flame
+changes.
+
 **The frame's time.** `F` puts a readout in the frame's corner:
 `16.4 MS  60 FPS`. The first number is the game's work for a frame, the
-steps and the render, nearly all of it the `!`; the second is the frames that reached the screen, which
-the display's rate caps, so a render of 5 ms still reads 60 or 120.
+steps and the render, nearly all of it the `!`; the second is the frames
+that reached the screen, which the display's rate caps, so a render of 5 ms still reads 60 or 120.
 `main.bend` runs the window's loop itself, in `App.run`'s shape, to read
 the clock before the steps and after the view and not around the wait for the
-screen; twice a second it publishes the mean since, in a word of its own
-(`Cam.stat`). The HUD draws it with glyphs of 3 × 5 picked by divisions
-and masks (no table, no variable shift).
+screen; twice a second it publishes the mean since (`Hud.stat`).
 
 ## The laws
 
@@ -505,7 +512,7 @@ the game uses.
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
-| the readout, the keys, the wheel | the numbers read back and stop at their room; an unknown key sets no bit; the wheel goes around the ten slots | 6 |
+| the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere; an unknown key sets no bit; the wheel goes around the ten slots | 7 |
 
 The float physics, a player never inside a block or a jump that lands, is
 checked by `test/physics.bend`, whose output's hash is fixed; the water's
@@ -528,7 +535,7 @@ fastest frames of eight alternated rounds on a busy machine (2026-12-29):
 | 1470×796, a 14" MacBook at every pixel | 45 ms | 53 ms |
 | 1920×1080 | 88 ms | 107 ms |
 
-The difference is our two changes to the compiler ([perf.md](perf.md), 24
+The difference is two of our changes to the compiler ([perf.md](perf.md), 24
 and 25).
 
 **The profile.** `make profile` renders a view five times with every look
@@ -585,7 +592,7 @@ was measured alone, against the build before it or with its bit off, at
 - **The torches**, in the hand, as blocks and their light: within the
   noise. On the host an edit takes 0.18 ms more for its relighting, a
   shift of the window 0.06.
-- **The rest** (the fogs, the HUD, the day, the sky's gradient, sun, glow,
+- **The rest** (the fogs, the day, the sky's gradient, sun, glow,
   stars and moon, the water's fog, Fresnel, the ripples, the light's
   colour and the halo) are arithmetic on a pixel, within the noise.
 
@@ -601,6 +608,7 @@ main.bend           the window's loop, the elapsed time, the steps due, the view
 src/frame.bend      the frame's tree, its one `!` and the game's view: all that relies on @unsafe
 src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a tile's shafts
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
+src/hud.bend        the HUD's image: the hotbar, the crosshair, the readout, the torch in the hand
 src/player.bend     Game, events, picking, physics, the step, where a frame sees the player
 src/flow.bend       the water's flow: marked cells stepped bottom up
 src/water.bend      wet intervals, tint, fog, Fresnel, reflected sky, ripples, the rain's rings, the mirror, the caustic
