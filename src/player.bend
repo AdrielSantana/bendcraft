@@ -67,11 +67,11 @@ def on_key(g: Game, +code: U32, +down: Bool) -> Game:
   key_apply(down, w, px, py, pz, yaw, pit, vy, held, edge,
             Bool.pick(U32, digit, ((code - 39) % 10 : U32), sel), res, Wet.turn_key(down && U32.is_eq(lower, 99), clock), bag, kmask(lower))
 
-# button 0 is the left one, 1 the right one, on both windows
+# button 0 is the left one, 2 the right one
 def on_button(g: Game, +b: U32, +down: Bool) -> Game:
   G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
   G{w, px, py, pz, yaw, pit, vy, held,
-    (edge .|. Bool.pick(U32, U32.is_eq(b, 0) && down, 1024, 0) .|. Bool.pick(U32, U32.is_eq(b, 1) && down, 2048, 0) : U32),
+    (edge .|. Bool.pick(U32, U32.is_eq(b, 0) && down, 1024, 0) .|. Bool.pick(U32, U32.is_eq(b, 2) && down, 2048, 0) : U32),
     sel, res, clock, bag}
 
 # the wheel moves the choice d slots on, around the ten

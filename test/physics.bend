@@ -96,7 +96,7 @@ def main() -> IO(Unit):
     g7 : Player.Game <- Lib.say("click      ", show(Player.step(Player.feed(Con{Press{0, Tool.Mouse{}, 256.0, 256.0, 0, 0, True{}}, Lib.one(Press{0, Tool.Mouse{}, 256.0, 256.0, 0, 0, False{}})}, g6))))
     g8 : Player.Game <- Lib.say("aim        ", target(g7))
     g9 : Player.Game <- Lib.say("key 4      ", show(Player.step(Player.feed(Con{Key{52, True{}}, Lib.one(Key{52, False{}})}, g8))))
-    g9b : Player.Game <- Lib.say("right      ", show(Player.step(Player.feed(Lib.one(Press{0, Tool.Mouse{}, 256.0, 256.0, 0, 1, True{}}), g9))))
+    g9b : Player.Game <- Lib.say("right      ", show(Player.step(Player.feed(Lib.one(Press{0, Tool.Mouse{}, 256.0, 256.0, 0, 2, True{}}), g9))))
     g10 : Player.Game <- Lib.say("aim        ", target(g9b))
     g11 : Player.Game <- Lib.say("walk W 30  ", show(Lib.ticks(30n, Player.feed(Lib.one(Key{119, True{}}), g10))))
     g12 : Player.Game <- Lib.say("walk W 300 ", show(Lib.ticks(300n, g11)))
