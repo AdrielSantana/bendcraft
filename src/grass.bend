@@ -301,7 +301,7 @@ def patch_grass(grass: Bool, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +s
 
 def patch_type(+mask: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
   (w, +word) = r
-  patch_grass(floor_top(mask, y) && U32.is_eq(World.nib_at(word, Util.f2u((y - 1.0 : F32))), 0), bx, bz, y, fm, ck, Wet.reached(False{}, wet, y, mask), ifp, w)
+  patch_grass(floor_top(mask, y) && U32.is_eq(World.nib_get(word, Util.f2u((y - 1.0 : F32))), 0), bx, bz, y, fm, ck, Wet.reached(False{}, wet, y, mask), ifp, w)
 
 def patch_mask(+base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
   (w, +mask) = r

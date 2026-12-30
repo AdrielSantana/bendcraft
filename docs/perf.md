@@ -186,8 +186,13 @@ grass's three walks of up to 64.
     (2026-12-30). Each of the eight cells round a face asked whether it was the
     window's or the far map's and read its word in that branch; now the
     address is picked and one read serves both, and so with the block's
-    type. The picture the same: 7.55 → 7.48 ms at 735×462, 22.0 → 21.7 at 1470×924, five and
-    four alternated rounds.
+    type. The picture the same: 7.55 → 7.48 ms at 735×462, 22.0 → 21.7 at
+    1470×924, five and four alternated rounds.
+- **36. A type's nibble by a shift** — kept (2026-12-30). The device's
+    own reads (`nib_at`, `byte_at`) picked a power by selects and divided
+    by it, since a shift by a variable was a loop until 2.0.40; now the
+    host's reads serve both. The picture the same: 7.45 → 7.28 ms at
+    735×462, 21.7 → 21.2 at 1470×924.
 
 ## Fewer steps
 

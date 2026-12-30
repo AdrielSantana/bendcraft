@@ -37,10 +37,6 @@ def vnoise(+u: F32, +v: F32) -> F32:
   +d = h01((i + 1 : U32), (j + 1 : U32))
   ((a * (1.0 - fu) + b * fu) * (1.0 - fv) + (c * (1.0 - fu) + d * fu) * fv : F32)
 
-# `U32.shln(a, n)` is O(n) -- a recursive shl per unit of n. So nothing here
-# ever shifts by a variable: the DDA carries the mask 1<<y and moves it one
-# bit per y step, and the type's nibble is picked with a select.
-
 # ---------- DDA over the array ----------
 
 # whether a column is in a map of n columns a side, the window's 128 or
@@ -159,7 +155,7 @@ def inf() -> F32: 1000000000.0
 # (Water.crossed_top).
 def plane_fin(solid: U32, water: U32, leaf: U32, +y: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, word) = r
-  +frac = (Util.u2f(World.byte_at(word, y)) / 255.0 : F32)
+  +frac = (Util.u2f(World.byte_get(word, y)) / 255.0 : F32)
   +sp = (my - Bool.pick(F32, up, (1.0 - frac : F32), frac) * ey : F32)
   (w, Column{solid, water, leaf, Bool.pick(F32, up, (0.0 - inf() : F32), sp), Bool.pick(F32, up, sp, inf())})
 
@@ -702,7 +698,7 @@ def vao(+s1: Bool, +s2: Bool, c: Bool) -> F32:
 # after o + u, or the four from o (four) at a point.
 def level_fin(+in: Bool, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, +word) = r
-  (w, Bool.pick(U32, in, World.nib_at(word, y), 0))
+  (w, Bool.pick(U32, in, World.nib_get(word, y), 0))
 
 def level_at(w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & U32:
   +yi = U32.min(Util.f2u(y), 31)
@@ -713,26 +709,26 @@ def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F
   match n:
     case 0n:
       (w, +l) = r
-      (w, (acc + l * World.pow16(i) : U32))
+      (w, (acc + U32.shln(l, World.nib_shift(i)) : U32))
     case 1n+k:
       (w, +l) = r
       +j = (i + 1 : U32)
       +a = Bool.pick(F32, four, Util.u2f((j % 2 : U32)), su(j))
       +b = Bool.pick(F32, four, Util.u2f((j / 2 : U32)), sw(j))
-      levels(k, four, base, (acc + l * World.pow16(i) : U32), j, ox, oy, oz, ux, uy, uz, ex, ey, ez,
+      levels(k, four, base, (acc + U32.shln(l, World.nib_shift(i)) : U32), j, ox, oy, oz, ux, uy, uz, ex, ey, ez,
         level_at(w, base, (ox + a * ux + b * ex : F32), (oy + a * uy + b * ey : F32), (oz + a * uz + b * ez : F32)))
 
 def vertex(+lc: U32, +ls: U32, +a: U32, +b: U32, +c: U32, +sa: Bool, +sb: Bool, +sc: Bool) -> F32:
   +corner = Bool.not(sc || (sa && sb))
-  (Util.u2f((lc + ls / a % 16 + ls / b % 16 + Bool.pick(U32, corner, (ls / c % 16 : U32), 0) : U32))
+  (Util.u2f((lc + World.nib_get(ls, a) + World.nib_get(ls, b) + Bool.pick(U32, corner, World.nib_get(ls, c), 0) : U32))
     / Util.u2f((1 + Bool.pick(U32, sa, 0, 1) + Bool.pick(U32, sb, 0, 1) + Bool.pick(U32, corner, 1, 0) : U32)) : F32)
 
 def glow_fin(+lc: U32, +m8: U32, +fu: F32, +fw: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +ls) = r
-  +pp = vertex(lc, ls, 1, 256, 65536, Util.on(m8, 1), Util.on(m8, 4), Util.on(m8, 16))
-  +mp = vertex(lc, ls, 16, 256, 1048576, Util.on(m8, 2), Util.on(m8, 4), Util.on(m8, 32))
-  +pm = vertex(lc, ls, 1, 4096, 16777216, Util.on(m8, 1), Util.on(m8, 8), Util.on(m8, 64))
-  +mm = vertex(lc, ls, 16, 4096, 268435456, Util.on(m8, 2), Util.on(m8, 8), Util.on(m8, 128))
+  +pp = vertex(lc, ls, 0, 2, 4, Util.on(m8, 1), Util.on(m8, 4), Util.on(m8, 16))
+  +mp = vertex(lc, ls, 1, 2, 5, Util.on(m8, 2), Util.on(m8, 4), Util.on(m8, 32))
+  +pm = vertex(lc, ls, 0, 3, 6, Util.on(m8, 1), Util.on(m8, 8), Util.on(m8, 64))
+  +mm = vertex(lc, ls, 1, 3, 7, Util.on(m8, 2), Util.on(m8, 8), Util.on(m8, 128))
   (w, Torch.glow(((mm * (1.0 - fu) + pm * fu) * (1.0 - fw) + (mp * (1.0 - fu) + pp * fu) * fw : F32)))
 
 # a cell before the face at level 0 has none over 1 around it: no light
@@ -754,8 +750,8 @@ def glow_read(+on: Bool, +base: U32, +m8: U32, +fu: F32, +fw: F32,
 # around it, blended as the face's vertices are.
 def quad_fin(+fx: F32, +fz: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +ls) = r
-  (w, Torch.glow(((Util.u2f((ls % 16 : U32)) * (1.0 - fx) + Util.u2f((ls / 16 % 16 : U32)) * fx) * (1.0 - fz)
-    + (Util.u2f((ls / 256 % 16 : U32)) * (1.0 - fx) + Util.u2f((ls / 4096 % 16 : U32)) * fx) * fz : F32)))
+  (w, Torch.glow(((Util.u2f(World.nib_get(ls, 0)) * (1.0 - fx) + Util.u2f(World.nib_get(ls, 1)) * fx) * (1.0 - fz)
+    + (Util.u2f(World.nib_get(ls, 2)) * (1.0 - fx) + Util.u2f(World.nib_get(ls, 3)) * fx) * fz : F32)))
 
 def glow_quad(lit: Bool, w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & F32:
   match lit:
@@ -924,7 +920,7 @@ def glance_lit(lit: Bool, +top: Bool, +fm: U32, +x: F32, +z: F32, +t: F32, +c: U
 def glance_typed(+distant: Bool, +sky: U32, +fl: U32, +fm: U32, +hy: U32, +side: Bool, +yf: F32, +u: F32, +wf: F32, +x: F32, +z: F32, +t: F32,
                  +tone: F32, +sun: F32, +tint: Sky.Tint, +g: F32, +unit: F32, +f: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, +word) = r
-  +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_at(word, hy))
+  +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_get(word, hy))
   (w, Util.mix(glance_lit((g > 0.0 : F32), Util.on(fl, 2048) && U32.is_eq(what, 0) && Bool.not(side), fm, x, z, t, blockcol(what, side, yf), tone, sun,
     tex_if(Util.on(fl, 4), u, wf), tint, (g * unit : F32)), sky, f))
 
@@ -1124,7 +1120,7 @@ def typed(+distant: Bool, +v: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32, +hy
           r: Array<U32> & U32) -> Array<U32> & U32:
   (w, +word) = r
   +sg = Sky.side(Sky.moon_on(fl), ly)
-  +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_at(word, hy))
+  +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_get(word, hy))
   +col = meadow_top(Util.on(fl, 2048) && U32.is_eq(what, 0) && Bool.not(side), fm, sx, sz, t, blockcol(what, side, yf), tone, tex_if(Util.on(fl, 4), u, wf))
   +wet = Wet.wetness(Util.on(fl, 1024), ck)
   soak((wet > 0.0 : F32), distant, wet, base, fm, ck, cx, cy, cz,

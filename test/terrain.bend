@@ -116,7 +116,7 @@ def agree_col(n: Nat, +y: U32, +m: U32, +a: U32, +b: U32, +cc: U32, +d: U32, +wa
     case 1n+k:
       +bit = U32.shln(1, U32.to_nat(y))
       +tw = Bool.pick(U32, (y < 16 : U32), Bool.pick(U32, (y < 8 : U32), a, b), Bool.pick(U32, (y < 24 : U32), cc, d))
-      +near = Bool.pick(U32, Util.on(water, bit), 8, Bool.pick(U32, Util.on(m, bit), World.nib_at(tw, y), 32))
+      +near = Bool.pick(U32, Util.on(water, bit), 8, Bool.pick(U32, Util.on(m, bit), World.nib_get(tw, y), 32))
       +solid = (y < far / 32 % 32 : U32) || ((y >= far / 1024 % 32 : U32) && (y < far / 32768 % 32 : U32))
       agree_col(k, (y + 1 : U32), m, a, b, cc, d, water, far, ok && U32.is_eq(near, Bool.pick(U32, solid, World.far_type(far, y), 32)))
 

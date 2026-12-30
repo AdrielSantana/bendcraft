@@ -529,8 +529,8 @@ the game uses.
 
 | the laws of | what they say | how many |
 |---|---|---|
-| the world's words | a cell's word packs and unpacks; a 128×128 window spans the ring's 16384 slots exactly; a break or a place is one bit; a type's nibble reads back without touching its neighbours, the device's read agreeing with the host's; the terrain's layers, trees and lake floors are what they should be; the far map's addresses, columns and sea; the meadow's map reads back; a walk's place is its column's slot, to the window's side | 43 |
-| water | generation, displacement and banks; a cell's amount is a byte whose writes read back and whose mask follows; one transfer of the flow; the bucket moves water and never makes it; a solid placed in water shoves it up | 50 |
+| the world's words | a cell's word packs and unpacks; a 128×128 window spans the ring's 16384 slots exactly; a break or a place is one bit; a type's nibble reads back without touching its neighbours; the terrain's layers, trees and lake floors are what they should be; the far map's addresses, columns and sea; the meadow's map reads back; a walk's place is its column's slot, to the window's side | 41 |
+| water | generation, displacement and banks; a cell's amount is a byte whose writes read back and whose mask follows; one transfer of the flow; the bucket moves water and never makes it; a solid placed in water shoves it up | 49 |
 | water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |

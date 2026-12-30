@@ -30,8 +30,6 @@ def Laws.nib_roundtrip(): {==}
 def Laws.nib_keeps_the_one_below(): {==}
 def Laws.nib_keeps_the_one_above(): {==}
 def Laws.nib_top_of_the_word(): {==}
-def Laws.nib_device_agrees(): {==}
-def Laws.nib_device_agrees_high(): {==}
 def Laws.top_is_grass(): {==}
 def Laws.submerged_grass_heights_are_dirt(): {==}
 def Laws.packed_lake_floor_is_dirt(): {==}
@@ -194,7 +192,6 @@ def Laws.amount_reads_its_byte(): {==}
 def Laws.amount_reads_its_byte_up(): {==}
 def Laws.a_byte_reads_back(): {==}
 def Laws.a_byte_set_keeps_the_others(): {==}
-def Laws.the_device_reads_the_same_byte(): {==}
 def Laws.water_placed_is_a_full_cell(): {==}
 def Laws.solid_placed_holds_no_water(): {==}
 def Laws.pour_sets_the_amount_and_the_bit(): {==}

@@ -58,8 +58,7 @@ law break_of_air_is_nothing:
   {World.setbit(1023, 1048576, False{}) == 1023 : U32}
 
 # --- a block's type: four bits in the column's words -----------------------
-# nib_set writes one nibble and keeps the others; nib_get reads it back;
-# nib_at, the device's read with a select in place of a shift, agrees
+# nib_set writes one nibble and keeps the others; nib_get reads it back
 
 law nib_roundtrip:
   {World.nib_get(World.nib_set(0, 5, 7), 5) == 7 : U32}
@@ -72,12 +71,6 @@ law nib_keeps_the_one_above:
 
 law nib_top_of_the_word:
   {World.nib_get(World.nib_set(0, 7, 9), 7) == 9 : U32}
-
-law nib_device_agrees:
-  {World.nib_at(World.nib_set(0, 6, 9), 6) == 9 : U32}
-
-law nib_device_agrees_high:
-  {World.nib_at(World.nib_set(0, 7, 3), 7) == 3 : U32}
 
 # --- what the terrain is made of ---------------------------------------------
 # Dry ground has grass; submerged soil has dirt, low ground sand and high
@@ -297,9 +290,6 @@ law a_byte_reads_back:
 
 law a_byte_set_keeps_the_others:
   {World.byte_set(4294967295, 7, 200) == 3372220415 : U32}
-
-law the_device_reads_the_same_byte:
-  {World.byte_at(World.byte_set(0, 9, 200), 9) == 200 : U32}
 
 law water_placed_is_a_full_cell:
   {World.levels(World.edit_col(World.col6(0, 0, 0, 0, 0, 0), 10, True{}, 8)) == World.Levels{0, 0, 16711680, 0, 0, 0, 0, 0} : World.Levels}

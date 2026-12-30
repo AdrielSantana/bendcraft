@@ -199,8 +199,8 @@ the truth.
 ray runs along an axis: the float's step over the map's coordinates is
 larger than the ray's advance over a hair of distance, and the pixel
 shows a crack of sky. Step the column's index by the axis crossed.
-- The GPU never shifts by a variable: pick by a division and a mask, or by
-a chain of `Bool.pick` (see `nib_at`).
+- A shift by a variable is one instruction since 2.0.40 (`U32.shln`,
+`U32.shrn`, 0 from 32 on), and `U32.log2` too: use them (`World.nib_get`).
 - A float under zero converts to U32 as 0: floor with `F32.floor`, never
 through U32 (the far look west and north of the window, 2026-09-25).
 - A tile's fixed squares are unrolled, as the shaders guide says

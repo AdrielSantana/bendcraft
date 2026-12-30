@@ -88,22 +88,14 @@ def mark_at(+slot: U32) -> U32:
 # the block types: 0 grass, 1 dirt, 2 stone, 3 sand, 4 wood, 5 leaves,
 # 6 brick, 7 snow; 8 is water, held in a separate non-solid mask; 9 a
 # torch, in neither mask: its nibble in a cell that is not solid
+def nib_shift(+y: U32) -> Nat:
+  U32.to_nat(((y .&. 7) * 4 : U32))
+
 def nib_set(+word: U32, +y: U32, +what: U32) -> U32:
-  +sh = U32.shln(1, U32.to_nat((y % 8 * 4 : U32)))
-  ((word .&. U32.not((sh * 15 : U32))) .|. (sh * what : U32) : U32)
+  ((word .&. U32.not(U32.shln(15, nib_shift(y)))) .|. U32.shln(what, nib_shift(y)) : U32)
 
 def nib_get(+word: U32, +y: U32) -> U32:
-  (word / U32.shln(1, U32.to_nat((y % 8 * 4 : U32))) % 16 : U32)
-
-# the same read for the device, which never shifts by a variable: 16^i as
-# a select
-def pow16(+i: U32) -> U32:
-  Bool.pick(U32, (i < 4 : U32),
-    Bool.pick(U32, (i < 2 : U32), Bool.pick(U32, U32.is_eq(i, 0), 1, 16), Bool.pick(U32, U32.is_eq(i, 2), 256, 4096)),
-    Bool.pick(U32, (i < 6 : U32), Bool.pick(U32, U32.is_eq(i, 4), 65536, 1048576), Bool.pick(U32, U32.is_eq(i, 6), 16777216, 268435456)))
-
-def nib_at(+word: U32, +y: U32) -> U32:
-  (word / pow16((y % 8 : U32)) % 16 : U32)
+  (U32.shrn(word, nib_shift(y)) .&. 15 : U32)
 
 # hills, three octaves of the noise
 def terrain(+x: U32, +z: U32) -> U32:
@@ -203,22 +195,15 @@ def full() -> U32: 255
 type Levels is Data:
   Levels{l0: U32, l1: U32, l2: U32, l3: U32, l4: U32, l5: U32, l6: U32, l7: U32}
 
-# the byte of height y in its word (host: a variable shift)
+# the byte of height y in its word
 def byte_shift(+y: U32) -> Nat:
-  U32.to_nat((y % 4 * 8 : U32))
+  U32.to_nat(((y .&. 3) * 8 : U32))
 
 def byte_set(+word: U32, +y: U32, +v: U32) -> U32:
   ((word .&. U32.not(U32.shln(255, byte_shift(y)))) .|. U32.shln(v, byte_shift(y)) : U32)
 
 def byte_get(+word: U32, +y: U32) -> U32:
   (U32.shrn(word, byte_shift(y)) .&. 255 : U32)
-
-# the same on the device, without a variable shift
-def pow256(+i: U32) -> U32:
-  Bool.pick(U32, (i < 2 : U32), Bool.pick(U32, U32.is_eq(i, 0), 1, 256), Bool.pick(U32, U32.is_eq(i, 2), 65536, 16777216))
-
-def byte_at(+word: U32, +y: U32) -> U32:
-  (word / pow256((y % 4 : U32)) % 256 : U32)
 
 # the four bytes of a word, 255 under each of the four mask bits: the
 # bits spread a byte apart by a product, then each becomes its byte
