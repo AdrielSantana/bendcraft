@@ -189,7 +189,7 @@ a count in the array and gets the next (`Screen.take`), which gave 0.6 ms of
 the world's top. The lanes of a SIMD group leave together because their
 pixels are neighbours; while they were not, the same exits made the frame
 slower. A miss's t is then only where the walk let the ray go: the rain
-falls past it (`Render.shade_fin`). The glance towards the sun takes all its
+falls past it (`Render.shade`). The glance towards the sun takes all its
 steps: they are few, a column each, and an exit cost it 0.1 ms.
 - A division in a walk's step is dear, even in a pick's unused side: the
 far walk's three a step took 9 of its 31 ms. Multiply by an inverse

@@ -1343,8 +1343,10 @@ def met_look(+dry: Bool, +c: U32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F3
 # The grass stands from the rim to its end, what the ray met or the
 # water it went into, which hides what it holds. A ray that met nothing has
 # no end: its t is only where the walk let it go.
-def shade_fin(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-              +c: U32, +t: F32, +rim: F32, +rim_end: F32, +spot: U32, w: Array<U32>, tr: Water.Trace) -> Array<U32> & U32:
+def shade(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+          +spot: U32, r: Array<U32> & Ray) -> Array<U32> & U32:
+  (w, ray) = r
+  Ray{+c, +t, +rim, +rim_end, tr} = ray
   Water.Trace{+entry, +depth} = tr
   +met = ((c % 4 : U32) > 0 : U32)
   +end = Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, met, t, Sky.reach()))
@@ -1352,16 +1354,6 @@ def shade_fin(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: 
     base, fw, ck, fl, oy, ox, oy, oz, dx, dy, dz, rim, F32.min(rim_end, end), v, lx, ly, lz, spot, end,
     met_look((depth <= 0.0 : F32), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz,
       after_walk(met || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, fl, fw, ox, oy, oz, dx, dy, dz, t, Water.Trace{entry, depth}, w)))
-
-def shade(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-          +spot: U32, ct: Ray) -> Array<U32> & U32:
-  Ray{+c, +t, +rim, +rim_end, tr} = ct
-  shade_fin(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, c, t, rim, rim_end, spot, w, tr)
-
-def finish(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-           +spot: U32, r: Array<U32> & Ray) -> Array<U32> & U32:
-  (w, ct) = r
-  shade(v, fl, lx, ly, lz, w, base, fw, ck, ox, oy, oz, dx, dy, dz, spot, ct)
 
 # the walk of the window, a copy of it for each of its waters: none,
 # full cells alone, and partial ones too
@@ -1378,7 +1370,7 @@ def walked(on: Bool, part: Bool, w: Array<U32>, +base: U32, +fl: U32, +ck: Cloud
 
 def run_water(on: Bool, w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32,
               +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +spot: U32) -> Array<U32> & U32:
-  finish(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, spot, walked(on, Util.on(base, 536870912), w, base, fl, ck, ox, oy, oz, dx, dy, dz))
+  shade(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, spot, walked(on, Util.on(base, 536870912), w, base, fl, ck, ox, oy, oz, dx, dy, dz))
 
 def blank(+counts: Bool, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, c) = r
