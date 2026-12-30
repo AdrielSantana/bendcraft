@@ -17,7 +17,7 @@ def low(g: Player.Game, yaw: F32) -> Player.Game:
   Player.G{w, 45.5, 14.6, 66.5, yaw, (0.0 - 0.06 : F32), vy, held, edge, sel, res, 300000, bag}
 
 def off(g: Player.Game) -> Player.Game & Image:
-  Frame.view_more(g, Render.looks(), (Render.looks_base() .&. U32.not(134217728) : U32))
+  Frame.view_more(Pix{0}, g, Render.looks(), (Render.looks_base() .&. U32.not(134217728) : U32))
 
 def main() -> IO(Unit):
   do IO<Unit>:

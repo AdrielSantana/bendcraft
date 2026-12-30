@@ -57,7 +57,7 @@ def frames(n, fl, more, lv, acc, ssum, g):
     case 1n+m:
       do IO<Player.Game & (Nat & U32)>:
         t0 : Nat <- IO.now()
-        r : Player.Game & Image = Frame.view_more(g, fl, more)
+        r : Player.Game & Image = Frame.view_more(Pix{0}, g, fl, more)
         t1 : Nat <- IO.now()
         frames_fin(m, fl, more, lv, acc, ssum, t0, t1, r)
 

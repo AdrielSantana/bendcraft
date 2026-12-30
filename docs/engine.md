@@ -22,7 +22,8 @@ where the one before it ended (`src/frame.bend`). The first finds the
 shafts at the corners of the pixels' 4×4 tiles, the second the pixels, and
 both write words of their own past the light's plane in the world's array,
 which `Screen.room` makes deep enough for the render (`src/screen.bend`).
-The third reads the pixels back into the image, a quadtree, 8×8 a task.
+The third reads the pixels back into the image, a quadtree, 8×8 a task,
+over the last frame's image, whose nodes each task gives back to the heap.
 
 The first two have a task for each of the GPU's 2^14 lanes, and what a
 lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at

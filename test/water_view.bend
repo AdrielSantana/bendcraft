@@ -21,7 +21,7 @@ def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
   +rh = (res % 65536 : U32)
   Frame.view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
     Frame.cast(phase_camera(Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.looks_base(),
-      sel, Render.looks(), rw, rh, clock), t), ring, rw, rh))
+      sel, Render.looks(), rw, rh, clock), t), Pix{0}, ring, rw, rh))
 
 def motion(n: Nat, +i: U32, g: Player.Game) -> IO(Unit):
   match n:
@@ -55,7 +55,7 @@ def main() -> IO(Unit):
     a : Player.Game <- Export.save("build/water-default.tree", Frame.view(g))
     b : Player.Game <- Export.save("build/water-lake.tree", Frame.view(Profile.lake(a)))
     q0 : Player.Game <- Export.save("build/water-caustic.tree", Frame.view(Export.aim(Profile.lake(b), 300000, (0.0 - 1.5707963 : F32), (0.0 - 0.75 : F32))))
-    q1 : Player.Game <- Export.save("build/water-caustic-off.tree", Frame.view_more(q0, Render.looks(), (Render.looks_base() .&. U32.not(268435456) : U32)))
+    q1 : Player.Game <- Export.save("build/water-caustic-off.tree", Frame.view_more(Pix{0}, q0, Render.looks(), (Render.looks_base() .&. U32.not(268435456) : U32)))
     q2 : Player.Game <- Export.save("build/water-bed.tree", Frame.view(diver(q1)))
     q : Player.Game <- Export.save("build/water-levels.tree", Frame.view(Export.aim(stair(7n, Profile.lake(q2), 0), 300000, (0.0 - 1.5707963 : F32), (0.0 - 0.5 : F32))))
     r : Player.Game <- Export.save("build/water-reflection-off.tree", Frame.view_with(q, (Render.looks() .&. U32.not(16777216) : U32)))

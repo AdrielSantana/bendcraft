@@ -69,6 +69,19 @@ def top(t: Array<U32> & Image) -> Array<U32> & Image:
   (wt, i) = t
   (wt, merge(i, Pix{0}))
 
+# The last frame's image at a node of the next one's tree: a square's four
+# parts, a row's two in the first two. A tile lets its own go, so that each
+# lane frees what stood where it builds, and no `!` of its own does it.
+type Old is Data:
+  Old{tl: Image, tr: Image, bl: Image, br: Image}
+
+def opened(old: Image) -> Old:
+  match old:
+    case Pix{c}:
+      Old{Pix{0}, Pix{0}, Pix{0}, Pix{0}}
+    case Qua{a, b, c, d}:
+      Old{a, b, c, d}
+
 # The image of the pixels, by a binary tree: a node at f = 2k is a square of
 # 2h = 8 * 2^k pixels and splits into its top and bottom rows, a row (f odd)
 # into its left and right squares of half h. A node exists only if its corner
@@ -77,7 +90,7 @@ def top(t: Array<U32> & Image) -> Array<U32> & Image:
 # a frontier of tasks two-way until every lane holds one: a two-way tree
 # fills it with tasks of one size. Four-way, it took half as long again.
 @unsafe
-def fork(+f: Nat, +wide: Bool, v: Bool, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
+def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
   match f:
     case 0n:
       Screen.tile(w, Screen.pixels(rw, rh), x, y)
@@ -86,43 +99,47 @@ def fork(+f: Nat, +wide: Bool, v: Bool, +w: Array<U32>, +rw: U32, +rh: U32, +h: 
         case True{}:
           match v:
             case True{}:
+              Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
               +vy = ((y + h2 : U32) < rh : U32)
-              l r = fork(g, False{}, vy, w, rw, rh, h2, x, y) fork(g, False{}, vy, w, rw, rh, h2, (x + h : U32), y)
+              l r = fork(g, False{}, vy, opened(a), w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), w, rw, rh, h2, (x + h : U32), y)
               pair(l, r)
             case False{}:
+              Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
-              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), w, rw, rh, h2, x, y))
+              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), w, rw, rh, h2, x, y))
         case False{}:
           match v:
             case True{}:
+              Old{a, b, c, d} = old
               +vx = ((x + h : U32) < rw : U32)
-              t b = fork(g, True{}, vx, w, rw, rh, h, x, y) fork(g, True{}, vx, w, rw, rh, h, x, (y + h : U32))
-              quad2(t, b)
+              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, w, rw, rh, h, x, (y + h : U32))
+              quad2(top_row, low_row)
             case False{}:
-              top(fork(g, True{}, ((x + h : U32) < rw : U32), w, rw, rh, h, x, y))
+              Old{a, b, c, d} = old
+              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, w, rw, rh, h, x, y))
 
 # the halvings from the square that covers the render to a tile of 8x8
 def depth(+rw: U32, +rh: U32) -> Nat:
   U32.to_nat(Util.levels(11n, 8, U32.max(rw, rh), 0))
 
 # The frame: one `!`, whose turns are the shafts at the tiles' corners, the
-# pixels, and the image of them. The camera is shared as Data, the array by
-# the lanes, which write words of their own.
+# pixels, and the image of them over the last one, `old`. The camera is
+# shared as Data, the array by the lanes, which write words of their own.
 @unsafe
-def turns(+cam: Render.Cam, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def turns(+cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), pixels(cam, Screen.pixels(rw, rh), w), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), pixels(cam, Screen.pixels(rw, rh), w), rw, rh, h, 0, 0)
 
 @unsafe
-def cast(+cam: Render.Cam, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
-  turns!(cam, w, rw, rh)
+def cast(+cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+  turns!(cam, old, w, rw, rh)
 
 # the frame of a camera that saw the sun (Render.sighted)
-def cast_seen(r: Array<U32> & Render.Cam, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def cast_seen(old: Image, r: Array<U32> & Render.Cam, +rw: U32, +rh: U32) -> Array<U32> & Image:
   (ring, cam) = r
-  cast(cam, ring, rw, rh)
+  cast(cam, old, ring, rw, rh)
 
 def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
              held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, meta: World.Meta,
@@ -130,23 +147,24 @@ def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
   (ring, img) = r
   (Player.G{World.W{ring, meta}, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, img)
 
-def view_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, vy: F32,
+def view_w(old: Image, +px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, vy: F32,
            held: U32, edge: U32, +sel: U32, +res: U32, +clock: U32, +bag: List<&2, Nat>, +fl: U32, more: U32, w: World.World) -> Player.Game & Image:
   World.W{ring, +meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-           cast_seen(Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock)), rw, rh))
+           cast_seen(old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock)), rw, rh))
 
 # the frame with the render's flags (Render.Cam), all looks on for the game;
-# `more` holds the looks the flags word has no room for (Render.looks_base)
-def view_more(g: Player.Game, +fl: U32, more: U32) -> Player.Game & Image:
+# `more` holds the looks the flags word has no room for (Render.looks_base).
+# `old` is the image it takes the place of, given back to the heap
+def view_more(old: Image, g: Player.Game, +fl: U32, more: U32) -> Player.Game & Image:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  view_w(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
+  view_w(old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
 
 def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
-  view_more(g, fl, Render.looks_base())
+  view_more(Pix{0}, g, fl, Render.looks_base())
 
 def view(g: Player.Game) -> Player.Game & Image:
   view_with(g, Render.looks())
@@ -156,7 +174,7 @@ def back(at: Player.Spot, r: Player.Game & Image) -> Player.Game & Image:
   (Player.put(g, at), img)
 
 # the game's frame, seen a part `a` of the way from the last step's start to
-# its end
-def view_between(from: Player.Spot, +a: F32, r: Player.Game & Player.Spot) -> Player.Game & Image:
+# its end, over the last image
+def view_between(old: Image, from: Player.Spot, +a: F32, r: Player.Game & Player.Spot) -> Player.Game & Image:
   (g, +at) = r
-  back(at, view(Player.put(g, Player.between(from, at, a))))
+  back(at, view_more(old, Player.put(g, Player.between(from, at, a)), Render.looks(), Render.looks_base()))

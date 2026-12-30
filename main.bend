@@ -95,23 +95,22 @@ def filled(hit: Bool, window: Window, run: Run) -> IO(Window):
         r : Window & Result<&1, &1, U32 & String, Unit> <- Window.fullscreen(window, Util.on(on, 65536))
         IO.pure(Window, kept(r))
 
-def keyed(window: Window, run: Run, r: Player.Game & U32, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def keyed(window: Window, old: Image, run: Run, r: Player.Game & U32, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   (g, +hit) = r
   +now = flipped(run, hit)
   do IO<Unit>:
     shown : Window <- filled(Util.on(hit, 65536), window, now)
-    rest(shown, now, g)
+    rest(shown, old, now, g)
 
 # the window holds the mouse while it has the focus and lets it go when the
 # focus leaves; asked every frame, it takes the mouse back when it returns
-def after(shown: Window & Image & List<Event>, run: Run, g: Player.Game, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def after(shown: Window & Image & List<Event>, run: Run, g: Player.Game, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   (window, image, evs) = shown
   do IO<Unit>:
-    Unit <- IO.pure(Unit, Image.drop!(image))
     held : Window <- Window.grab(window, True{})
-    keyed(held, run, Player.pressed(Player.feed(evs, g), 66048), rest)
+    keyed(held, image, run, Player.pressed(Player.feed(evs, g), 66048), rest)
 
-def show(window: Window, run: Run, r: Player.Game & Image, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def show(window: Window, run: Run, r: Player.Game & Image, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   (g, image) = r
   do IO<Unit>:
     shown : Window & Image & List<Event> <- Window.frame(window, image)
@@ -132,48 +131,48 @@ def overlaid(same: Bool, window: Window, +hud: Hud.Hud) -> IO(Window):
         r : Window & Image <- Window.overlay(window, w, h, Hud.image(hud))
         IO.pure(Window, bare(r))
 
-def drawn(window: Window, run: Run, r: Player.Game & Hud.Hud, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def drawn(window: Window, old: Image, run: Run, r: Player.Game & Hud.Hud, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   Run{on, +last, +from, +stat, was} = run
   (g, +hud) = r
   do IO<Unit>:
     over : Window <- overlaid(Hud.same(was, hud), window, hud)
-    v : Player.Game & Image = Frame.view_between(from, Day.phase_of(last), Player.spot(g))
+    v : Player.Game & Image = Frame.view_between(old, from, Day.phase_of(last), Player.spot(g))
     tb : Nat <- IO.now()
     show(over, Run{on, last, from, stat_add(stat, last, tb), hud}, v, rest)
 
-def draw(got: Maybe<Player.Game>, window: Window, +run: Run, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def draw(got: Maybe<Player.Game>, window: Window, old: Image, +run: Run, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   match got:
     case None{}:
       Window.close(window)
     case Some{g}:
       Run{on, last, from, stat, hud} = run
       Stat{t0, n, sum, ms10, fps} = stat
-      drawn(window, run, Hud.of(hud, Bool.pick(U32, Util.on(on, 512), Hud.stat_of(ms10, fps), 0), g), rest)
+      drawn(window, old, run, Hud.of(hud, Bool.pick(U32, Util.on(on, 512), Hud.stat_of(ms10, fps), 0), g), rest)
 
-def stepped(window: Window, on: U32, stat: Stat, hud: Hud.Hud, now: Nat, r: Player.Spot & Player.Game, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def stepped(window: Window, old: Image, on: U32, stat: Stat, hud: Hud.Hud, now: Nat, r: Player.Spot & Player.Game, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   (from, g) = r
   do IO<Unit>:
     got : Maybe<Player.Game> <- Save.alive(g)
-    draw(got, window, Run{on, now, from, stat, hud}, rest)
+    draw(got, window, old, Run{on, now, from, stat, hud}, rest)
 
-def turn(window: Window, run: Run, g: Player.Game, rest: Window -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def turn(window: Window, old: Image, run: Run, g: Player.Game, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   Run{on, +last, from, stat, hud} = run
   do IO<Unit>:
     +now : Nat <- IO.now()
     +ms : U32 = U32.from_nat(Nat.min(Nat.mod((now - last : Nat), 1048576n), 1048575n))
-    stepped(window, on, stat, hud, now, Player.steps(Day.due(last, now), from, Player.advance(g, ms)), rest)
+    stepped(window, old, on, stat, hud, now, Player.steps(Day.due(last, now), from, Player.advance(g, ms)), rest)
 
-def loop(fuel: Nat, window: Window, run: Run, g: Player.Game) -> IO(Unit):
+def loop(fuel: Nat, window: Window, old: Image, run: Run, g: Player.Game) -> IO(Unit):
   match fuel:
     case 0n:
       Window.close(window)
     case 1n+f:
-      turn(window, run, g, w => s => h => loop(f, w, s, h))
+      turn(window, old, run, g, w => i => s => h => loop(f, w, i, s, h))
 
 # the switches on at the start go over as if their keys were pressed
 def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, r: Player.Game & Player.Spot) -> IO(Unit):
   (g, at) = r
-  keyed(window, Run{0, t, at, Stat{t, 0, 0, 0, 0}, hud}, (g, on), w => s => h => loop(U32.to_nat(4294967295), w, s, h))
+  keyed(window, Pix{0}, Run{0, t, at, Stat{t, 0, 0, 0, 0}, hud}, (g, on), w => i => s => h => loop(U32.to_nat(4294967295), w, i, s, h))
 
 def run(o: Opening) -> IO(Unit):
   Opening{+w, +h, +s, on, hud} = o

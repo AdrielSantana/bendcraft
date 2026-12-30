@@ -227,23 +227,15 @@ one cloud pixel in sixteen a frame, checkerboarding shades half the
 pixels, TAA and DLSS or FSR rebuild a frame from the last ones, and
 path tracers and Teardown filter their noise over frames. Each needs the
 last frame, a cache keyed by frame, which AGENTS.md rules out; trying one
-means revisiting that rule first. What the runtime allows, from
-`bend guide shaders` and the emitted C:
+means revisiting that rule first. What the runtime allows:
 
-- *A tile's own past is free.* The last image rides down the frame tree,
-  opened in four at every node (`Image.open(old)` in the guide's demo), so
-  each tile is handed its own square of it, owned: no sharing, no counts.
-  Enough for a still camera, and for renewing one pixel of a block a frame.
-- *Another tile's past is not.* A turning camera moves a point six pixels
-  or more a frame, out of its 4×4 tile, and a tree has no way up or
-  sideways. Sharing the whole last image as a `+` tree makes the compiler
-  count its nodes, and sealing is per type, so every `Image` node pays,
-  the new frame's too (the guide measured 8.0 → 16.5 ms on its frame).
-- *The way around is the world's way.* The last frame as an `Array<U32>`
-  filled on the host after the `!` (a parallel walk over a 1470×796 frame
-  takes 1 to 2 ms; the writes are not measured); a ray reads any old
-  pixel by its index and reprojects exactly, since it knows where it hit.
-  `main.bend` then calls `Window.frame` itself, which hands the image back.
+- *Any pixel of the last frame is a word.* The pixels lie in the world's
+  array (20) until this frame's second turn writes over them; two grids of
+  them, taken in turn, would keep the last frame whole, and a ray reads any
+  old pixel by its index and reprojects exactly, since it knows where it hit.
+  The image itself is no help: it rides down the frame's tree owned, a tile
+  handed its own square alone (26), and shared whole every node pays a count
+  (the guide measured 8.0 → 16.5 ms on its frame).
 - A denoiser only once a look is stochastic, and on the light alone,
   never on the texture, or the pixel art smears.
 
@@ -297,6 +289,15 @@ means revisiting that rule first. What the runtime allows, from
     and more. The shading's copies in the program do not matter: six times
     less code after inlining, one shading for the near and the far walks'
     hits and one for the mirrors', read 8.0 to 8.1 ms of the GPU against 8.0.
+
+- **26. The last image freed where the next is built** — kept
+    (2026-12-30). `main.bend` gave the shown image back with an
+    `Image.drop!` of its own, a fork at every node, which the bench never
+    timed: 1.5 to 1.9 ms a frame at 735×462, 4.9 to 5.7 at 1470×924. Now it
+    comes back into the frame and goes down the image's tree beside the
+    new one, a tile letting its 8×8 go (the shaders guide's dead `Four`):
+    the frame and the image given back, eight alternated rounds, the mean
+    of eight views, 12.5 → 11.1 ms and 39.7 → 35.8.
 
 ## The runtime
 
