@@ -646,21 +646,29 @@ def far_shadow(r: Array<U32> & Far) -> Array<U32> & Bool:
   Far{hit, word, t, tr} = fr
   (w, (hit > 0 : U32))
 
-def shadow_past(past: Bool, +c: U32, w: Array<U32>, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & Bool:
+def shadow_past(past: Bool, +c: U32, w: Array<U32>, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +t0: F32, +end: F32) -> Array<U32> & Bool:
   match past:
     case False{}:
       (w, (c > 0 : U32))
     case True{}:
-      far_shadow(run_far(24n, w, fm, ox, oy, oz, lx, ly, lz, window_exit(ox, oz, lx, lz), reach_of(21.0, lx, ly, lz), False{}, Water.Trace{0.0, 0.0}))
+      far_shadow(run_far(24n, w, fm, ox, oy, oz, lx, ly, lz, t0, end, False{}, Water.Trace{0.0, 0.0}))
 
-# a glance that met nothing goes on over the far map where its reach
-# lies past the window's side
-def shadow_fin(+fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
+# a glance that met nothing goes on over the far map where its reach lies
+# past the window's side, and a far block's starts there
+def shadow_fin(+distant: Bool, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +c) = r
   +t = reach_of(21.0, lx, ly, lz)
-  shadow_past((c < 1 : U32) && Bool.not(inside(128.0, (ox + lx * t : F32), (oz + lz * t : F32))), c, w, fm, ox, oy, oz, lx, ly, lz)
+  shadow_past((c < 1 : U32) && (distant || Bool.not(inside(128.0, (ox + lx * t : F32), (oz + lz * t : F32)))), c, w, fm, ox, oy, oz, lx, ly, lz,
+    Bool.pick(F32, distant, 0.0, window_exit(ox, oz, lx, lz)), t)
 
-def shadow_if(on: Bool, sunny: Bool, distant: Bool, w: Array<U32>, +base: U32, +fm: U32,
+def glance_near(distant: Bool, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +open: U32, +wind: U32) -> Array<U32> & U32:
+  match distant:
+    case False{}:
+      run_glance(23.0, 0, w, base, ox, oy, oz, lx, ly, lz, open, wind)
+    case True{}:
+      (w, 0)
+
+def shadow_if(on: Bool, sunny: Bool, +distant: Bool, w: Array<U32>, +base: U32, +fm: U32,
               +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +open: U32, +wind: U32) -> Array<U32> & Bool:
   match on:
     case False{}:
@@ -670,11 +678,7 @@ def shadow_if(on: Bool, sunny: Bool, distant: Bool, w: Array<U32>, +base: U32, +
         case False{}:
           (w, True{})
         case True{}:
-          match distant:
-            case False{}:
-              shadow_fin(fm, ox, oy, oz, lx, ly, lz, run_glance(23.0, 0, w, base, ox, oy, oz, lx, ly, lz, open, wind))
-            case True{}:
-              far_shadow(run_far(24n, w, fm, ox, oy, oz, lx, ly, lz, 0.0, reach_of(21.0, lx, ly, lz), False{}, Water.Trace{0.0, 0.0}))
+          shadow_fin(distant, fm, ox, oy, oz, lx, ly, lz, glance_near(distant, w, base, ox, oy, oz, lx, ly, lz, open, wind))
 
 # The eight cells around c along the face, one read each, as bits of m:
 # 1 +u, 2 -u, 4 +w, 8 -w, 16 +u+w, 32 -u+w, 64 +u-w, 128 -u-w, the cell
@@ -948,6 +952,14 @@ def glance_face(+distant: Bool, +word: U32, +sky: U32, +fl: U32, +base: U32, +fm
 def torch_seen(+base: U32, +ck: U32, +v: U32, +f: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
   Util.mix(Torch.look((ck + World.col_at(base, Util.f2u(px), Util.f2u(pz)) * 61 : U32), px, py, pz, dx, dy, dz), v, f)
 
+def torch_or(torch: Bool, +base: U32, +ck: U32, +v: U32, +f: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, r: Array<U32> & U32) -> Array<U32> & U32:
+  match torch:
+    case False{}:
+      r
+    case True{}:
+      (w, c) = r
+      (w, torch_seen(base, ck, v, f, (ox + dx * t : F32), (oy + dy * t : F32), (oz + dz * t : F32), dx, dy, dz))
+
 def glance_look(got: Bool, +distant: Bool, +word: U32, +sky: U32, +fl: U32, +base: U32, +fm: U32,
                 +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
                 +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +c: U32, +t: F32, w: Array<U32>) -> Array<U32> & U32:
@@ -957,42 +969,39 @@ def glance_look(got: Bool, +distant: Bool, +word: U32, +sky: U32, +fl: U32, +bas
     case True{}:
       glance_face(distant, word, sky, fl, base, fm, dx, dy, dz, far, eye, lx, ly, lz, t, w, face((c - 1 : U32), ox, oy, oz, dx, dy, dz, t))
 
-def far_glance_open(+sky: U32, +fl: U32, +base: U32, +fm: U32,
-                    +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-                    +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & Far) -> Array<U32> & U32:
+# what a walk met, in the window or over the far map (distant): the hit's
+# face as the hit word has it, the far column's word, the distance
+type Met is Data:
+  Met{distant: Bool, word: U32, hit: U32, t: F32, water: Water.Trace}
+
+def far_met(r: Array<U32> & Far) -> Array<U32> & Met:
   (w, fr) = r
-  Far{+hit, word, t, tr} = fr
-  glance_look((hit > 0 : U32), True{}, word, sky, fl, base, fm, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz, hit, t, w)
+  Far{hit, word, t, tr} = fr
+  (w, Met{True{}, word, hit, t, tr})
 
 # The mirror's ray: the eye's own seen in the water, from the eye's image
 # o under it, walked from the surface on, far along it, so its distances
 # are the eye's and the meadow, the fog and a pixel's width read them as
-# the eye's ray's. Past the window's side the far walk takes it on.
-def glance_past(past: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32,
-                +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-                +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +c: U32, +t: F32, w: Array<U32>) -> Array<U32> & U32:
+# the eye's ray's. Past the window's side the far walk takes it on (from
+# t0), and over far water from the surface.
+def glance_past(past: Bool, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +far: F32, +t0: F32, +c: U32, +t: F32, w: Array<U32>) -> Array<U32> & Met:
   match past:
     case False{}:
-      glance_look((c > 0 : U32), False{}, 0, sky, fl, base, fm, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz, c, t, w)
+      (w, Met{False{}, 0, c, t, Water.Trace{0.0, 0.0}})
     case True{}:
-      far_glance_open(sky, fl, base, fm, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz,
-        run_far(32n, w, fm, ox, oy, oz, dx, dy, dz, (far + window_exit((ox + dx * far : F32), (oz + dz * far : F32), dx, dz) : F32),
-          (far + reach_of(28.0, dx, dy, dz) : F32), False{}, Water.Trace{0.0, 0.0}))
+      far_met(run_far(32n, w, fm, ox, oy, oz, dx, dy, dz, t0, (far + reach_of(28.0, dx, dy, dz) : F32), False{}, Water.Trace{0.0, 0.0}))
 
-def mirror_met(torch: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32,
+def mirror_met(+torch: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32,
                +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-               +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +c: U32, +t: F32, w: Array<U32>) -> Array<U32> & U32:
-  match torch:
-    case True{}:
-      (w, torch_seen(base, ck, sky, F32.max(Sky.fog(fl, t, eye, (oy + dy * t : F32)), Water.reach((t - far : F32), dx, dy, dz)),
-        (ox + dx * t : F32), (oy + dy * t : F32), (oz + dz * t : F32), dx, dy, dz))
-    case False{}:
-      glance_past((c < 1 : U32) && Bool.not(inside(128.0, (ox + dx * t : F32), (oz + dz * t : F32))), sky, fl, base, fm,
-        ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz, c, t, w)
+               +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & Met) -> Array<U32> & U32:
+  (w, m) = r
+  Met{+distant, +word, +hit, +t, tr} = m
+  torch_or(torch, base, ck, sky, F32.max(Sky.fog(fl, t, eye, (oy + dy * t : F32)), Water.reach((t - far : F32), dx, dy, dz)), ox, oy, oz, dx, dy, dz, t,
+    glance_look((hit > 0 : U32) && Bool.not(torch), distant, word, sky, fl, base, fm, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz, hit, t, w))
 
 # the mirror's walk: what it met, and the meadow it passed over (bit 16),
 # without the blades' shadows or the shafts in the air
-def mirror_open(+sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32,
+def mirror_open(+distant: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32,
                 +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
                 +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & Ray) -> Array<U32> & U32:
   (w, ray) = r
@@ -1000,18 +1009,22 @@ def mirror_open(+sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32,
   +c = (code % 4 : U32)
   rimmed(Util.on(fl, 2048) && Util.on(fl, 65536) && (rim >= 0.0 : F32), (base .&. 3221225471 : U32), fm, ck, (fl .&. 4294967294 : U32), eye, ox, oy, oz, dx, dy, dz,
     rim, F32.min(t, rim_end), sky, lx, ly, lz, 0, 0.0, 0.0,
-    mirror_met(Util.on(code, 1024), sky, fl, base, fm, ck, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz, c, t, w))
+    mirror_met(Util.on(code, 1024), sky, fl, base, fm, ck, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz,
+      glance_past((c < 1 : U32) && (distant || Bool.not(inside(128.0, (ox + dx * t : F32), (oz + dz * t : F32)))), fm, ox, oy, oz, dx, dy, dz, far,
+        (far + Bool.pick(F32, distant, 0.0, window_exit((ox + dx * far : F32), (oz + dz * far : F32), dx, dz)) : F32), c, t, w)))
 
-def mirror_walk(distant: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32, +px: F32, +py: F32, +pz: F32,
-                +rx: F32, +ry: F32, +rz: F32, +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, w: Array<U32>) -> Array<U32> & U32:
+# over far water the window has nothing to walk
+def mirror_near(distant: Bool, w: Array<U32>, +base: U32, +fl: U32, +ck: U32, +px: F32, +py: F32, +pz: F32, +rx: F32, +ry: F32, +rz: F32, +far: F32) -> Array<U32> & Ray:
   match distant:
     case False{}:
-      mirror_open(sky, fl, base, fm, ck, (px - rx * far : F32), (py - ry * far : F32), (pz - rz * far : F32), rx, ry, rz, far, eye, lx, ly, lz,
-        walk_from(~False{}, ~False{}, 32n, w, base, fl, ck, px, py, pz, rx, ry, rz, far))
+      walk_from(~False{}, ~False{}, 32n, w, base, fl, ck, px, py, pz, rx, ry, rz, far)
     case True{}:
-      far_glance_open(sky, fl, base, fm, (px - rx * far : F32), (py - ry * far : F32), (pz - rz * far : F32), rx, ry, rz, far, eye, lx, ly, lz,
-        run_far(32n, w, fm, (px - rx * far : F32), (py - ry * far : F32), (pz - rz * far : F32), rx, ry, rz, far, (far + reach_of(28.0, rx, ry, rz) : F32),
-          False{}, Water.Trace{0.0, 0.0}))
+      (w, Ray{0, far, (0.0 - 1.0 : F32), 0.0, Water.Trace{0.0, 0.0}})
+
+def mirror_walk(+distant: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: U32, +px: F32, +py: F32, +pz: F32,
+                +rx: F32, +ry: F32, +rz: F32, +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, w: Array<U32>) -> Array<U32> & U32:
+  mirror_open(distant, sky, fl, base, fm, ck, (px - rx * far : F32), (py - ry * far : F32), (pz - rz * far : F32), rx, ry, rz, far, eye, lx, ly, lz,
+    mirror_near(distant, w, base, fl, ck, px, py, pz, rx, ry, rz, far))
 
 def framed(bottom: U32, m: Water.Reflection, r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
   (w, colour) = r
@@ -1291,36 +1304,32 @@ def seen(+distant: Bool, +mirror_far: Bool, +word: U32, +hitw: U32, +top: Bool, 
   seen_lit(distant, mirror_far, word, hitw, top, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, Water.Trace{entry, depth},
     glow_at(Torch.lights(base) && (depth > 0.0 : F32), w, base, (ox + dx * e : F32), (oy + dy * e : F32), (oz + dz * e : F32)))
 
-# the far walk's hit, under the water the window's walk and its own
-# crossed; the surface is the far walk's where the window's walk stayed
-# dry. A miss's distance is the window's end (t0): the far walk's says
-# nothing, and the water's ink is read at it.
-def from_far(+c: U32, +near_wet: Bool, +t0: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: U32,
-             +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Far) -> Array<U32> & U32:
-  (w, fr) = r
-  Far{+hit, +word, +t, tr} = fr
-  seen(True{}, Bool.not(near_wet), word, hit, Water.top(c) || Bool.not(near_wet), v, fl, lx, ly, lz,
-    base, fw, ck, ox, oy, oz, dx, dy, dz, Bool.pick(F32, (hit > 0 : U32), t, t0), tr, w)
-
-# a hit in the window: a torch's stick, or a block's face
-def near_met(torch: Bool, +c: U32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: U32,
-             +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, +entry: F32, +depth: F32, w: Array<U32>) -> Array<U32> & U32:
-  match torch:
-    case True{}:
-      (w, torch_seen(base, ck, v, Sky.fog(fl, t, oy, (oy + dy * t : F32)), (ox + dx * t : F32), (oy + dy * t : F32), (oz + dz * t : F32), dx, dy, dz))
-    case False{}:
-      seen(False{}, False{}, 0, (c % 4 : U32), Water.top(c), v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, Water.Trace{entry, depth}, w)
+# what the ray met past the window's walk, which left it at t0 with the
+# trace of its water: the far walk's hit, under the water both crossed. A
+# miss's distance is t0: the far walk's says nothing, and the water's ink
+# is read at it.
+def from_far(+t0: F32, r: Array<U32> & Met) -> Array<U32> & Met:
+  (w, m) = r
+  Met{distant, word, +hit, +t, tr} = m
+  (w, Met{distant, word, hit, Bool.pick(F32, (hit > 0 : U32), t, t0), tr})
 
 # the profile's renders stay in the window, and so does the surface over
 # a submerged eye; a ray the window's walk let go on walks the far map
-def after_walk(near: Bool, +c: U32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: U32,
-               +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, +entry: F32, +depth: F32, w: Array<U32>) -> Array<U32> & U32:
+def after_walk(near: Bool, +c: U32, +fl: U32, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, tr: Water.Trace, w: Array<U32>) -> Array<U32> & Met:
   match near:
     case True{}:
-      near_met(Util.on(c, 1024), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, entry, depth, w)
+      (w, Met{False{}, 0, (c % 4 : U32), t, tr})
     case False{}:
-      from_far(c, (depth > 0.0 : F32), t, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz,
-        run_far(128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach(), Util.on(fl, 2097152), Water.Trace{entry, depth}))
+      from_far(t, far_met(run_far(128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach(), Util.on(fl, 2097152), tr)))
+
+# the look of what the ray met, a torch's stick before the rest; the
+# water's surface is the far walk's where the window's stayed dry (dry)
+def met_look(+dry: Bool, +c: U32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: U32,
+             +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Met) -> Array<U32> & U32:
+  (w, m) = r
+  Met{+distant, +word, +hit, +t, tr} = m
+  torch_or(Util.on(c, 1024), base, ck, v, Sky.fog(fl, t, oy, (oy + dy * t : F32)), ox, oy, oz, dx, dy, dz, t,
+    seen(distant, distant && dry, word, hit, Water.top(c) || (distant && dry), v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, tr, w))
 
 # The grass stands from the rim to its end, what the ray met or the
 # water it went into, which hides what it holds. A ray that met nothing has
@@ -1337,7 +1346,8 @@ def shade_fin(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: 
     base, fw, ck, fl, oy, ox, oy, oz, dx, dy, dz, rim, F32.min(rim_end, end), v, lx, ly, lz, sh, Rain.falling(Util.on(fl, 512), ck), end,
     Shafts.over(Shafts.on(fl, base, ly), sh, Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, met, t, Shafts.open_air(oy, dy))), 1.0,
       ck, dx, dy, dz, lx, ly, lz,
-      after_walk(met || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, entry, depth, w)))
+      met_look((depth <= 0.0 : F32), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz,
+        after_walk(met || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, fl, fw, ox, oy, oz, dx, dy, dz, t, Water.Trace{entry, depth}, w))))
 
 def shade(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
           +sh: U32, ct: Ray) -> Array<U32> & U32:
@@ -1349,21 +1359,22 @@ def finish(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32
   (w, ct) = r
   shade(v, fl, lx, ly, lz, w, base, fw, ck, ox, oy, oz, dx, dy, dz, sh, ct)
 
-def run_dda(~water: Bool, ~partial: Bool, w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32,
-            +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +sh: U32) -> Array<U32> & U32:
-  finish(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, sh, walk_from(~water, ~partial, 60n, w, base, fl, ck, ox, oy, oz, dx, dy, dz, 0.0))
-
-def run_partial(part: Bool, w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32,
-                +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +sh: U32) -> Array<U32> & U32:
-  match part:
-    case False{}: run_dda(~True{}, ~False{}, w, base, fw, ck, ox, oy, oz, dx, dy, dz, v, fl, lx, ly, lz, sh)
-    case True{}: run_dda(~True{}, ~True{}, w, base, fw, ck, ox, oy, oz, dx, dy, dz, v, fl, lx, ly, lz, sh)
+# the walk of the window, a copy of it for each of its waters: none,
+# full cells alone, and partial ones too
+def walked(on: Bool, part: Bool, w: Array<U32>, +base: U32, +fl: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> Array<U32> & Ray:
+  match on:
+    case False{}:
+      walk_from(~False{}, ~False{}, 60n, w, base, fl, ck, ox, oy, oz, dx, dy, dz, 0.0)
+    case True{}:
+      match part:
+        case False{}:
+          walk_from(~True{}, ~False{}, 60n, w, base, fl, ck, ox, oy, oz, dx, dy, dz, 0.0)
+        case True{}:
+          walk_from(~True{}, ~True{}, 60n, w, base, fl, ck, ox, oy, oz, dx, dy, dz, 0.0)
 
 def run_water(on: Bool, w: Array<U32>, +base: U32, +fw: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32,
               +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +sh: U32) -> Array<U32> & U32:
-  match on:
-    case False{}: run_dda(~False{}, ~False{}, w, base, fw, ck, ox, oy, oz, dx, dy, dz, v, fl, lx, ly, lz, sh)
-    case True{}: run_partial(Util.on(base, 536870912), w, base, fw, ck, ox, oy, oz, dx, dy, dz, v, fl, lx, ly, lz, sh)
+  finish(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, sh, walked(on, Util.on(base, 536870912), w, base, fl, ck, ox, oy, oz, dx, dy, dz))
 
 def blank(+counts: Bool, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, c) = r

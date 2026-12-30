@@ -5,6 +5,7 @@ import ../src/util.bend as Util
 import ../src/render.bend as Render
 import ../src/sky.bend as Sky
 import ../src/day.bend as Day
+import ../src/water.bend as Water
 
 # Rows of the terrain, to see the noise with your eyes: heights must roll
 # along x as along z. A hash that is a product per axis made stripes here.
@@ -157,7 +158,8 @@ def far_then(+acc: U32, +near: U32, r: Array<U32> & U32) -> Array<U32> & U32:
 
 def near_then(+acc: U32, +dx: F32, +dy: F32, +dz: F32, +v: U32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   (ring, +near) = r
-  far_then(acc, near, Render.after_walk(False{}, 0, v, looks(), lx, ly, lz, eye_base(), eye_far(), 0, 64.5, 30.0, 64.5, dx, dy, dz, 0.0, 0.0, 0.0, ring))
+  far_then(acc, near, Render.met_look(True{}, 0, v, looks(), lx, ly, lz, eye_base(), eye_far(), 0, 64.5, 30.0, 64.5, dx, dy, dz,
+    Render.after_walk(False{}, 0, looks(), eye_far(), 64.5, 30.0, 64.5, dx, dy, dz, 0.0, Water.Trace{0.0, 0.0}, ring)))
 
 def look_both(ring: Array<U32>, +acc: U32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
   +v = Sky.atmosphere(looks(), dx, dy, dz, lx, ly, lz)

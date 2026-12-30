@@ -25,7 +25,7 @@ def blocked(r: Array<U32> & Bool) -> Bool:
 # the ray must leave it behind.
 def probe(+x: U32, +y: U32, +z: U32, +dx: F32, +dy: F32, +dz: F32) -> Bool:
   w = Array.set(U32, [0 : U32^20n], World.col_at(0, x, z), U32.shln(1, U32.to_nat(y)))
-  blocked(Render.shadow_fin(0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(23.0, 0, w, 0, 64.5, 10.5, 64.5, dx, dy, dz, 0, 0)))
+  blocked(Render.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(23.0, 0, w, 0, 64.5, 10.5, 64.5, dx, dy, dz, 0, 0)))
 
 def white(t: Sky.Tint) -> Bool:
   Sky.Tint{r, g, b} = t

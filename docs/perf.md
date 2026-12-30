@@ -176,6 +176,12 @@ grass's three walks of up to 64.
     11.2 → 10.4 and 34.3 → 31.3; the picture the same but for four pixels.
     On the old frame, where lanes left a loop apart, the exit at the hit
     lost 2 ms with the old state and gained with this one.
+- **34. One shading for both walks** — kept (2026-12-30), for the code. The
+    window's hit and the far map's each had a copy of the shading, and so
+    did the mirror's and each of the eye's three walks; what a walk met is
+    now a record (`Render.Met`) that one copy shades. The program is 40%
+    smaller, its build 8 s and not 23, and the picture the same: 7.53 → 7.55 ms
+    at 735×462, 21.2 → 21.4 at 1470×924, which 35 took back.
 
 ## Fewer steps
 

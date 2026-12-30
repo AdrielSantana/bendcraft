@@ -78,12 +78,19 @@ def holds(r: Array<U32> & Bool) -> Bool:
   (w, b) = r
   b
 
-def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
-  shown(Render.from_far(0, False{}, 0.0, 123456, fl, 0.5, 0.8, 0.0, base, 0, 0, ox, oy, oz, dx, dy, dz, (map(), Render.Far{(axis + 1 : U32), word, t, dry()})))
+# the look of what a walk over the map met
+def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Render.Met) -> U32:
+  shown(Render.met_look(True{}, 0, 123456, fl, 0.5, 0.8, 0.0, base, 0, 0, ox, oy, oz, dx, dy, dz, r))
 
-# the far walk's pixel for a ray from the eye, walked over the map
+def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
+  met_far(base, fl, ox, oy, oz, dx, dy, dz, Render.far_met((map(), Render.Far{(axis + 1 : U32), word, t, dry()})))
+
+# the far walk's pixel for a ray from the eye, walked over the map from t0
+def far_from(+t0: F32, +base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
+  met_far(base, fl, ox, oy, oz, dx, dy, dz, Render.after_walk(False{}, 0, fl, 0, ox, oy, oz, dx, dy, dz, t0, dry(), map()))
+
 def far_pixel(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  shown(Render.after_walk(False{}, 0, 123456, fl, 0.5, 0.8, 0.0, base, 0, 0, ox, oy, oz, dx, dy, dz, 0.0, 0.0, 0.0, map()))
+  far_from(0.0, base, fl, ox, oy, oz, dx, dy, dz)
 
 # the window's water over a bed seen at the given depth, as the far sea
 # should show it
@@ -136,8 +143,8 @@ def main() -> IO(Unit):
     Lib.expect(walk(64.0, 10.3, 64.5, 1.0, 0.0, 0.0, 0.0, 1, flat(), 0.001) && walk(64.3, 10.0, 64.5, 0.6, (0.0 - 0.8 : F32), 0.0, 0.0, 2, flat(), 0.001),
       "a walk that starts inside a block meets it at once, on the face whose plane it starts on: the window's walk ends on the plane it last crossed")
     Lib.expect(walk(64.5, 16.5, 64.5, 1.0, 0.0, 0.0, 10.0, 1, tall(), 31.5), "the walk picks up at the distance the window's walk stopped at, and the hit's distance is the same")
-    Lib.expect(U32.is_eq(shown(Render.after_walk(False{}, 0, 123456, 0, 0.5, 0.8, 0.0, 0, 0, 0, 124.5, 16.5, 64.5, 1.0, 0.0, 0.0, 10.0, 0.0, 0.0, map())),
-        shown(Render.after_walk(False{}, 0, 123456, 0, 0.5, 0.8, 0.0, 0, 0, 0, 124.5, 16.5, 64.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, map())))
+    Lib.expect(U32.is_eq(far_from(10.0, 0, 0, 124.5, 16.5, 64.5, 1.0, 0.0, 0.0),
+        far_pixel(0, 0, 124.5, 16.5, 64.5, 1.0, 0.0, 0.0))
       && holds(Render.shadow_if(True{}, True{}, False{}, map(), 0, 0, 127.5, 12.0, 64.5, 0.9578, 0.2873, 0.0, 0, 0))
       && Bool.not(holds(Render.shadow_if(True{}, True{}, False{}, map(), 0, 0, 127.5, 12.0, 64.5, (0.0 - 0.9578 : F32), 0.2873, 0.0, 0, 0)))
       && holds(Render.solid_in(False{}, map(), 0, 0, 129.5, 13.0, 64.5)) && Bool.not(holds(Render.solid_in(False{}, map(), 0, 0, 127.5, 13.0, 64.5))),
