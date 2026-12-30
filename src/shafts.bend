@@ -75,6 +75,15 @@ def most() -> F32: 1.62
 def layer(+k: F32, +d: F32) -> U32:
   (Util.near((k * 255.0 : F32)) * 256 + Util.near((left(d) * 255.0 : F32)) : U32)
 
+# how far a layer lies, and how much of a pixel the ray's end is of the
+# two layers it has
+def far(+l: U32) -> F32:
+  (0.0 - 24.0 * F32.log((U32.to_f32((l .&. 255 : U32)) / 255.0 : F32)) : F32)
+
+def share(+air: U32) -> F32:
+  +k = U32.to_f32((U32.shrn(air, 8n) .&. 255 : U32))
+  (k / (k + U32.to_f32(U32.shrn(air, 24n))) : F32)
+
 def air(+mu: F32, +tr: F32, +d: F32, +blades: F32) -> U32:
   +k = (phase(mu) / most() : F32)
   (layer((k * tr : F32), d) + layer((k * (1.0 - tr) : F32), blades) * 65536 : U32)

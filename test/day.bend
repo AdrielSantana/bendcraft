@@ -210,10 +210,19 @@ def spans(r: F32 & F32) -> Bool:
   (+lo, +hi) = r
   (lo >= 0.0 : F32) && (lo < 0.1 : F32) && (hi > 0.8 : F32) && (hi <= 1.0 : F32)
 
-# level rays all around an eye at (ox, 20.5, 64.5) of the window (fm,
-# base) at the clock t, over a colour, each met reach blocks out and
-# seeing seen through what stands past front: their colours summed, 128
-# times the colour where the rain touched none
+# the drops about the ray at the angle a, rising by dy, from an eye at
+# (ox, 20.5, 64.5) of the window (fm, base) at the clock t, or about the
+# rays within spread of it
+def drops_at(w: Array<U32>, +fm: U32, +base: U32, +ox: F32, +t: U32, +a: F32, +dy: F32, +spread: F32) -> Array<U32> & Rain.Drops:
+  Rain.about(True{}, w, Rain.falling(True{}, Wet.now(t)), Wet.now(t), fm, base, ox, 20.5, 64.5, F32.sin(a), dy, F32.cos(a), spread)
+
+def rained(+base: U32, +ox: F32, +t: U32, +a: F32, +dy: F32, +reach: F32, +front: F32, +seen: F32, r: Array<U32> & Rain.Drops) -> Array<U32> & U32:
+  (w, +d) = r
+  (w, Rain.fall(Rain.some(d), d, t, base, ox, 20.5, 64.5, F32.sin(a), dy, F32.cos(a), reach, front, seen, 0.8, 6789))
+
+# such rays all around the eye over a colour, each met reach blocks out
+# and seeing seen through what stands past front: their colours summed,
+# 128 times the colour where the rain touched none
 def rays(n: Nat, +i: U32, +fm: U32, +base: U32, +ox: F32, +t: U32, +reach: F32, +front: F32, +seen: F32, +sum: U32, r: Array<U32> & U32) -> U32:
   match n:
     case 0n:
@@ -222,8 +231,26 @@ def rays(n: Nat, +i: U32, +fm: U32, +base: U32, +ox: F32, +t: U32, +reach: F32, 
     case 1n+k:
       (w, c) = r
       +a = (U32.to_f32(i) * 0.049087385 : F32)
-      rays(k, (i + 1 : U32), fm, base, ox, t, reach, front, seen, (sum + c : U32),
-        Rain.fall(True{}, Rain.falling(True{}, Wet.now(t)), Wet.now(t), fm, base, ox, 20.5, 64.5, F32.sin(a), 0.0, F32.cos(a), reach, front, seen, 0.8, (w, 6789)))
+      rays(k, (i + 1 : U32), fm, base, ox, t, reach, front, seen, (sum + c : U32), rained(base, ox, t, a, 0.0, reach, front, seen, drops_at(w, fm, base, ox, t, a, 0.0, 0.0)))
+
+# the rays of a corner (turn, rise) of tiles all around the eye, over the
+# drops about the tile's middle, or about each ray alone: their colours
+# summed
+def corners(n: Nat, +tile: Bool, +i: U32, +turn: F32, +rise: F32, +sum: U32, r: Array<U32> & U32) -> U32:
+  match n:
+    case 0n:
+      (w, c) = r
+      (sum + c : U32)
+    case 1n+k:
+      (w, c) = r
+      +a = (U32.to_f32(i) * 0.0061359232 : F32)
+      corners(k, tile, (i + 1 : U32), turn, rise, (sum + c : U32), rained(0, 64.5, 1203323, (a + turn : F32), rise, 100.0, 100.0, 1.0,
+        drops_at(w, 0, 0, 64.5, 1203323, (a + Bool.pick(F32, tile, 0.0, turn) : F32), Bool.pick(F32, tile, 0.0, rise), Bool.pick(F32, tile, 0.0083, 0.0))))
+
+# whether the tile's drops show its corners' rays what their own would
+def shared(+turn: F32, +rise: F32) -> Bool:
+  +own = corners(1024n, False{}, 0, turn, rise, 0, (clouded(0), 0))
+  U32.is_eq(corners(1024n, True{}, 0, turn, rise, 0, (clouded(0), 0)), own) && (own > 6951936 : U32)
 
 def dry(+sum: U32) -> Bool:
   U32.is_eq(sum, 868992)
@@ -345,6 +372,8 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(rays(128n, 0, 0, 0, 64.5, 1203323, 100.0, 100.0, 1.0, 0, (clouded(0), 0)), rays(128n, 0, 256, 128, 63.5, 1203323, 100.0, 100.0, 1.0, 0, (clouded(0), 0)))
       && U32.is_ne(rays(128n, 0, 0, 0, 64.5, 1203323, 100.0, 100.0, 1.0, 0, (clouded(0), 0)), rays(128n, 0, 0, 0, 64.87, 1203323, 100.0, 100.0, 1.0, 0, (clouded(0), 0))),
       "the drops are the world's: the same when the window moves a column under the eye, others when the eye moves through them")
+    Lib.expect(shared(0.00584, 0.00584) && shared((0.0 - 0.00584 : F32), 0.00584) && shared(0.00584, (0.0 - 0.00584 : F32)) && shared((0.0 - 0.00584 : F32), (0.0 - 0.00584 : F32)),
+      "the drops gathered about a tile's middle are those its corners' rays would find")
     Lib.expect((Wet.left(1203323) > 0.5 : F32) && F32.is_eq(Rain.amount(Clouds.weather(1769472)), 0.0) && (Wet.left(1769472) > 0.0 : F32)
       && F32.is_eq(Wet.left(2293760), 0.0) && F32.is_eq(Wet.left(3145728), 0.0) && F32.is_eq(Wet.left(Day.morning()), 0.0)
       && F32.is_eq(Wet.wetness(False{}, Wet.now(1203323)), 0.0),
@@ -416,6 +445,9 @@ def main() -> IO(Unit):
       && Lib.near(Shafts.lit(4026531840, Shafts.left(200.0)), (24.0 * (Shafts.left(Shafts.edge(7)) - Shafts.left(Shafts.edge(8))) : F32), 0.001)
       && (Shafts.lit(4294967295, Shafts.left(10.0)) < Shafts.lit(4294967295, Shafts.left(50.0)) : F32),
       "the shafts' light grows with the haze the eye looks through, and none shines where the sun reaches none of it")
+    Lib.expect(Lib.near(Shafts.far(Shafts.air(1.0, 0.7, 8.0, 3.0)), 8.0, 0.1) && Lib.near(Shafts.far(U32.shrn(Shafts.air(1.0, 0.7, 8.0, 3.0), 16n)), 3.0, 0.1)
+      && Lib.near(Shafts.share(Shafts.air((0.0 - 1.0 : F32), 0.7, 8.0, 3.0)), 0.7, 0.05) && F32.is_eq(Shafts.far(Shafts.air(1.0, 1.0, 0.0, 0.0)), 0.0),
+      "a pixel's air tells the rain how far its ray went, how far to the blades before it, and their share of the pixel, whatever the sun")
     Lib.expect(U32.is_eq(Shafts.over(Shafts.haze(False{}, 0.0, 0.8), 4294967295, Shafts.air(1.0, 1.0, 50.0, 50.0), 123456), 123456)
       && U32.is_eq(hazed(0.8, 0, 1.0, 50.0, 50.0), 123456) && (hazed(0.8, 4294967295, 1.0, 50.0, 50.0) > 123456 : U32),
       "the shafts leave a pixel as it was when off or when the haze before it is in the shade, and brighten it towards the sun")

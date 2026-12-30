@@ -86,10 +86,10 @@ def opened(old: Image) -> Old:
 # a frontier of tasks two-way until every lane holds one: a two-way tree
 # fills it with tasks of one size. Four-way, it took half as long again.
 @unsafe
-def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +haze: Shafts.Haze, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
+def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +cam: Render.Cam, +haze: Shafts.Haze, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
   match f:
     case 0n:
-      Screen.tile(w, Screen.pixels(rw, rh), haze, x, y)
+      Screen.tile(w, cam, haze, x, y)
     case 1n+g:
       match wide:
         case True{}:
@@ -98,22 +98,22 @@ def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +haze: Shafts.Haze, +w: Array<
               Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
               +vy = ((y + h2 : U32) < rh : U32)
-              l r = fork(g, False{}, vy, opened(a), haze, w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), haze, w, rw, rh, h2, (x + h : U32), y)
+              l r = fork(g, False{}, vy, opened(a), cam, haze, w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), cam, haze, w, rw, rh, h2, (x + h : U32), y)
               pair(l, r)
             case False{}:
               Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
-              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), haze, w, rw, rh, h2, x, y))
+              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), cam, haze, w, rw, rh, h2, x, y))
         case False{}:
           match v:
             case True{}:
               Old{a, b, c, d} = old
               +vx = ((x + h : U32) < rw : U32)
-              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, haze, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, haze, w, rw, rh, h, x, (y + h : U32))
+              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, cam, haze, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, cam, haze, w, rw, rh, h, x, (y + h : U32))
               quad2(top_row, low_row)
             case False{}:
               Old{a, b, c, d} = old
-              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, haze, w, rw, rh, h, x, y))
+              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, cam, haze, w, rw, rh, h, x, y))
 
 # the halvings from the square that covers the render to a tile of 8x8
 def depth(+rw: U32, +rh: U32) -> Nat:
@@ -128,7 +128,7 @@ def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> 
   +on = Shafts.on(fl, base, ly)
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), Shafts.haze(on, weather, ly), lanes(~draw, 14n, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), cam, Shafts.haze(on, weather, ly), lanes(~draw, 14n, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
 
 @unsafe
 def cast(~draw: Screen.Draw(), cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:

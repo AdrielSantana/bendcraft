@@ -353,11 +353,14 @@ hour of the next day of rain or of dry ground (`Wet.turn_key`).
 eye: as much as that cloud holds, so a gap between clouds stays dry
 (`src/rain.bend`). Its drops are in the world, three a column, thin
 streaks at places the column's hashes choose, falling 12 blocks a second.
-A ray walks the 11 columns it crosses first and shows the drops it passes
-within 0.02 of a block, in front of what it met or of the water's surface,
-and only where no block stands over them, which the column's solid mask,
-read once a step, tells. It falls over the meadow's blades, and past them
-it shows as much as the ray sees through them (`Render.rim_met`). A drop
+The image lays it on, over the haze's light: a 4×4 tile's middle ray walks
+the 11 columns it crosses first and keeps the drops its sixteen may show,
+one or two as a rule and six at most (`Rain.about`); each pixel shows the
+one it passes closest to, within 0.02 of a block, in front of what it met
+or of the water's surface, and only where no block stands over it, which
+the column's solid mask, read once a step, tells. It falls over the
+meadow's blades, and past them it shows as much as the ray sees through
+them: the pixel's word of its ray says how far, and how much. A drop
 near the eye is wide and a far one thin, and walking passes them by. On
 still water under the open sky the drops ring (`Water.rings`): in every
 half of a block one falls in 0.8 seconds, in as many halves as it rains,
@@ -603,7 +606,8 @@ view 49% of the rays reach a block, and at the lake 77%. At 1470×796:
   world in the mirror about 2, 5 in the rain, where the puddles mirror too,
   and the meadow in the mirror under 1, 3 in the rain.
 - **The clouds** 1, and 2 where the whole frame is sky.
-- **The rain** 2 to 3 where it rains, **the wet** 1.5, and 5 at the lake.
+- **The rain** 0.2 to 0.3 at 735×462 where it rains
+  ([perf.md](perf.md), 45), **the wet** 1.5, and 5 at the lake.
 - **The shadow** 1 to 2.
 - **The rest** (the occlusion, the texture, the leaves' holes, light and
   wind, the clouds' shadows, the shafts, the lens, the torches, the fogs,

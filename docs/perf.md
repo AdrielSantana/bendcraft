@@ -252,6 +252,21 @@ grass's three walks of up to 64.
     alternated rounds, every view faster: the mean of the eight 6.16 → 6.09 ms
     at 735×462, 18.1 → 17.8 at 1470×924; 4 to 35% of the pixels move by a
     level, a few by two.
+- **45. The rain laid on by the image** — kept (2026-12-30). Each pixel
+    walked the eleven columns its ray crosses first, three drops a column,
+    for the one it might show: 0.9 ms of the lake in the rain at 735×462,
+    and none of it to be saved where a pixel is drawn alone. Out of the
+    walk at the ray's end, one hash a column for three: nothing. The
+    column's mask read only where a drop stands on the ray's line: 1.0 ms
+    slower, since a ray passes 1.3 such lines on its way, and one of a SIMD
+    group's 32 at nearly every column. The turn that builds the image has
+    the pixels by tiles of 4×4 and the word each leaves of its ray (38), so
+    the tile's middle ray gathers the drops there, a word each, and a pixel
+    tests one or two. Five and four alternated rounds, the lake in the rain:
+    8.69 → 8.06 ms at 735×462, 27.2 → 24.8 at 1470×924; eight more views in
+    the rain 0.35 to 0.6 less, the dry ones the same. The rain now falls
+    over the haze's light, not under it: 1 to 8% of the pixels move by a
+    level, and one in 5000, where a drop ends at a surface, by more than 8.
 
 ## Fewer steps
 
