@@ -251,7 +251,9 @@ grass's three walks of up to 64.
     it too; they hand on three floats now (`Sky.Tint`). Six and four
     alternated rounds, every view faster: the mean of the eight 6.16 → 6.09 ms
     at 735×462, 18.1 → 17.8 at 1470×924; 4 to 35% of the pixels move by a
-    level, a few by two.
+    level, a few by two. The clouds' own colour, nine mixes, the same way:
+    5.76 → 5.70 and 16.5 → 16.3, five and four alternated rounds. The sun's,
+    the moon's and the stars' after it: nothing more.
 - **45. The rain laid on by the image** — kept (2026-12-30). Each pixel
     walked the eleven columns its ray crosses first, three drops a column,
     for the one it might show: 0.9 ms of the lake in the rain at 735×462,
@@ -477,6 +479,17 @@ means revisiting that rule first. What the runtime allows:
     alternated rounds, the mean of eight views: 5.83 → 5.77 ms at 735×462,
     16.8 → 16.5 at 1470×924. While a lane drew a tile this was nothing: a
     look skipped pays now that a SIMD group's rays lie together.
+- **48. The sky's constants, and its idle parts** — dropped (2026-12-30). A
+    sky of one colour, no arithmetic at all, would read 0.15 ms less at
+    735×462. Three ways to some of it, each against the build before it,
+    four and more alternated rounds: its colours that hold for the whole
+    frame folded once a lane, before the lane's pixels, 0.12 ms *slower* and
+    0.44 at 1470×924, though a third of the arithmetic went, since nineteen
+    more words then live in registers under every walk; the glow, the halo
+    and the moon's light each asked whether the hour has any of it, 0.06 and
+    0.18 slower, a branch where there was a sum; the lens laid on in the
+    image's turn, so that no walk carries the camera's axes, 0.03 slower and
+    0.11 faster. What a pixel carries costs more than what it computes.
 
 ## The runtime
 

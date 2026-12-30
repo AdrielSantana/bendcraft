@@ -16,6 +16,9 @@ def blend(a: Tint, b: Tint, +f: F32) -> Tint:
   Tint{+br, +bg, +bb} = b
   Tint{(ar + (br - ar) * f : F32), (ag + (bg - ag) * f : F32), (ab + (bb - ab) * f : F32)}
 
+def tint(+c: U32) -> Tint:
+  Tint{U32.to_f32((c / 65536 : U32)), U32.to_f32((c / 256 % 256 : U32)), U32.to_f32((c % 256 : U32))}
+
 def packed(t: Tint) -> U32:
   Tint{r, g, b} = t
   Util.rgb(Util.near(r), Util.near(g), Util.near(b))

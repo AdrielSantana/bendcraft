@@ -264,12 +264,12 @@ def puffed(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32,
   +moon = ((1.0 - sg) * 0.5 : F32)
   +warm = F32.clamp((1.0 - Util.absf(ly) * 3.0 : F32), 0.0, 1.0)
   +toward = F32.clamp((sg * (dx * lx + dy * ly + dz * lz) : F32), 0.0, 1.0)
-  +bright = Util.mix(Util.mix(Util.mix(Util.mix(Util.rgb(58, 66, 92), Util.rgb(150, 162, 190), moon), Util.rgb(255, 253, 248), day),
-    Util.mix(Util.rgb(120, 62, 96), Util.rgb(255, 176, 118), day), (warm * 0.8 : F32)), Util.rgb(150, 156, 166), (wx * 0.45 : F32))
-  +dark = Util.mix(Util.mix(Util.mix(Util.rgb(20, 24, 38), Util.rgb(40, 48, 72), moon), Util.rgb(104, 114, 138), day), Util.rgb(40, 44, 54), (wx * 0.6 : F32))
+  bright = Sky.blend(Sky.blend(Sky.blend(Sky.blend(Sky.Tint{58.0, 66.0, 92.0}, Sky.Tint{150.0, 162.0, 190.0}, moon), Sky.Tint{255.0, 253.0, 248.0}, day),
+    Sky.blend(Sky.Tint{120.0, 62.0, 96.0}, Sky.Tint{255.0, 176.0, 118.0}, day), (warm * 0.8 : F32)), Sky.Tint{150.0, 156.0, 166.0}, (wx * 0.45 : F32))
+  dark = Sky.blend(Sky.blend(Sky.blend(Sky.Tint{20.0, 24.0, 38.0}, Sky.Tint{40.0, 48.0, 72.0}, moon), Sky.Tint{104.0, 114.0, 138.0}, day), Sky.Tint{40.0, 44.0, 54.0}, (wx * 0.6 : F32))
   +light = F32.clamp((wl / F32.max(w, 0.0001) + 0.3 * toward * toward : F32), 0.0, 1.0)
   +fade = (1.0 - Util.smooth(F32.clamp(((t0 - 180.0) * 0.004 : F32), 0.0, 1.0)) : F32)
-  Util.mix(sky, Util.mix(Util.mix(dark, bright, light), v, F32.clamp((t0 * 0.0018 : F32), 0.0, 0.6)), ((1.0 - tr) * fade : F32))
+  Sky.packed(Sky.blend(Sky.tint(sky), Sky.blend(Sky.blend(dark, bright, light), Sky.tint(v), F32.clamp((t0 * 0.0018 : F32), 0.0, 0.6)), ((1.0 - tr) * fade : F32)))
 
 def marched(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32, +sg: F32, r: Array<U32> & Puff) -> Array<U32> & U32:
   (w, p) = r
