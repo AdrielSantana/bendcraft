@@ -245,6 +245,13 @@ grass's three walks of up to 64.
     of the pixels move by a level or two, four at most; in the rain a drop in
     some hundreds comes or goes, since the cloud over the eye, which says how
     many fall, is rounded to the map's byte.
+- **44. The sky's colour packed once** — kept (2026-12-30). Its gradient,
+    glow, halo, moonlight and gloom each unpacked the colour before it and
+    packed it again, up to eight mixes, for every pixel, since the fog takes
+    it too; they hand on three floats now (`Sky.Tint`). Six and four
+    alternated rounds, every view faster: the mean of the eight 6.16 → 6.09 ms
+    at 735×462, 18.1 → 17.8 at 1470×924; 4 to 35% of the pixels move by a
+    level, a few by two.
 
 ## Fewer steps
 

@@ -292,9 +292,22 @@ def gap(n: Nat, +x: F32, r: Array<U32> & F32) -> F32:
       (w, c) = r
       Bool.pick(F32, F32.is_eq(c, 0.0), x, gap(k, (x + 1.0 : F32), over_row(w, (x + 1.0 : F32))))
 
+# the colour 6789 of the sky at noon under the weather of the clock t
+def greyed(on: Bool, +t: U32) -> U32:
+  Sky.packed(Clouds.overcast(on, Wet.now(t), 0.8, Sky.Tint{0.0, 26.0, 133.0}))
+
+# the colour 1315860 of the sky along (dx, dy, dz) with the sun at the
+# height sy
+def night_sky(on: Bool, +dx: F32, +dy: F32, +dz: F32, +sy: F32) -> U32:
+  Sky.packed(Sky.moonsky(on, Sky.Tint{20.0, 20.0, 20.0}, dx, dy, dz, 0.0, sy, 0.0))
+
+# the colour 123456 of the sky along (dx, dy, 0) with the sun at (0.6, 0.8, 0)
+def haloed(on: Bool, +dx: F32, +dy: F32) -> U32:
+  Sky.packed(Sky.halo(on, Sky.Tint{1.0, 226.0, 64.0}, dx, dy, 0.0, 0.6, 0.8, 0.0))
+
 def main() -> IO(Unit):
   do IO<Unit>:
-    Lib.expect(U32.is_ne(Sky.gradient(True{}, 0.0, 0.8), Sky.gradient(True{}, 1.0, 0.8)), "sky has a vertical gradient")
+    Lib.expect(U32.is_ne(Sky.packed(Sky.gradient(True{}, 0.0, 0.8)), Sky.packed(Sky.gradient(True{}, 1.0, 0.8))), "sky has a vertical gradient")
     Lib.expect(fixed(0.0, 1.0, 0.0) && fixed(0.3, 0.6, 0.2) && fixed((0.0 - 0.5 : F32), 0.4, 0.7) && fixed(0.1, 0.9, (0.0 - 0.4 : F32))
       && (U32.is_ne(cloud_at(0, 64.5, 0.0, 1.0, 0.0), 6789) || U32.is_ne(cloud_at(0, 64.5, 0.3, 0.6, 0.2), 6789)
         || U32.is_ne(cloud_at(0, 64.5, (0.0 - 0.5 : F32), 0.4, 0.7), 6789))
@@ -314,8 +327,8 @@ def main() -> IO(Unit):
     Lib.expect(spans(weathers(64n, 0, 1.0, 0.0)) && Lib.near(Clouds.weather(4294967295), Clouds.weather(0), 0.001)
       && (Clouds.weather(Day.morning()) > 0.3 : F32) && (Clouds.weather(Day.morning()) < 0.6 : F32),
       "the weather goes from clear to overcast within sixteen days, with no jump at the clock's wrap, and the first morning is fair")
-    Lib.expect(U32.is_ne(Clouds.overcast(True{}, Wet.now(1048576), 0.8, 6789), 6789) && U32.is_eq(Clouds.overcast(True{}, Wet.now(3145728), 0.8, 6789), 6789)
-      && U32.is_eq(Clouds.overcast(False{}, Wet.now(1048576), 0.8, 6789), 6789)
+    Lib.expect(U32.is_ne(greyed(True{}, 1048576), 6789) && U32.is_eq(greyed(True{}, 3145728), 6789)
+      && U32.is_eq(greyed(False{}, 1048576), 6789)
       && U32.is_ne(sun_seen(True{}, 1048576), sun_seen(False{}, 1048576)) && U32.is_eq(sun_seen(True{}, 3145728), sun_seen(False{}, 3145728)),
       "a heavy sky greys the sky and its fog and veils its sun, moon and stars, a fair one leaves them, and none with the clouds off")
     Lib.expect((Rain.falling(True{}, Wet.now(1203323)) > 0.0 : F32) && F32.is_eq(Rain.falling(True{}, Wet.now(3145728)), 0.0) && F32.is_eq(Rain.falling(True{}, Wet.now(Day.morning())), 0.0)
@@ -350,7 +363,7 @@ def main() -> IO(Unit):
     +open : F32 = gap(120n, 0.5, over_row(clouds_map(), 0.5))
     Lib.expect(F32.is_eq(amount(over_row(clouds_map(), open)), 0.0) && dry(rays(128n, 0, 0, 0, open, 1203323, 100.0, 100.0, 1.0, 0, (clouds_map(), 0))),
       "on the same morning, an eye under a gap in the clouds stays dry")
-    Lib.expect((Sky.gradient(True{}, 0.5, (0.0 - 1.0 : F32)) < Sky.gradient(True{}, 0.5, 1.0) : U32), "night sky is darker")
+    Lib.expect((Sky.packed(Sky.gradient(True{}, 0.5, (0.0 - 1.0 : F32))) < Sky.packed(Sky.gradient(True{}, 0.5, 1.0)) : U32), "night sky is darker")
     Lib.expect(F32.is_eq(Sky.fog(0, 40.0, 5.0, 5.0), 0.0), "fog flags disable both terms")
     Lib.expect(F32.is_eq(Sky.fog(8, 120.0, 30.0, 30.0), 1.0), "distant terrain reaches sky colour")
     Lib.expect((Sky.fog(2147483648, 20.0, 5.0, 5.0) > Sky.fog(2147483648, 20.0, 30.0, 30.0) : F32), "mist is denser near the ground")
@@ -366,10 +379,10 @@ def main() -> IO(Unit):
       && F32.is_eq(Sky.side(False{}, (0.0 - 0.5 : F32)), 1.0)
       && F32.is_eq(Sky.level(True{}, 0.8), Sky.level(False{}, 0.8)) && (Sky.level(True{}, (0.0 - 0.8 : F32)) > Sky.level(False{}, (0.0 - 0.8 : F32)) : F32),
       "once the sun has set the moon lights the world, from opposite it, and lifts the night's light; none by day, none with its look off")
-    Lib.expect((Sky.moonsky(True{}, 1315860, 0.0, 1.0, 0.0, 0.0, (0.0 - 1.0 : F32), 0.0) > Sky.moonsky(True{}, 1315860, 1.0, 0.0, 0.0, 0.0, (0.0 - 1.0 : F32), 0.0) : U32)
-      && (Sky.moonsky(True{}, 1315860, 1.0, 0.0, 0.0, 0.0, (0.0 - 1.0 : F32), 0.0) > 1315860 : U32)
-      && U32.is_eq(Sky.moonsky(False{}, 1315860, 0.0, 1.0, 0.0, 0.0, (0.0 - 1.0 : F32), 0.0), 1315860)
-      && U32.is_eq(Sky.moonsky(True{}, 1315860, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0), 1315860),
+    Lib.expect((night_sky(True{}, 0.0, 1.0, 0.0, (0.0 - 1.0 : F32)) > night_sky(True{}, 1.0, 0.0, 0.0, (0.0 - 1.0 : F32)) : U32)
+      && (night_sky(True{}, 1.0, 0.0, 0.0, (0.0 - 1.0 : F32)) > 1315860 : U32)
+      && U32.is_eq(night_sky(False{}, 0.0, 1.0, 0.0, (0.0 - 1.0 : F32)), 1315860)
+      && U32.is_eq(night_sky(True{}, 0.0, 1.0, 0.0, 1.0), 1315860),
       "the full moon lifts the night's sky, most around it, and leaves the day's, and the sky with its look off")
     Lib.expect(Torch.held(Torch.in_hand(Water.with_looks(0, Render.looks_base()), Torch.slot()))
       && Bool.not(Torch.held(Torch.in_hand(Water.with_looks(0, Render.looks_base()), 8)))
@@ -384,9 +397,9 @@ def main() -> IO(Unit):
       && (Torch.lit(True{}, 8421504, 0.6, Sky.light(True{}, 0.6, (0.0 - 0.8 : F32)), Torch.over(True{}, 0, 3.0, 1.0, Sky.level(True{}, (0.0 - 0.8 : F32))))
         > Torch.lit(False{}, 8421504, 0.6, Sky.light(True{}, 0.6, (0.0 - 0.8 : F32)), 0.0) : U32),
       "a torch in hand leaves a face in the day's sun as it was and lights one near it at night")
-    Lib.expect(U32.is_ne(Sky.halo(True{}, 123456, 0.6, 0.8, 0.0, 0.6, 0.8, 0.0), 123456)
-      && U32.is_eq(Sky.halo(True{}, 123456, (0.0 - 0.6 : F32), (0.0 - 0.8 : F32), 0.0, 0.6, 0.8, 0.0), 123456)
-      && U32.is_eq(Sky.halo(False{}, 123456, 0.6, 0.8, 0.0, 0.6, 0.8, 0.0), 123456), "the sun's halo brightens the sky at the sun and leaves it opposite as it was")
+    Lib.expect(U32.is_ne(haloed(True{}, 0.6, 0.8), 123456)
+      && U32.is_eq(haloed(True{}, (0.0 - 0.6 : F32), (0.0 - 0.8 : F32)), 123456)
+      && U32.is_eq(haloed(False{}, 0.6, 0.8), 123456), "the sun's halo brightens the sky at the sun and leaves it opposite as it was")
     Lib.expect(Lib.near(eye_sun([0 : U32^20n], 0), 1.0, 0.001)
       && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^20n], World.col_at(0, 67, 66), U32.shln(1, 15n)), 0), 0.0),
       "the eye sees the whole sun in an open sky, and none of it behind a block on its line")

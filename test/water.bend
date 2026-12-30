@@ -186,7 +186,7 @@ def fog_ray(fl: U32, wet_until: U32, wall: U32) -> U32:
 def emerged_ray_w(+fl: U32, +sun_y: F32, w: World.World) -> U32:
   World.W{ring, meta} = w
   pixel(Render.run_water(Util.on(fl, 2097152), ring, 0, 0, Wet.now(0), 1.5, 2.5, 64.5,
-    0.99875, 0.05, 0.0, Sky.gradient(True{}, 0.05, sun_y), fl, 0.48, sun_y, 0.36, 0))
+    0.99875, 0.05, 0.0, Sky.packed(Sky.gradient(True{}, 0.05, sun_y)), fl, 0.48, sun_y, 0.36, 0))
 
 def emerged_wall(fl: U32, sun_y: F32, wall: U32, w: World.World) -> U32:
   World.W{ring, +meta} = w

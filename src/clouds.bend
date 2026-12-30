@@ -339,16 +339,16 @@ def unveiled(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: 
 
 # the sky and its fog under the weather: a heavy one greys them, by day
 # and by night
-def overcast(on: Bool, +ck: Now, +ly: F32, +c: U32) -> U32:
+def overcast(on: Bool, +ck: Now, +ly: F32, c: Sky.Tint) -> Sky.Tint:
   match on:
     case False{}:
       c
     case True{}:
-      Util.mix(c, Util.mix(Util.rgb(24, 26, 32), Util.rgb(158, 164, 172), Sky.daylight(ly)), gloom(heavy(ck)))
+      Sky.blend(c, Sky.blend(Sky.Tint{24.0, 26.0, 32.0}, Sky.Tint{158.0, 164.0, 172.0}, Sky.daylight(ly)), gloom(heavy(ck)))
 
 # the sky seen along (dx, dy, dz), and the fog's colour that way
 def sky(+fl: U32, +ck: Now, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
-  overcast(Util.on(fl, 128), ck, ly, Sky.atmosphere(fl, dx, dy, dz, lx, ly, lz))
+  Sky.packed(overcast(Util.on(fl, 128), ck, ly, Sky.atmosphere(fl, dx, dy, dz, lx, ly, lz)))
 
 # the sun, the moon and the stars on the sky s along (dx, dy, dz), which
 # a heavy sky veils

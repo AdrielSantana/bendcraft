@@ -6,19 +6,34 @@ import ./util.bend as Util
 def daylight(+sy: F32) -> F32:
   Util.smooth(F32.clamp(((sy + 0.12) * 3.4 : F32), 0.0, 1.0))
 
-def gradient(on: Bool, +dy: F32, +sy: F32) -> U32:
+# Colours in floats, a channel a word, 0 to 255 or a factor of one: a
+# chain of mixes packs its colour once, at its end (packed)
+type Tint is Data:
+  Tint{r: F32, g: F32, b: F32}
+
+def blend(a: Tint, b: Tint, +f: F32) -> Tint:
+  Tint{+ar, +ag, +ab} = a
+  Tint{+br, +bg, +bb} = b
+  Tint{(ar + (br - ar) * f : F32), (ag + (bg - ag) * f : F32), (ab + (bb - ab) * f : F32)}
+
+def packed(t: Tint) -> U32:
+  Tint{r, g, b} = t
+  Util.rgb(Util.near(r), Util.near(g), Util.near(b))
+
+def gradient(on: Bool, +dy: F32, +sy: F32) -> Tint:
   match on:
     case False{}:
-      Util.rgb(130, 170, 235)
+      Tint{130.0, 170.0, 235.0}
     case True{}:
       +day = daylight(sy)
-      +horizon = Util.mix(Util.rgb(18, 24, 44), Util.rgb(185, 212, 236), day)
-      +zenith = Util.mix(Util.rgb(5, 9, 24), Util.rgb(65, 125, 206), day)
-      Util.mix(horizon, zenith, F32.sqrt(F32.clamp(dy, 0.0, 1.0)))
+      blend(blend(Tint{18.0, 24.0, 44.0}, Tint{185.0, 212.0, 236.0}, day), blend(Tint{5.0, 9.0, 24.0}, Tint{65.0, 125.0, 206.0}, day),
+        F32.sqrt(F32.clamp(dy, 0.0, 1.0)))
 
 # the sun's colour, orange as it sets, warm white overhead
-def sun_colour(+sy: F32) -> U32:
-  Util.mix(Util.rgb(255, 164, 83), Util.rgb(255, 247, 216), F32.clamp((sy * 2.0 : F32), 0.0, 1.0))
+def sunshine(+sy: F32) -> Tint:
+  blend(Tint{255.0, 164.0, 83.0}, Tint{255.0, 247.0, 216.0}, F32.clamp((sy * 2.0 : F32), 0.0, 1.0))
+
+def sun_colour(+sy: F32) -> U32: packed(sunshine(sy))
 
 # THE BODY that lights the world: the sun, or once it has set the moon
 # (with the moon's look on, Cam.fl bit 30), from opposite it
@@ -44,8 +59,8 @@ def level(moon: Bool, +sy: F32) -> F32:
   +day = daylight(sy)
   (0.18 + 0.82 * day + Bool.pick(F32, moon, 0.3, 0.0) * (1.0 - day) : F32)
 
-def glow(on: Bool, +c: U32, +dx: F32, +dy: F32, +dz: F32,
-         +sx: F32, +sy: F32, +sz: F32) -> U32:
+def glow(on: Bool, c: Tint, +dx: F32, +dy: F32, +dz: F32,
+         +sx: F32, +sy: F32, +sz: F32) -> Tint:
   match on:
     case False{}:
       c
@@ -53,37 +68,36 @@ def glow(on: Bool, +c: U32, +dx: F32, +dy: F32, +dz: F32,
       +h = F32.clamp((1.0 - Util.absf(dy) * 4.0 : F32), 0.0, 1.0)
       +warm = F32.clamp((1.0 - Util.absf(sy) * 3.0 : F32), 0.0, 1.0)
       +toward = F32.clamp((0.5 + 0.5 * (dx * sx + dz * sz) : F32), 0.0, 1.0)
-      +colour = Util.mix(Util.rgb(90, 38, 58), Util.rgb(255, 153, 83), daylight(sy))
-      Util.mix(c, colour, (h * h * warm * (0.18 + 0.72 * toward * toward) : F32))
+      blend(c, blend(Tint{90.0, 38.0, 58.0}, Tint{255.0, 153.0, 83.0}, daylight(sy)), (h * h * warm * (0.18 + 0.72 * toward * toward) : F32))
 
 # The sun's halo in the air (bit 18): the light the haze scatters to the
 # eye around the sun, a tight glare and a wide glow, fading as it sets.
 # The fog takes it too, so what stands against the sun melts into a
 # bright haze.
-def halo(on: Bool, +c: U32, +dx: F32, +dy: F32, +dz: F32,
-         +sx: F32, +sy: F32, +sz: F32) -> U32:
+def halo(on: Bool, c: Tint, +dx: F32, +dy: F32, +dz: F32,
+         +sx: F32, +sy: F32, +sz: F32) -> Tint:
   match on:
     case False{}:
       c
     case True{}:
       +d = (F32.clamp((dx * sx + dy * sy + dz * sz : F32), 0.0, 1.0) - 1.0 : F32)
       +up = F32.clamp(((sy + 0.06) * 8.0 : F32), 0.0, 1.0)
-      Util.mix(Util.mix(c, sun_colour(sy), F32.clamp((0.35 * F32.exp((d * 14.0 : F32)) * up : F32), 0.0, 1.0)),
-        Util.rgb(255, 246, 226), F32.clamp((0.75 * F32.exp((d * 900.0 : F32)) * up : F32), 0.0, 1.0))
+      blend(blend(c, sunshine(sy), F32.clamp((0.35 * F32.exp((d * 14.0 : F32)) * up : F32), 0.0, 1.0)),
+        Tint{255.0, 246.0, 226.0}, F32.clamp((0.75 * F32.exp((d * 900.0 : F32)) * up : F32), 0.0, 1.0))
 
 # The full moon's sky (with the moon on): the night's blue lifted and a
 # wide glow around the moon, which the fog takes too.
-def moonsky(on: Bool, +c: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: F32) -> U32:
+def moonsky(on: Bool, c: Tint, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: F32) -> Tint:
   match on:
     case False{}:
       c
     case True{}:
       +k = F32.clamp(((0.0 - sy - 0.02) * 5.0 : F32), 0.0, 1.0)
       +d = (F32.clamp((0.0 - (dx * sx + dy * sy + dz * sz) : F32), 0.0, 1.0) - 1.0 : F32)
-      Util.mix(Util.mix(c, Util.rgb(48, 68, 116), (0.5 * k : F32)), Util.rgb(160, 176, 206), F32.clamp((0.35 * F32.exp((d * 10.0 : F32)) * k : F32), 0.0, 1.0))
+      blend(blend(c, Tint{48.0, 68.0, 116.0}, (0.5 * k : F32)), Tint{160.0, 176.0, 206.0}, F32.clamp((0.35 * F32.exp((d * 10.0 : F32)) * k : F32), 0.0, 1.0))
 
 # The fog samples this atmosphere alone, never a sun, moon or star disc.
-def atmosphere(+fl: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: F32) -> U32:
+def atmosphere(+fl: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: F32) -> Tint:
   moonsky(moon_on(fl), halo(Util.on(fl, 262144), glow(Util.on(fl, 268435456), gradient(Util.on(fl, 67108864), dy, sy), dx, dy, dz, sx, sy, sz), dx, dy, dz, sx, sy, sz),
     dx, dy, dz, sx, sy, sz)
 
@@ -94,14 +108,6 @@ def atmosphere(+fl: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: 
 # weighed by the sun a face takes (0.6, the shade, to 1, full sun). Each
 # keeps about the brightness the light had: it changes colour, not
 # strength.
-type Tint is Data:
-  Tint{r: F32, g: F32, b: F32}
-
-def blend(a: Tint, b: Tint, +f: F32) -> Tint:
-  Tint{+ar, +ag, +ab} = a
-  Tint{+br, +bg, +bb} = b
-  Tint{(ar + (br - ar) * f : F32), (ag + (bg - ag) * f : F32), (ab + (bb - ab) * f : F32)}
-
 def direct(+sy: F32) -> Tint:
   blend(blend(Tint{1.3, 1.06, 0.72}, Tint{1.05, 1.0, 0.93}, Util.smooth(F32.clamp((sy * 2.5 : F32), 0.0, 1.0))), Tint{0.84, 0.95, 1.2}, Bool.pick(F32, moonlit(sy), 1.0, 0.0))
 
