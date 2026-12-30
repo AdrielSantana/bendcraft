@@ -206,10 +206,10 @@ done. Next:
 
 ## The budget
 
-At 1470×796 a frame is 45 ms with a ray for every pixel and 12 at scale 2,
-which suits the pixel art (the bench's fastest frames, 2026-12-29). At 60
-frames a second that leaves under 5 ms at scale 2 for the looks still to
-come, and none at 120. What each look took is in engine.md; what a ray
+At 1470×796 a frame is 23 ms with a ray for every pixel and 7 at scale 2
+(the bench's fastest frames, 2026-12-30). At 60
+frames a second that leaves 9 ms at scale 2 for the looks still to
+come, and one at 120. What each look took is in engine.md; what a ray
 caster can do to cost less, and what was tried, in [perf.md](perf.md).
 
 ## Bend: waiting on a decision
@@ -225,11 +225,6 @@ they are released it goes back to the stock `bend`.
 | f29082d8, our branch's | the Mac's window smooths an image it enlarges, where 2.0.40 repeats its pixels, and a grabbed mouse moves in the screen's points, whatever the image's size: 735×462 rays fill a 1470×924 screen without squares, at the same 0.54 ms of GPU | not yet proposed: a filter asked of `Window.fullscreen`, say | the stock `bend`, the filter asked for | our branch |
 | f5e20210, our branch's | `Window.overlay` shows a second image over the frames, its own size and never smoothed, a colour's top byte its opacity: the HUD is sharp over 367×231 rays on a 2940×1848 screen, on the Mac alone | not yet proposed | the stock `bend`, an image over the frame | our branch |
 | 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
-
-The frame's tree is binary because of how Metal's scheduler filled its
-lanes ([#925](https://github.com/bendlang/bend/issues/925)); our #1132, in
-Bend since 2.0.36, changed that: measure the four-way tree again, and go
-back to it if it ties, since it reads better.
 
 The page's compiler is a fork of its own (`BEND_WEB`, the web target of
 [#866](https://github.com/bendlang/bend/pull/866), which was closed). The

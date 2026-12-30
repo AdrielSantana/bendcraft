@@ -157,11 +157,11 @@ def runs(rs, lv, px, g):
     case Con{r, rest}:
       run(r, rest, lv, px, g)
 
-# the image's levels: the fork's depth and the tile's two
+# the image's levels: its depth and the tile's three
 def profile_view(name: String, +rw: U32, +rh: U32, g: Player.Game) -> IO(Unit):
   do IO<Unit>:
     IO.print(name)
-    runs(plan(), (Frame.depth(rw, rh) + 2n : Nat), (rw * rh * 5 : U32), g)
+    runs(plan(), (Frame.depth(rw, rh) + 3n : Nat), (rw * rh * 5 : U32), g)
 
 def profile_size(name: String, +rw: U32, +rh: U32) -> IO(Unit):
   profile_view(name, rw, rh, Player.start_at(Player.res_of(rw, rh)))

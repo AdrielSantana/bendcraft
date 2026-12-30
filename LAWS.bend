@@ -16,6 +16,7 @@ import ./src/water.bend as Water
 import ./src/flow.bend as Flow
 import ./src/meadow.bend as Meadow
 import ./src/hud.bend as Hud
+import ./src/screen.bend as Screen
 
 # --- a cell as one word: (lx * 32 + y) * 128 + lz, and back ---------------
 # The pick's and the light's rounds'. The checker computes integers, not
@@ -582,6 +583,16 @@ law water_puts_a_torch_out:
 
 law the_light_follows_the_leaf_plane:
   {(World.light_at(0), (World.light_at(262128) + 3 : U32)) == ((World.leaf_at(262128) + 1 : U32), 606207) : U32 & U32}
+
+# The frame's pixels lie past the light's plane, the corners of their tiles
+# past them and a row of blocks of zeros, and the array has room for all:
+# 2^20 words at the player's 735x462, 2^21 with a ray for every point of the
+# same screen.
+law the_screen_follows_the_light:
+  {(Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0)) == ((World.light_at(262128) + 4 : U32), Screen.place(Screen.pixels(735, 462), 0, 468)) : U32 & U32}
+
+law the_array_holds_the_screen:
+  {(Screen.room(735, 462), Screen.room(1470, 924)) == (20n, 21n) : Nat & Nat}
 
 law a_torch_lights_its_cell_fourteen:
   {(World.lit_byte(8n, 1, 0, 0), World.lit_byte(8n, 128, 0, 0)) == (14, 3758096384) : U32 & U32}

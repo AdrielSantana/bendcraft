@@ -16,11 +16,9 @@ import ./torch.bend as Torch
 # THE RENDER: a ray per pixel through the ring of columns, on the GPU.
 #
 # RESOLUTION is a runtime value: the camera carries the render's width and
-# height, `frame` forks over 4x4 leaves in a square of 4 << k a side that
-# covers the larger side, and what lies past the edge is one Pix with no
-# ray. The window may be bigger than the render by a power of two: its
-# shader stops at the first Pix it meets, so a coarser image scales up by
-# itself.
+# height, and src/screen.bend deals its pixels to the lanes. The window may be
+# bigger than the render by a power of two: its shader stops at the first Pix
+# it meets, so a coarser image scales up by itself.
 
 # value noise: a hash on a lattice, blended smoothly. The texture's hash
 # is a product, fine at the eight tile coordinates; the terrain's mixes
@@ -1604,13 +1602,14 @@ def shade_px(+cam: Cam, w: Array<U32>, +pxi: U32, +pyi: U32, +sh: Shafts.Beams) 
     Shafts.profile(sh, (U32.to_f32((pxi % 4 : U32)) * 0.25 : F32), (U32.to_f32((pyi % 4 : U32)) * 0.25 : F32)), w, aim(yaw, pit, u, v))
 
 # ---------- the sun's shafts in the air ----------
-# The tile's shafts (src/shafts.bend): along the rays through its four
-# corners, how much of the sun reaches each of eight points (Shafts.at):
-# the clouds' shadow, and within the window's reach a glance of 16 steps
-# towards the sun, the leaves' gaps and their wind as the ground's shadow
-# sees them; a nibble a point. A point inside a block, past the corner
-# ray's hit, counts as lit: a pixel beside it looks past the block, and
-# a shadow there would ring the block's outline.
+# The shafts at a corner of the pixels' tiles of 4x4 (src/shafts.bend), once
+# for the four tiles around it (Screen.corner): along the ray through it,
+# how much of the sun reaches each of eight points (Shafts.at): the clouds'
+# shadow, and within the window's reach a glance of 16 steps towards the
+# sun, the leaves' gaps and their wind as the ground's shadow sees them; a
+# nibble a point. A point inside a block, past the ray's hit, counts as
+# lit: a pixel beside it looks past the block, and a shadow there would
+# ring the block's outline.
 def clear(r: Array<U32> & Glance) -> Array<U32> & F32:
   (w, g) = r
   Glance{+c, +t} = g
@@ -1652,84 +1651,3 @@ def beam_aim(+base: U32, +fm: U32, +ck: U32, +clouds: Bool, +open: U32, +wind: U
 def corner(+cam: Cam, w: Array<U32>, +cx: U32, +cy: U32) -> Array<U32> & U32:
   Cam{ox, oy, oz, yaw, pit, base, far, +fl, +rw, +rh, lx, ly, lz, +ck, seen} = cam
   beam_aim(base, far, ck, Util.on(fl, 256), sun_gaps(fl), wind_of(fl, ck), ox, oy, oz, lx, ly, lz, w, aim(yaw, pit, p2f(cx, rw, rh), p2f(cy, rh, rh)))
-
-def beams_fin(+a: U32, +b: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, +d) = r
-  (w, Shafts.Beams{a, b, c, d})
-
-def beams_c(+cam: Cam, +x: U32, +y: U32, +a: U32, +b: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, +c) = r
-  beams_fin(a, b, c, corner(cam, w, (x + 4 : U32), (y + 4 : U32)))
-
-def beams_b(+cam: Cam, +x: U32, +y: U32, +a: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, +b) = r
-  beams_c(cam, x, y, a, b, corner(cam, w, x, (y + 4 : U32)))
-
-def beams_a(+cam: Cam, +x: U32, +y: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, +a) = r
-  beams_b(cam, x, y, a, corner(cam, w, (x + 4 : U32), y))
-
-def beams_if(on: Bool, +cam: Cam, w: Array<U32>, +x: U32, +y: U32) -> Array<U32> & Shafts.Beams:
-  match on:
-    case False{}:
-      (w, Shafts.Beams{0, 0, 0, 0})
-    case True{}:
-      beams_a(cam, x, y, corner(cam, w, x, y))
-
-# the shafts of the tile at (x, y)
-def beams(+cam: Cam, w: Array<U32>, +x: U32, +y: U32) -> Array<U32> & Shafts.Beams:
-  Cam{ox, oy, oz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, ck, seen} = cam
-  beams_if(Shafts.on(fl, base, ly), cam, w, x, y)
-
-# ---------- tile, straight-line ----------
-# Four pixels in a row, the handle passed from one to the next; a 2x2 of one
-# colour collapses to a Pix.
-
-def one4(same: Bool, +k0: U32, +k1: U32, +k2: U32, +k3: U32) -> Image:
-  match same:
-    case True{}:
-      Pix{k0}
-    case False{}:
-      Qua{Pix{k0}, Pix{k1}, Pix{k2}, Pix{k3}}
-
-def t2d(+k0: U32, +k1: U32, +k2: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, +k3) = r
-  (w, one4(U32.is_eq(k0, k1) && U32.is_eq(k1, k2) && U32.is_eq(k2, k3), k0, k1, k2, k3))
-
-def t2c(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, +k0: U32, +k1: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, k2) = r
-  t2d(k0, k1, k2, shade_px(cam, w, (x + 1 : U32), (y + 1 : U32), sh))
-
-def t2b(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, +k0: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, k1) = r
-  t2c(cam, x, y, sh, k0, k1, shade_px(cam, w, x, (y + 1 : U32), sh))
-
-def t2a(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, k0) = r
-  t2b(cam, x, y, sh, k0, shade_px(cam, w, (x + 1 : U32), y, sh))
-
-def t2(+cam: Cam, w: Array<U32>, +x: U32, +y: U32, +sh: Shafts.Beams) -> Array<U32> & Image:
-  t2a(cam, x, y, sh, shade_px(cam, w, x, y, sh))
-
-def t4d(a: Image, b: Image, c: Image, r: Array<U32> & Image) -> Array<U32> & Image:
-  (w, d) = r
-  (w, Qua{a, b, c, d})
-
-def t4c(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, a: Image, b: Image, r: Array<U32> & Image) -> Array<U32> & Image:
-  (w, c) = r
-  t4d(a, b, c, t2(cam, w, (x + 2 : U32), (y + 2 : U32), sh))
-
-def t4b(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, a: Image, r: Array<U32> & Image) -> Array<U32> & Image:
-  (w, b) = r
-  t4c(cam, x, y, sh, a, b, t2(cam, w, x, (y + 2 : U32), sh))
-
-def t4a(+cam: Cam, +x: U32, +y: U32, +sh: Shafts.Beams, r: Array<U32> & Image) -> Array<U32> & Image:
-  (w, a) = r
-  t4b(cam, x, y, sh, a, t2(cam, w, (x + 2 : U32), y, sh))
-
-def t4s(+cam: Cam, +x: U32, +y: U32, r: Array<U32> & Shafts.Beams) -> Array<U32> & Image:
-  (w, +sh) = r
-  t4a(cam, x, y, sh, t2(cam, w, x, y, sh))
-
-def t4(+cam: Cam, w: Array<U32>, +x: U32, +y: U32) -> Array<U32> & Image:
-  t4s(cam, x, y, beams(cam, w, x, y))

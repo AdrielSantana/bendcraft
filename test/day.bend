@@ -47,15 +47,14 @@ def eye_sun(w: Array<U32>, +more: U32) -> F32:
   seen_in(Render.sighted(w, Render.camera(64.5, 10.5, 64.5, 0.0, 0.0, 0, 0, 0, 0,
     (524288 + more : U32), 64, 64, (524288 + Day.morning() : U32))))
 
-def near_corner(r: Array<U32> & Shafts.Beams) -> U32:
-  (w, b) = r
-  Shafts.Beams{tl, tr, bl, br} = b
-  tl
+def shafts_fin(r: Array<U32> & U32) -> U32:
+  (w, bits) = r
+  bits
 
 # the shafts along the ray from an eye at y 20 of the world w straight
 # ahead, level, under the fixed sun, the clouds' shadows off
 def shafts_in(w: Array<U32>) -> U32:
-  near_corner(Render.beams(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
+  shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
 def clock(g: Player.Game) -> U32:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag} = g

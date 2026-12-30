@@ -2,6 +2,8 @@ import Base
 import ./world.bend as World
 import ./render.bend as Render
 import ./util.bend as Util
+import ./screen.bend as Screen
+import ./shafts.bend as Shafts
 import ./player.bend as Player
 
 # THE FRAME: the one `!` a frame, and the game's view through it. Its tree
@@ -10,7 +12,31 @@ import ./player.bend as Player
 # game relies on unsafe code, and the laws import none of this, so their
 # verdict stays ALL PROOFS CHECK.
 
-# the tree of a frame: see fork below
+# A task for each of the GPU's 2^14 lanes: the first split is the low bit
+# of the lane's index, since the runtime deals the tasks of one split in
+# turn (Screen.lane).
+@unsafe
+def lanes(~draw: @+cam: Render.Cam -> @+g: Screen.Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32,
+          +n: Nat, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
+  match n:
+    case 0n:
+      Screen.lane(~draw, cam, g, w, i)
+    case 1n+m:
+      a b = lanes(~draw, m, cam, g, w, i, (k * 2 : U32)) lanes(~draw, m, cam, g, w, (i + k : U32), (k * 2 : U32))
+      Array.join(U32, a, b)
+
+# the shafts at the tiles' corners, with the sun or the moon up
+def shafts(on: Bool, +cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<U32>:
+  match on:
+    case False{}:
+      w
+    case True{}:
+      lanes(~Screen.corner, 14n, cam, Screen.corners(g), w, 0, 1)
+
+def pixels(+cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<U32>:
+  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, clock, seen} = cam
+  lanes(~Screen.pixel, 14n, cam, g, shafts(Shafts.on(fl, base, ly), cam, g, w), 0, 1)
+
 def pair(l: Array<U32> & Image, r: Array<U32> & Image) -> Array<U32> & Image:
   (wl, p) = l
   (wr, q) = r
@@ -43,22 +69,18 @@ def top(t: Array<U32> & Image) -> Array<U32> & Image:
   (wt, i) = t
   (wt, merge(i, Pix{0}))
 
-# The tree of a frame is binary: a node at f = 2k is a square of 2h = 4 * 2^k
-# pixels and splits into its top and bottom rows, a row (f odd) into its left
-# and right squares of half h. A node exists only if its corner is inside
-# the render, and v says whether its second half is: a node with one half
-# inside runs that half in place, without a fork. The shape is for the GPU
-# runtime, which grows a frontier of tasks two-way a turn until its 128
-# lanes a group hold one each, then runs each task on its lane to the end:
-# a two-way tree fills the frontier with tasks of one size, and a half
-# that never becomes a task never skews it. The four-way tree, pruned,
-# left some lanes 64 leaves and took 110-150 ms on a 1470 x 796 frame
-# where this takes 16; unpruned it took 46.
+# The image of the pixels, by a binary tree: a node at f = 2k is a square of
+# 2h = 8 * 2^k pixels and splits into its top and bottom rows, a row (f odd)
+# into its left and right squares of half h. A node exists only if its corner
+# is inside the render, and v says whether its second half is: a node with
+# one half inside runs that half in place, without a fork. The runtime grows
+# a frontier of tasks two-way until every lane holds one: a two-way tree
+# fills it with tasks of one size. Four-way, it took half as long again.
 @unsafe
-def fork(+f: Nat, +wide: Bool, v: Bool, +cam: Render.Cam, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
+def fork(+f: Nat, +wide: Bool, v: Bool, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
   match f:
     case 0n:
-      Render.t4(cam, w, x, y)
+      Screen.tile(w, Screen.pixels(rw, rh), x, y)
     case 1n+g:
       match wide:
         case True{}:
@@ -66,31 +88,36 @@ def fork(+f: Nat, +wide: Bool, v: Bool, +cam: Render.Cam, +w: Array<U32>, +rw: U
             case True{}:
               +h2 = (h / 2 : U32)
               +vy = ((y + h2 : U32) < rh : U32)
-              l r = fork(g, False{}, vy, cam, w, rw, rh, h2, x, y) fork(g, False{}, vy, cam, w, rw, rh, h2, (x + h : U32), y)
+              l r = fork(g, False{}, vy, w, rw, rh, h2, x, y) fork(g, False{}, vy, w, rw, rh, h2, (x + h : U32), y)
               pair(l, r)
             case False{}:
               +h2 = (h / 2 : U32)
-              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), cam, w, rw, rh, h2, x, y))
+              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), w, rw, rh, h2, x, y))
         case False{}:
           match v:
             case True{}:
               +vx = ((x + h : U32) < rw : U32)
-              t b = fork(g, True{}, vx, cam, w, rw, rh, h, x, y) fork(g, True{}, vx, cam, w, rw, rh, h, x, (y + h : U32))
+              t b = fork(g, True{}, vx, w, rw, rh, h, x, y) fork(g, True{}, vx, w, rw, rh, h, x, (y + h : U32))
               quad2(t, b)
             case False{}:
-              top(fork(g, True{}, ((x + h : U32) < rw : U32), cam, w, rw, rh, h, x, y))
+              top(fork(g, True{}, ((x + h : U32) < rw : U32), w, rw, rh, h, x, y))
 
-# the levels of fork that cover the larger side with 4x4 leaves
+# the halvings from the square that covers the render to a tile of 8x8
 def depth(+rw: U32, +rh: U32) -> Nat:
-  U32.to_nat(Util.levels(12n, 4, U32.max(rw, rh), 0))
+  U32.to_nat(Util.levels(11n, 8, U32.max(rw, rh), 0))
 
-# the frame: one `!` over the lane cube, the camera shared as Data and the
-# ring as the array both sides may read
+# The frame: one `!`, whose turns are the shafts at the tiles' corners, the
+# pixels, and the image of them. The camera is shared as Data, the array by
+# the lanes, which write words of their own.
 @unsafe
-def cast(+cam: Render.Cam, +ring: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def turns(+cam: Render.Cam, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
   +d = depth(rw, rh)
-  +h = U32.shln(2, d)
-  fork!((d + d : Nat), False{}, (h < rh : U32), cam, ring, rw, rh, h, 0, 0)
+  +h = U32.shln(4, d)
+  fork((d + d : Nat), False{}, (h < rh : U32), pixels(cam, Screen.pixels(rw, rh), w), rw, rh, h, 0, 0)
+
+@unsafe
+def cast(+cam: Render.Cam, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+  turns!(cam, w, rw, rh)
 
 # the frame of a camera that saw the sun (Render.sighted)
 def cast_seen(r: Array<U32> & Render.Cam, +rw: U32, +rh: U32) -> Array<U32> & Image:

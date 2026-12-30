@@ -7,6 +7,7 @@ import ./day.bend as Day
 import ./inventory.bend as Inventory
 import ./torch.bend as Torch
 import ./wet.bend as Wet
+import ./screen.bend as Screen
 
 # THE PLAYER: the game state, the events, the tick, the edits.
 #
@@ -414,9 +415,13 @@ def put(g: Game, at: Spot) -> Game:
   Spot{x, y, z} = at
   G{w, x, y, z, yaw, pit, vy, held, edge, sel, res, clock, bag}
 
+# the world's array, its words past the light's plane enough for a render's pixels
+def ring_for(+res: U32) -> Array<U32>:
+  [0 : U32^Screen.room((res / 65536 : U32), (res % 65536 : U32))]
+
 # the world's corner starts far from zero, so walking west never wraps it
 def start_at(+res: U32) -> Game:
-  G{World.load_world(World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512),
+  G{World.load_world(World.W{ring_for(res), World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512),
     64.5, 30.0, 64.5, 0.0, (0.0 - 0.55 : F32), 0.0, 0, 0, 0, res, Day.morning(), Inventory.empty()}
 
 def start() -> Game:

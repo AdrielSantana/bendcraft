@@ -22,9 +22,8 @@ of six runs, ms a frame.
 The meadow (test/profile.bend's `meadow`, py 21.6, looking down the
 field) is past 60 frames a second at the player's scale 2, and the grass
 is two thirds of it. Its walks' steps are most of that: taking every
-blade out of the coarse walk read 58.4 → 54.2 at 1470×796. The frame is
-its slowest lane, and the slowest lanes hold the rays that skim the
-grass towards the horizon, crossing dozens of cells each.
+blade out of the coarse walk read 58.4 → 54.2 at 1470×796. The rays that
+skim the grass towards the horizon cross dozens of cells each.
 
 After techniques 1 and 4, six alternated rounds against that baseline:
 the meadow 59.8 → 55.2 ms at 1470×796 and 16.6 → 15.8 at 735×398, back
@@ -269,20 +268,42 @@ means revisiting that rule first. What the runtime allows, from
     the saving is the setup and the walk's steps, while binning on the
     host costs some 2 ms a frame whatever the size: 1 to 2 ms at scale 2,
     10 to 13 at 1470×796.
-- **20. Two passes.** The rays' hits as a tree the shading walks, the old
-    image's way down the frame tree: smaller kernels, more of them in
-    flight. A dispatch's floor is about 3 ms at scale 2, so it must buy
-    more than that.
+- **20. Pixels apart from the image** — kept (2026-12-30). A lane drew a
+    4×4 tile of the image and handed it back, and the 32 lanes of a SIMD
+    group held tiles up to sixty pixels apart. Now a turn of the `!` draws
+    the pixels into words of the world's array, 32 lanes a block of 8×4,
+    and a later one reads the image back from them (`src/screen.bend`).
+    The same picture, eight alternated rounds, ms a frame: 17.5 → 10.3 at
+    735×462, 65.3 → 32.3 at 1470×924, the mean of eight views; the lake in the
+    rain 28.5 → 15.0, the night's sky, which was coherent before, 7.3 → 6.8.
+    The parts, at 735×462:
+    - The lanes' neighbours alone: 17.25 → 13.73 with the old tree's tiles
+      dealt so, a scrambled picture.
+    - The shafts of a tile's corners in a turn of their own, once for the
+      four tiles that share each: with it 17.7 → 10.4. A turn more costs
+      0.3 ms of the GPU, the whole `!` 0.7 before any work, not the 3 this
+      note once said.
+    - A group's blocks far apart, not side by side: 11.6 → 10.4. The blocks
+      16×8 and 32×16 in place of 8×4: 0.2 and 1.1 worse.
+    - The image by 8×8 tiles, a task each: 0.72 ms of the GPU, 1.06 by a
+      four-way tree, 0.87 by tiles of 16×16. Its 2×2 squares of one colour
+      kept as one Pix or not: the same.
+    - No gain: the second `!` in place of a turn, the bottom half forked
+      first, a tile's sixteen rays as one loop (17.63 against 17.25).
+    How much is left in it: with all 32 lanes on one same pixel, no lane ever
+    waiting for another, the frame read 9.4 where it read 10.7. That is the
+    most that hits and shading in passes of their own, a sort of the rays
+    or a program for each kind of pixel could buy together, at 0.3 a turn
+    and more. The shading's copies in the program do not matter: six times
+    less code after inlining, one shading for the near and the far walks'
+    hits and one for the mirrors', read 8.0 to 8.1 ms of the GPU against 8.0.
 
 ## The runtime
 
-- **21. Lanes that share the work.** Each lane runs one fixed region of
-    the screen to its end, so a frame waits for its slowest lanes; more
-    tasks than lanes, handed out as lanes free up (a queue, persistent
-    threads), would bring it nearer the mean. That is Bend's runtime (the
-    combined compiler at ../bend), not the game's, and the meadow says it
-    would buy little: its frame is throughput-bound (above), and the work
-    taken from its slowest rays came back as a millisecond at most.
+- **21. Lanes that share the work.** More tasks than lanes, handed out as
+    lanes free up, would bring a frame nearer its lanes' mean. Since 20 each
+    SIMD group's blocks are a sample of the whole screen, and there is
+    little of a tail left to take.
 - **23. No call at every step** — kept (2026-09-30), in Bend since 2.0.37.
     Bend emitted a def whose C passed 256 lines (`SPIN_FAR` in comp.ts) as
     a real call, and the grass walk called a cell's blades (434 lines) at

@@ -60,10 +60,13 @@ that Bend alone is enough. What takes their place:
 - **A frame is a value.** `view : Game -> Game & Image`, and an `Image` is
 a quadtree: `Pix{colour}` paints a square, `Qua{tl, tr, bl, br}` splits
 it. The frame is built by recursion, handed to `Window.frame`, and the
-window's own shader shows it. There is no framebuffer to write, no draw
-call, no texture to upload, nothing to bind.
+window's own shader shows it. There is no draw call, no texture to upload,
+nothing to bind. On their way into it the pixels are words of the world's
+array (`src/screen.bend`), the one buffer there is: the lanes that draw
+well side by side are not the ones that hold a tile, and that was 40% of
+the frame (`docs/perf.md`, 20).
 - **Parallelism is the recursion's shape.** A parallel let, `a b = f(x) f(y)`, says two calls are independent. One `!` at the root of the frame
-(`fork!` in `Frame.cast`) hands the whole tree to the GPU. The same
+(`turns!` in `Frame.cast`) hands the whole tree to the GPU. The same
 defs run on Metal, on CUDA, on every CPU core, and on wasm workers in the
 page. You never write a kernel, a thread or a lock. "Parallelize whenever
 possible" means: shape the work as a balanced tree of independent calls
@@ -160,16 +163,23 @@ its stack overflows (2^19 did, 4096 did not): keep a large bound a power,
 type returns `Data`, not `Type` (`Under`).
 - `@unsafe` is for IO recursion the checker cannot see end (the benches).
 Do not reach for it in game code. The one exception is `src/frame.bend`,
-the frame's tree, which hands the ring to both halves of a fork: the laws
+the frame's trees, which hand the ring to both halves of a fork: the laws
 import none of it, so `PROOF.bend` prints ALL PROOFS CHECK, while a
 program's check prints SOME PROOFS FAIL and names the defs that reach it,
 which `make check` takes as a pass.
 
 The GPU (`!`), all measured here (see `docs/perf.md` and `docs/engine.md`):
 
-- A `!` is one dispatch: the fork tree grows until every lane holds a task,
-then each lane runs its task to the end, alone. The frame's time is the
-slowest lane. Keep leaves equal in cost.
+- A `!` grows its fork tree until every lane holds a task, then each lane
+runs its task to the end. A `!` costs 0.7 ms before any work, 0.3 of it the
+GPU's; a def in it that forks again on the result of a fork is a turn more,
+0.3 ms (735x462, `docs/perf.md`, 20).
+- What a lane costs is what its 32 neighbours cost: a SIMD group waits for
+its slowest lane at every loop, and takes every branch any lane takes. So
+deal the work to the lanes, not to the tree: the pixels of a block of 8x4 to
+one group (`Screen.lane`), its blocks far apart. All 32 lanes on one same
+pixel is 1.3 ms faster than that, the most that any sorting of the rays
+could buy.
 - Uniform control flow beats less work. A loop that exits early for some
 rays made the frame slower: lanes of a SIMD group that part ways are run
 one case at a time. The DDA walks its 60 steps whatever happens, on
@@ -192,15 +202,12 @@ the truth.
 ray runs along an axis: the float's step over the map's coordinates is
 larger than the ray's advance over a hair of distance, and the pixel
 shows a crack of sky. Step the column's index by the axis crossed.
-- The frame tree is binary, and a half past the screen's edge is never a
-task. A four-way tree, a pruned four-way tree, 8x8 leaves: all tried, all
-slower. Do not change `fork`'s shape without the bench.
 - The GPU never shifts by a variable: pick by a division and a mask, or by
 a chain of `Bool.pick` (see `nib_at`).
 - A float under zero converts to U32 as 0: floor with `F32.floor`, never
 through U32 (the far look west and north of the window, 2026-09-25).
-- A tile's fixed squares are unrolled, as the shaders guide says (`t4` is
-four `t2`, straight-line). A long walk is never unrolled into a row of
+- A tile's fixed squares are unrolled, as the shaders guide says
+(`Screen.t8` is four `t4`, straight-line). A long walk is never unrolled into a row of
 non-recursive defs: the emitted program explodes. The DDA's 60 steps are
 one recursive def with fuel.
 - A def whose emitted C passes 8192 characters is a real call, wherever it
@@ -256,8 +263,7 @@ partial water (`Render.with_partial`, from `World.partials`; the DDA is
 specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from the choice, with bit 31 on). Bits 14..25 are spare.
 - A walk is the unit of cost: a DDA step is about 0.1 ms a frame at
 1470×796 (0.16 on 2.0.25) wherever it happens (primary 60, shadow 24, mirror 32, the shafts'
-six glances of 16 at a tile's four corners), because
-the frame is its slowest lane. Count the steps a new look adds before
+six glances of 16 at a tile's corner). Count the steps a new look adds before
 writing it.
 - The HUD (`src/hud.bend`) is an image of its own over the frame's, sharp
 at any scale; no ray draws it, and the bench does not hold it. It is
@@ -366,7 +372,10 @@ rounds (`World.relight`: an edit relights the 27x27 columns it can
 reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that
 cell is lit (`Render.glow_read`), and the day fades the light out
-(`Torch.night`). The array's words from 606208 are spare.
+(`Torch.night`). The array's words from 606208 are the screen's: the
+frame's pixels, then the corners' shafts, in blocks of 8x4
+(`Screen.pixels`, `Screen.corners`), as deep an array as they need
+(`Screen.room`); a frame writes them and nothing else reads them.
 - The flow (`src/flow.bend`): `Flow.tick(w, odd, budget)` steps the
 queued columns' marked cells, bottom up; `Flow.advance` runs it from
 `Player.advance` every 256 ms of the day's clock (4096 a turn, so the

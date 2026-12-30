@@ -19,7 +19,7 @@ every decision with its measurements.
 
 What makes that safe is the other half of Bend. The rules the game
 promises are laws in [`LAWS.bend`](LAWS.bend), and `bend PROOF.bend`
-proves all 143 of them before every commit. Ten hold for every input;
+proves all 145 of them before every commit. Ten hold for every input;
 the rest are checked on the exact values the game uses. For example:
 
 - every cell of the window reads back from the one word that names it;
@@ -112,22 +112,22 @@ SCALE=1.5` draws more rays, `SCALE=1` one a point. A version in the browser
 is not ready yet: it waits to run on WebGPU.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
-turning (`make bench`, 2026-12-29):
+turning (`make bench`, 2026-12-30):
 
 | render | a frame |
 |---|---|
-| 735×398, a 14" MacBook at half the rays a side | 12 ms |
-| 960×540, a 1920×1080 window at half the rays a side | 24 ms |
-| 1470×796, a 14" MacBook at a ray every pixel | 45 ms |
+| 735×398, a 14" MacBook at half the rays a side | 7 ms |
+| 960×540, a 1920×1080 window at half the rays a side | 12 ms |
+| 1470×796, a 14" MacBook at a ray every pixel | 23 ms |
 
 ## How it works, briefly
 
 - **A frame is a value.** `view : Game -> Game & Image`, and an `Image` is
-  a quadtree of colours. There is no framebuffer to write and no draw
-  call: the window shows the tree the game returns.
-- **One parallel call a frame.** The frame's tree forks down to 4×4 tiles,
-  and one `!` hands the whole tree to the GPU. Nobody writes a kernel, a
-  thread or a lock.
+  a quadtree of colours. There is no draw call: the window shows the tree
+  the game returns.
+- **One parallel call a frame.** The frame's work forks into a task for
+  each of the GPU's 16384 lanes, and one `!` hands it all to the GPU.
+  Nobody writes a kernel, a thread or a lock.
 - **A ray a pixel.** It is a ray caster, not a rasteriser: a ray walks the
   voxel grid and the first block it meets is what the pixel shows.
   Shadows, reflections, clouds, rain and grass are more walks and more

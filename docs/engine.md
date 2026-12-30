@@ -17,23 +17,32 @@ look is a bit, of `Cam.fl` or of the high bits of `Cam.base`, and with a
 look off every pixel takes the path it took before it, byte for byte;
 `make profile` measures each.
 
-The `!` runs a binary tree down to 4×4 tiles: a square splits into its two
-rows, a row into its two squares, as many levels as the larger side needs,
-and a half that lies past the render's edge is one pixel and never a task.
-The shape follows the GPU runtime, which grows a frontier of tasks two-way
-a turn until each of the 128 lanes of a group holds one, then runs each
-task on its lane to the end: a two-way tree fills the frontier with tasks
-of one size, and a wide frame at every pixel took 16 ms where a four-way
-tree took 46. A ray walks its 60 steps whether it hits or not: the lanes
-of a SIMD group that part ways run one case at a time, and a ray that
-stopped at its hit made the frame slower.
+The `!` takes three turns on the GPU, each a tree of tasks that starts
+where the one before it ended (`src/frame.bend`). The first finds the
+shafts at the corners of the pixels' 4×4 tiles, the second the pixels, and
+both write words of their own past the light's plane in the world's array,
+which `Screen.room` makes deep enough for the render (`src/screen.bend`).
+The third reads the pixels back into the image, a quadtree, 8×8 a task.
+
+The first two have a task for each of the GPU's 2^14 lanes, and what a
+lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at
+a time, and the 32 wait for the slowest of them at every loop and take
+every branch any of them takes: they draw the 32 pixels of a block of 8×4
+together, whose rays meet the same things, and the blocks of one group lie
+all over the screen, so that each of the 512 groups has its share of the
+sky and of the meadow. Until 2026-12-30 a lane drew a 4×4 tile of its own
+and gave it back as a leaf of the image: no buffer, but the 32 tiles of a
+group lay up to sixty pixels apart, every tile found its own four corners,
+and the same picture took 17.5 ms where this takes 10.3 (735×462, the mean of
+eight views). [perf.md](perf.md), 20, has the parts.
 
 ## The world
 
 **One array, shared by every pixel.** `Array` in Bend has one owner. Since
 2.0.22 an `@unsafe` def may hand one array to both sides of a fork anyway,
 two handles to one block that `Array.join` gives back, so the world is one
-`Array<U32>` of 2^20 words (`src/frame.bend` holds all that relies on it).
+`Array<U32>` of 2^20 words, more for a render past 735×462 or so
+(`Screen.room`; `src/frame.bend` holds all that relies on it).
 Its low 2^18 words are the columns around the player, sixteen words a
 column: the first a mask whose bit `y` says "there is a block at height
 `y`", the next four the types of its 32 blocks, four bits each, then the
@@ -41,7 +50,7 @@ water's mask, eight words of its amounts, a byte a cell, the flow's marks
 and the mask of partial cells. Thirty-two heights in one word is what
 makes it cheap: the ray sees a column as a machine word, and break or
 place is one bit. Above the columns lie the far map, the clouds', the
-meadow's, the leaf plane and the light's. An edit is a few `Array.set` on
+meadow's, the leaf plane, the light's and the frame's pixels. An edit is a few `Array.set` on
 the host; a built world costs what an untouched one does.
 
 **It is endless.** The terrain is seeded value noise, three octaves, a pure
@@ -270,10 +279,11 @@ blue so the rim splits as glass does. Both are laid on as a screen does,
 towards white, never past it. Behind a canopy the sun comes and goes with
 the wind in the leaves' gaps, and the glare with it.
 
-**The shafts** (`src/shafts.bend`) are the sun's light in the haze. Once a
-4×4 tile, eight points along the rays through its four corners, out to 96
+**The shafts** (`src/shafts.bend`) are the sun's light in the haze. At
+every corner of the pixels' 4×4 tiles, once for the four tiles around it,
+eight points along the ray through it, out to 96
 blocks and denser near the eye, are tested against the sun
-(`Render.beams`): the clouds' shadow at each, and within the window a
+(`Render.corner`): the clouds' shadow at each, and within the window a
 glance of 16 steps towards it, through the leaves' gaps in the wind. A
 pixel weighs its tile's corners by its place and sums the haze it looks
 through to what it met, the far dimmed by the near (`Shafts.depth`), where
@@ -511,6 +521,7 @@ the game uses.
 | water's looks | the surface's packed bits for every step count and face; the ripples' period; each look has its own bit and is on by default | 16 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
+| the screen | the frame's pixels and corners lie past the light's plane, and the array holds them | 2 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
 | the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere; an unknown key sets no bit; the wheel goes around the ten slots | 7 |
 
@@ -524,19 +535,16 @@ basin over ticks.
 **The bench.** `make bench` times the `!` alone, five frames a size with
 the camera turning, on an Apple M5 with the game closed; its thirty
 checksums are the same on every build that changes nothing visible. The
-fastest frames of eight alternated rounds on a busy machine (2026-12-29):
+fastest of the five (2026-12-30):
 
-| render | a frame | stock 2.0.40 |
-|---|---|---|
-| 512×512 | 9 ms | 9 ms |
-| 512×512, 300 blocks placed | 8 ms | 9 ms |
-| 735×398, a 14" MacBook at scale 2 | 12 ms | 15 ms |
-| 960×540, a 1920×1080 window at scale 2 | 24 ms | 28 ms |
-| 1470×796, a 14" MacBook at every pixel | 45 ms | 53 ms |
-| 1920×1080 | 88 ms | 107 ms |
-
-The difference is two of our changes to the compiler ([perf.md](perf.md), 24
-and 25).
+| render | a frame |
+|---|---|
+| 512×512 | 7 ms |
+| 512×512, 300 blocks placed | 7 ms |
+| 735×398, a 14" MacBook at scale 2 | 7 ms |
+| 960×540, a 1920×1080 window at scale 2 | 12 ms |
+| 1470×796, a 14" MacBook at every pixel | 23 ms |
+| 1920×1080 | 38 ms |
 
 **The profile.** `make profile` renders a view five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
@@ -547,7 +555,8 @@ the moon, the meadow at night with a torch in hand and five on the ground,
 the rain of the second morning, the lake in that rain, a lake looking
 west, under its water, the night lake with the moon in it, and the lake
 with partial water in the window. The least of four rounds on a busy
-machine (2026-09-28, before the leaves' holes), ms a frame:
+machine (2026-09-28, before the leaves' holes and the lanes of
+[perf.md](perf.md), 20), ms a frame:
 
 | | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
 |---|---|---|---|---|---|---|
@@ -565,8 +574,7 @@ machine (2026-09-28, before the leaves' holes), ms a frame:
 | rays alone | 4.0 | 13.8 | 10.4 | 12.4 | 10.8 | 9.8 |
 
 The rays alone are a third of a frame. After them come the walks a look
-adds, since a DDA step costs about the same wherever it happens, the frame
-being its slowest lane: the shadow's 24 steps, the mirror's 32, the
+adds, since a DDA step costs about the same wherever it happens: the shadow's 24 steps, the mirror's 32, the
 clouds' 16. In the bench's view 49% of the rays reach a block, after 41.4
 steps with a sky ray's 60; at the lake 77%, after 31.3. Each later look
 was measured alone, against the build before it or with its bit off, at
@@ -605,8 +613,9 @@ does not find a later one's yet.
 
 ```
 main.bend           the window's loop, the elapsed time, the steps due, the view
-src/frame.bend      the frame's tree, its one `!` and the game's view: all that relies on @unsafe
-src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a tile's shafts
+src/frame.bend      the frame's three turns, its one `!` and the game's view: all that relies on @unsafe
+src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a corner's shafts
+src/screen.bend     which lane draws which pixel, the pixels' words in the world's array, the image's tile read from them
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
 src/hud.bend        the HUD's image: the hotbar, the crosshair, the readout, the torch in the hand
 src/player.bend     Game, events, picking, physics, the step, where a frame sees the player
@@ -620,7 +629,7 @@ src/wet.bend        how wet the world is, the puddles, their rings, the sheen
 src/meadow.bend     the meadow's map: how wild it grows, its flowers, the wind's phase
 src/grass.bend      the meadow's blades and flowers, the walks that meet them, the meadow from afar
 src/lens.bend       the sun in the camera: the glare and the flare
-src/shafts.bend     the sun's light in the haze, from a tile's shafts
+src/shafts.bend     the sun's light in the haze, from a tile's corners
 src/torch.bend      the torch in the hand and as a block, its light's fall, the day's fade
 src/inventory.bend  natural counts, conserved transfers, the HUD's packed counts
 src/save.bend       the save file, and the keys that write it

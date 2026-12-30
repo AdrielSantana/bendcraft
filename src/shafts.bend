@@ -5,7 +5,7 @@ import ./clouds.bend as Clouds
 
 # THE SHAFTS: the sun's light in the haze (Cam's base bit 30). Eight
 # points along the rays through a 4x4 tile's corners, out to 96 blocks and
-# denser near the eye, are tested against the sun (Render.beams): how much
+# denser near the eye, are tested against the sun (Render.corner): how much
 # of it reaches each, a nibble a point. A pixel weighs its tile's corners
 # by its place into a profile, and the haze it looks through to what it
 # met glows in the sun's colour where the sun reaches it, the far dimmed

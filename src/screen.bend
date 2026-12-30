@@ -1,0 +1,157 @@
+import Base
+import ./util.bend as Util
+import ./shafts.bend as Shafts
+import ./render.bend as Render
+
+# THE SCREEN: the frame's pixels while they are drawn, words of the world's
+# array past the light's plane, so that the lane that draws a pixel and the
+# tile of the image that shows it are apart.
+#
+# The GPU runs its lanes 32 at a time, and the 32 wait for the slowest at
+# every loop and take every branch any of them takes. A lane that drew a
+# tile of its own ran beside tiles up to sixty pixels away; here the 32 draw
+# the 32 pixels of a block of 8x4, whose rays meet the same things. The
+# blocks of one SIMD group lie all over the screen, so that each of the 512
+# has its share of the sky and of the meadow, and none ends long after the
+# others.
+
+# A grid of blocks of 8x4 words, `wide` of them across and `high` down, its
+# rows one after another from the word `at`.
+type Grid is Data:
+  Grid{at: U32, wide: U32, high: U32}
+
+def pixels(+rw: U32, +rh: U32) -> Grid:
+  Grid{606208, ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
+
+# the corners of the pixels' tiles of 4x4: one more than the tiles across
+# and down. They stand past the pixels and a row of blocks more, which no
+# lane writes and the image's last tiles of 8x8 may reach
+def corners(g: Grid) -> Grid:
+  Grid{+at, +wide, +high} = g
+  Grid{(at + wide * (high + 1) * 32 : U32), (wide / 4 + 1 : U32), (high / 4 + 1 : U32)}
+
+def past(g: Grid) -> U32:
+  Grid{at, wide, high} = g
+  (at + wide * high * 32 : U32)
+
+def place(g: Grid, +x: U32, +y: U32) -> U32:
+  Grid{at, wide, high} = g
+  (at + y * wide * 8 + x : U32)
+
+# the depth of the world's array that holds a render's pixels too: 2^20
+# words to 735x462, 2^21 to 1470x924
+def room(+rw: U32, +rh: U32) -> Nat:
+  U32.to_nat(Util.levels(11n, 1048576, past(corners(pixels(rw, rh))), 20))
+
+# ---------- the lanes' work ----------
+# What a word of a grid holds: a corner's shafts (Render.corner), found
+# once for the four tiles around it, or a pixel, which reads its tile's
+# four corners after the pixels' grid g.
+
+def corner(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
+  Render.corner(cam, w, (x * 4 : U32), (y * 4 : U32))
+
+def beams_d(+a: U32, +b: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
+  (w, d) = r
+  (w, Shafts.Beams{a, b, c, d})
+
+def beams_c(+low: U32, +a: U32, +b: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
+  (w, c) = r
+  beams_d(a, b, c, Array.get(U32, w, (low + 1 : U32)))
+
+def beams_b(+low: U32, +a: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
+  (w, b) = r
+  beams_c(low, a, b, Array.get(U32, w, low))
+
+def beams_a(+top: U32, +low: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
+  (w, a) = r
+  beams_b(low, a, Array.get(U32, w, (top + 1 : U32)))
+
+def beams(w: Array<U32>, +top: U32, +low: U32) -> Array<U32> & Shafts.Beams:
+  beams_a(top, low, Array.get(U32, w, top))
+
+def pixel_fin(+cam: Render.Cam, +x: U32, +y: U32, r: Array<U32> & Shafts.Beams) -> Array<U32> & U32:
+  (w, +sh) = r
+  Render.shade_px(cam, w, x, y, sh)
+
+def pixel(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
+  pixel_fin(cam, x, y, beams(w, place(corners(g), (x / 4 : U32), (y / 4 : U32)), place(corners(g), (x / 4 : U32), (y / 4 + 1 : U32))))
+
+def kept(+at: U32, r: Array<U32> & U32) -> Array<U32>:
+  (w, c) = r
+  Array.set(U32, w, at, c)
+
+# the word (x, y) of the block b and of every 512th after it
+def share(~draw: @+cam: Render.Cam -> @+g: Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32,
+          n: Nat, +cam: Render.Cam, +g: Grid, +wide: U32, +b: U32, +x: U32, +y: U32, w: Array<U32>) -> Array<U32>:
+  match n:
+    case 0n:
+      w
+    case 1n+m:
+      +gx = (b % wide * 8 + x : U32)
+      +gy = (b / wide * 4 + y : U32)
+      share(~draw, m, cam, g, wide, (b + 512 : U32), x, y, kept(place(g, gx, gy), draw(cam, g, gx, gy, w)))
+
+# the lane i of 2^14: its group in the low seven bits, its place there in the
+# rest, 32 to a SIMD group, whose first block is its number of the 512
+def lane(~draw: @+cam: Render.Cam -> @+g: Grid -> @+x: U32 -> @+y: U32 -> Array<U32> -> Array<U32> & U32,
+         +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> Array<U32>:
+  Grid{at, +wide, +high} = g
+  +b = (i % 128 * 4 + i / 4096 : U32)
+  share(~draw, U32.to_nat(((wide * high + 511 - b) / 512 : U32)), cam, g, wide, b, (i / 128 % 8 : U32), (i / 1024 % 4 : U32), w)
+
+# ---------- the image's tile, straight-line ----------
+# 8x8 pixels read back from the word at; a 2x2 of one colour is one Pix.
+
+def one4(same: Bool, +k0: U32, +k1: U32, +k2: U32, +k3: U32) -> Image:
+  match same:
+    case True{}:
+      Pix{k0}
+    case False{}:
+      Qua{Pix{k0}, Pix{k1}, Pix{k2}, Pix{k3}}
+
+def t2d(+k0: U32, +k1: U32, +k2: U32, r: Array<U32> & U32) -> Array<U32> & Image:
+  (w, +k3) = r
+  (w, one4(U32.is_eq(k0, k1) && U32.is_eq(k1, k2) && U32.is_eq(k2, k3), k0, k1, k2, k3))
+
+def t2c(+low: U32, +k0: U32, +k1: U32, r: Array<U32> & U32) -> Array<U32> & Image:
+  (w, k2) = r
+  t2d(k0, k1, k2, Array.get(U32, w, (low + 1 : U32)))
+
+def t2b(+low: U32, +k0: U32, r: Array<U32> & U32) -> Array<U32> & Image:
+  (w, k1) = r
+  t2c(low, k0, k1, Array.get(U32, w, low))
+
+def t2a(+row: U32, +at: U32, r: Array<U32> & U32) -> Array<U32> & Image:
+  (w, k0) = r
+  t2b((at + row : U32), k0, Array.get(U32, w, (at + 1 : U32)))
+
+def t2(+row: U32, +at: U32, w: Array<U32>) -> Array<U32> & Image:
+  t2a(row, at, Array.get(U32, w, at))
+
+# four tiles of `side` pixels, the array passed from one to the next
+def four_d(a: Image, b: Image, c: Image, r: Array<U32> & Image) -> Array<U32> & Image:
+  (w, d) = r
+  (w, Qua{a, b, c, d})
+
+def four_c(~tile: @+row: U32 -> @+at: U32 -> Array<U32> -> Array<U32> & Image, +side: U32, +row: U32, +at: U32, a: Image, b: Image, r: Array<U32> & Image) -> Array<U32> & Image:
+  (w, c) = r
+  four_d(a, b, c, tile(row, (at + side * row + side : U32), w))
+
+def four_b(~tile: @+row: U32 -> @+at: U32 -> Array<U32> -> Array<U32> & Image, +side: U32, +row: U32, +at: U32, a: Image, r: Array<U32> & Image) -> Array<U32> & Image:
+  (w, b) = r
+  four_c(~tile, side, row, at, a, b, tile(row, (at + side * row : U32), w))
+
+def four_a(~tile: @+row: U32 -> @+at: U32 -> Array<U32> -> Array<U32> & Image, +side: U32, +row: U32, +at: U32, r: Array<U32> & Image) -> Array<U32> & Image:
+  (w, a) = r
+  four_b(~tile, side, row, at, a, tile(row, (at + side : U32), w))
+
+def t4(+row: U32, +at: U32, w: Array<U32>) -> Array<U32> & Image:
+  four_a(~t2, 2, row, at, t2(row, at, w))
+
+def t8(+row: U32, +at: U32, w: Array<U32>) -> Array<U32> & Image:
+  four_a(~t4, 4, row, at, t4(row, at, w))
+
+def tile(w: Array<U32>, +g: Grid, +x: U32, +y: U32) -> Array<U32> & Image:
+  Grid{at, +wide, high} = g
+  t8((wide * 8 : U32), place(g, x, y), w)

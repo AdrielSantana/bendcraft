@@ -271,6 +271,8 @@ def Laws.a_torch_rides_the_leaf_plane(): {==}
 def Laws.the_break_under_a_torch_takes_it(): {==}
 def Laws.water_puts_a_torch_out(): {==}
 def Laws.the_light_follows_the_leaf_plane(): {==}
+def Laws.the_screen_follows_the_light(): {==}
+def Laws.the_array_holds_the_screen(): {==}
 def Laws.a_torch_lights_its_cell_fourteen(): {==}
 def Laws.a_word_of_torches_is_all_fourteen(): {==}
 def Laws.no_torch_no_light(): {==}
