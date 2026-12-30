@@ -125,49 +125,23 @@ def lane(~draw: Draw(), +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> A
 # ---------- the image's tile, straight-line ----------
 # 8x8 pixels of the grid g, each read back with its air, lit by the
 # frame's haze, whose shafts it weighs from its tile's corners b by its
-# place, and under the tile's drops d of rain; a 2x2 of one colour is one Pix.
+# place, and under the tile's drops d of rain.
 type Sheet is Data:
   Sheet{g: Grid, cam: Render.Cam, haze: Shafts.Haze, b: Util.Four, d: Rain.Drops}
 
-def lit_fin(+s: Sheet, +x: U32, +y: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & U32:
+def lit_fin(+s: Sheet, +x: U32, +y: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & Image:
   Sheet{g, cam, haze, b, +d} = s
   (w, +air) = r
-  (w, Render.drops_over(Rain.some(d), cam, d, x, y, air, Shafts.over(haze, Shafts.profile(b, (x % 4 : U32), (y % 4 : U32)), air, c)))
+  (w, Pix{Render.drops_over(Rain.some(d), cam, d, x, y, air, Shafts.over(haze, Shafts.profile(b, (x % 4 : U32), (y % 4 : U32)), air, c))})
 
-def lit_air(+s: Sheet, +x: U32, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
+def lit_air(+s: Sheet, +x: U32, +y: U32, r: Array<U32> & U32) -> Array<U32> & Image:
   Sheet{g, cam, haze, b, d} = s
   (w, c) = r
   lit_fin(s, x, y, c, Array.get(U32, w, place(airs(g), x, y)))
 
-def lit(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
+def lit(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   Sheet{g, cam, haze, b, d} = s
   lit_air(s, x, y, Array.get(U32, w, place(g, x, y)))
-
-def one4(same: Bool, +k0: U32, +k1: U32, +k2: U32, +k3: U32) -> Image:
-  match same:
-    case True{}:
-      Pix{k0}
-    case False{}:
-      Qua{Pix{k0}, Pix{k1}, Pix{k2}, Pix{k3}}
-
-def t2d(+k0: U32, +k1: U32, +k2: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, +k3) = r
-  (w, one4(U32.is_eq(k0, k1) && U32.is_eq(k1, k2) && U32.is_eq(k2, k3), k0, k1, k2, k3))
-
-def t2c(+s: Sheet, +x: U32, +y: U32, +k0: U32, +k1: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, k2) = r
-  t2d(k0, k1, k2, lit(s, (x + 1 : U32), (y + 1 : U32), w))
-
-def t2b(+s: Sheet, +x: U32, +y: U32, +k0: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, k1) = r
-  t2c(s, x, y, k0, k1, lit(s, x, (y + 1 : U32), w))
-
-def t2a(+s: Sheet, +x: U32, +y: U32, r: Array<U32> & U32) -> Array<U32> & Image:
-  (w, k0) = r
-  t2b(s, x, y, k0, lit(s, (x + 1 : U32), y, w))
-
-def t2(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
-  t2a(s, x, y, lit(s, x, y, w))
 
 # four tiles of `side` pixels, the array passed from one to the next
 def Tile() -> Type:
@@ -188,6 +162,9 @@ def four_b(~tile: Tile(), +side: U32, +s: Sheet, +x: U32, +y: U32, a: Image, r: 
 def four_a(~tile: Tile(), +side: U32, +s: Sheet, +x: U32, +y: U32, r: Array<U32> & Image) -> Array<U32> & Image:
   (w, a) = r
   four_b(~tile, side, s, x, y, a, tile(s, (x + side : U32), y, w))
+
+def t2(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
+  four_a(~lit, 1, s, x, y, lit(s, x, y, w))
 
 def t4_lit(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   four_a(~t2, 2, s, x, y, t2(s, x, y, w))

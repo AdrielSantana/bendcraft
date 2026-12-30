@@ -515,7 +515,7 @@ means revisiting that rule first. What the runtime allows:
       16×8 and 32×16 in place of 8×4: 0.2 and 1.1 worse.
     - The image by 8×8 tiles, a task each: 0.72 ms of the GPU, 1.06 by a
       four-way tree, 0.87 by tiles of 16×16. Its 2×2 squares of one colour
-      kept as one Pix or not: the same.
+      kept as one Pix or not: the same, so they are not.
     - No gain: the second `!` in place of a turn, the bottom half forked
       first, a tile's sixteen rays as one loop (17.63 against 17.25).
     How much is left in it: with all 32 lanes on one same pixel, no lane ever

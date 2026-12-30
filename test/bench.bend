@@ -2,28 +2,13 @@ import Base
 import ../src/world.bend as World
 import ../src/player.bend as Player
 import ../src/frame.bend as Frame
+import ./lib.bend as Lib
 
 # The frame without a window: five frames with the camera turning 0.01 rad
 # a frame, a checksum of the image per frame, the time of the `!` and of
 # the checksum walk apart. Once on the untouched world, once with 300
 # blocks placed. `bend test/bench.bend -o build/bench && ./build/bench`;
 # the checksums must not change between builds that change nothing visible.
-
-def total(+k: Nat, img: Image) -> U32:
-  match k:
-    case 0n:
-      match img:
-        case Pix{c}:
-          c
-        case Qua{tl, tr, bl, br}:
-          0
-    case 1n+j:
-      match img:
-        case Pix{c}:
-          c
-        case Qua{tl, tr, bl, br}:
-          a b c d = total(j, tl) total(j, tr) total(j, bl) total(j, br)
-          (a + b + c + d : U32)
 
 def turn(g: Player.Game) -> Player.Game:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
@@ -38,7 +23,7 @@ law bench:
 def bench_fin(n: Nat, +t0: Nat, +t1: Nat, r: Player.Game & Image) -> IO(Unit):
   (g, img) = r
   do IO<Unit>:
-    +sum : U32 = total(11n, img)
+    +sum : U32 = Lib.hash(12n, img)
     t2 : Nat <- IO.now()
     IO.print("gpu=" ++ Nat.show((t1 - t0 : Nat)) ++ " walk=" ++ Nat.show((t2 - t1 : Nat)) ++ " checksum=" ++ U32.show(sum))
     bench(n, turn(g))

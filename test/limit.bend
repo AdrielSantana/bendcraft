@@ -2,6 +2,7 @@ import Base
 import ../src/player.bend as Player
 import ../src/frame.bend as Frame
 import ../src/save.bend as Save
+import ./lib.bend as Lib
 import ./profile.bend as Profile
 import ./sky.bend as Export
 
@@ -10,25 +11,6 @@ import ./sky.bend as Export
 #                             SKIP, the last image given back as the game
 #                             does), the hash of its last picture
 #   limit shots W H PREFIX    each view's first picture, PREFIX<view>.tree
-
-def mix(+a: U32, b: U32) -> U32:
-  ((a .^. U32.shrn(a, 15n)) * 2246822519 + b : U32)
-
-def hash(+k: Nat, img: Image) -> U32:
-  match k:
-    case 0n:
-      match img:
-        case Pix{c}:
-          mix((c + 1 : U32), 7)
-        case Qua{tl, tr, bl, br}:
-          0
-    case 1n+j:
-      match img:
-        case Pix{c}:
-          mix((c + 1 : U32), 7)
-        case Qua{tl, tr, bl, br}:
-          a b c d = hash(j, tl) hash(j, tr) hash(j, bl) hash(j, br)
-          mix(mix(mix(mix(17, a), b), c), d)
 
 def turn(g: Player.Game) -> Player.Game:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
@@ -84,7 +66,7 @@ def frames_fin(n: Nat, skip: Nat, +all: Nat, +ms: Nat, +i: U32, +t0: Nat, +t1: N
 def frames(n, skip, all, ms, i, old, g):
   match n:
     case 0n:
-      IO.print("view " ++ name(i) ++ " us " ++ Nat.show(Nat.div(Nat.mul(ms, 1000n), all)) ++ " hash " ++ U32.show(hash(12n, old)))
+      IO.print("view " ++ name(i) ++ " us " ++ Nat.show(Nat.div(Nat.mul(ms, 1000n), all)) ++ " hash " ++ U32.show(Lib.hash(12n, old)))
     case 1n+m:
       do IO<Unit>:
         +t0 : Nat <- IO.now()
