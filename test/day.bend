@@ -340,6 +340,19 @@ def looks_of(cam: Render.Cam) -> U32:
 def looks_at(+t: U32) -> U32:
   looks_of(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Render.looks(), 64, 64, t))
 
+def same_cam(a: Render.Cam, r: Array<U32> & Render.Cam) -> Bool:
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = a
+  (w, b) = r
+  Render.Cam{qx, qy, qz, qyaw, qpit, qbase, qfar, qfl, qrw, qrh, qlx, qly, qlz, qclock, qweather, qwet, qseen} = b
+  Lib.near(px, qx, 0.0) && Lib.near(py, qy, 0.0) && Lib.near(pz, qz, 0.0) && Lib.near((yaw + 6.2831853 : F32), qyaw, 0.000001) && Lib.near(pit, qpit, 0.0)
+    && U32.is_eq(base, qbase) && U32.is_eq(far, qfar) && U32.is_eq(fl, qfl) && U32.is_eq(rw, qrw) && U32.is_eq(rh, qrh)
+    && Lib.near(lx, qlx, 0.0) && Lib.near(ly, qly, 0.0) && Lib.near(lz, qlz, 0.0) && U32.is_eq(clock, qclock)
+    && Lib.near(weather, qweather, 0.0) && Lib.near(wet, qwet, 0.0) && Lib.near(seen, qseen, 0.0)
+
+# a camera written in the world's array and read from it
+def cam_reads_back(+cam: Render.Cam) -> Bool:
+  same_cam(cam, Render.cam_get(Render.cam_put([0 : U32^20n], cam)))
+
 def main() -> IO(Unit):
   do IO<Unit>:
     Lib.expect(U32.is_ne(Sky.packed(Sky.gradient(True{}, 0.0, 0.8)), Sky.packed(Sky.gradient(True{}, 1.0, 0.8))), "sky has a vertical gradient")
@@ -475,6 +488,7 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(Sky.moon(False{}, 123, (0.0 - 1.0 : F32), 0.0, 1.0, 0.0, (0.0 - 1.0 : F32)), 123), "moon flag")
     Lib.expect(probe(69, 10, 64, 1.0, 0.0, 0.0), "shadow +x")
     Lib.expect(probe(59, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0), "shadow -x")
+    Lib.expect(cam_reads_back(Render.camera(64.43, 20.71, 0.5, (0.0 - 0.7 : F32), (0.0 - 0.55 : F32), 12345, 678, Render.looks_base(), 9, Render.looks(), 735, 462, (1048576 + 300000 : U32))), "the camera reads back from the world's array")
     Lib.expect(probe(64, 15, 64, 0.0, 1.0, 0.0), "shadow +y")
     Lib.expect(probe(64, 10, 69, 0.0, 0.0, 1.0), "shadow +z")
     Lib.expect(probe(64, 10, 59, 0.0, 0.0, (0.0 - 1.0 : F32)), "shadow -z")

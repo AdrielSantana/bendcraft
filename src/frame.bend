@@ -22,6 +22,11 @@ def shares(~draw: Screen.Draw(), on: Bool, +cam: Render.Cam, +g: Screen.Grid, w:
     case True{}:
       Screen.lane(~Screen.corner, cam, Screen.corners(g), Screen.lane(~draw, cam, g, w, i), i)
 
+def lane(~draw: Screen.Draw(), +i: U32, r: Array<U32> & Render.Cam) -> Array<U32>:
+  (w, +cam) = r
+  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, clock, weather, wet, seen} = cam
+  shares(~draw, Shafts.on(fl, base, ly), cam, Screen.pixels(rw, rh), w, i)
+
 # A task for each of the GPU's 2^14 lanes, in six splits, 2, 8 and 8 ways
 # and again: the runtime grows the tasks to 128 and then each of those to
 # 128, and every round of it costs what the one before did, so eight ways
@@ -29,20 +34,20 @@ def shares(~draw: Screen.Draw(), on: Bool, +cam: Render.Cam, +g: Screen.Grid, w:
 # the low bits of the lane's index (Screen.lane), and k, the tasks there are
 # before a split, is what its parts lie apart.
 @unsafe
-def lanes(~draw: Screen.Draw(), +n: Nat, two: Bool, +on: Bool, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
+def lanes(~draw: Screen.Draw(), +n: Nat, two: Bool, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
   match n:
     case 0n:
-      shares(~draw, on, cam, g, w, i)
+      lane(~draw, i, Render.cam_get(w))
     case 1n+m:
       match two:
         case True{}:
           +k2 = (k * 2 : U32)
-          a b = lanes(~draw, m, False{}, on, cam, g, w, i, k2) lanes(~draw, m, False{}, on, cam, g, w, (i + k : U32), k2)
+          a b = lanes(~draw, m, False{}, w, i, k2) lanes(~draw, m, False{}, w, (i + k : U32), k2)
           Array.join(U32, a, b)
         case False{}:
           +t = U32.is_eq(k, 16)
           +k8 = (k * 8 : U32)
-          a b c d p q r s = lanes(~draw, m, t, on, cam, g, w, i, k8) lanes(~draw, m, t, on, cam, g, w, (i + k : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 2 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 3 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 4 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 5 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 6 : U32), k8) lanes(~draw, m, t, on, cam, g, w, (i + k * 7 : U32), k8)
+          a b c d p q r s = lanes(~draw, m, t, w, i, k8) lanes(~draw, m, t, w, (i + k : U32), k8) lanes(~draw, m, t, w, (i + k * 2 : U32), k8) lanes(~draw, m, t, w, (i + k * 3 : U32), k8) lanes(~draw, m, t, w, (i + k * 4 : U32), k8) lanes(~draw, m, t, w, (i + k * 5 : U32), k8) lanes(~draw, m, t, w, (i + k * 6 : U32), k8) lanes(~draw, m, t, w, (i + k * 7 : U32), k8)
           Array.join(U32, Array.join(U32, Array.join(U32, a, b), Array.join(U32, c, d)), Array.join(U32, Array.join(U32, p, q), Array.join(U32, r, s)))
 
 def pair(l: Array<U32> & Image, r: Array<U32> & Image) -> Array<U32> & Image:
@@ -90,6 +95,11 @@ def opened(old: Image) -> Old:
     case Qua{a, b, c, d}:
       Old{a, b, c, d}
 
+def tile(+x: U32, +y: U32, r: Array<U32> & Render.Cam) -> Array<U32> & Image:
+  (w, +cam) = r
+  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, clock, weather, wet, seen} = cam
+  Screen.tile(w, cam, Shafts.haze(Shafts.on(fl, base, ly), weather, ly), x, y)
+
 # The image of the pixels, by a binary tree: a node at f = 2k is a square of
 # 2h = 8 * 2^k pixels and splits into its top and bottom rows, a row (f odd)
 # into its left and right squares of half h. A node exists only if its corner
@@ -98,10 +108,10 @@ def opened(old: Image) -> Old:
 # a frontier of tasks two-way until every lane holds one: a two-way tree
 # fills it with tasks of one size. Four-way, it took half as long again.
 @unsafe
-def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +cam: Render.Cam, +haze: Shafts.Haze, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
+def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
   match f:
     case 0n:
-      Screen.tile(w, cam, haze, x, y)
+      tile(x, y, Render.cam_get(w))
     case 1n+g:
       match wide:
         case True{}:
@@ -110,41 +120,41 @@ def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +cam: Render.Cam, +haze: Shaft
               Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
               +vy = ((y + h2 : U32) < rh : U32)
-              l r = fork(g, False{}, vy, opened(a), cam, haze, w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), cam, haze, w, rw, rh, h2, (x + h : U32), y)
+              l r = fork(g, False{}, vy, opened(a), w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), w, rw, rh, h2, (x + h : U32), y)
               pair(l, r)
             case False{}:
               Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
-              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), cam, haze, w, rw, rh, h2, x, y))
+              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), w, rw, rh, h2, x, y))
         case False{}:
           match v:
             case True{}:
               Old{a, b, c, d} = old
               +vx = ((x + h : U32) < rw : U32)
-              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, cam, haze, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, cam, haze, w, rw, rh, h, x, (y + h : U32))
+              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, w, rw, rh, h, x, (y + h : U32))
               quad2(top_row, low_row)
             case False{}:
               Old{a, b, c, d} = old
-              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, cam, haze, w, rw, rh, h, x, y))
+              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, w, rw, rh, h, x, y))
 
 # the halvings from the square that covers the render to a tile of 8x8
 def depth(+rw: U32, +rh: U32) -> Nat:
   U32.to_nat(Util.levels(11n, 8, U32.max(rw, rh), 0))
 
 # The frame: one `!`, whose turns are the pixels, with the shafts at their
-# tiles' corners, and the image of both over the last one, `old`. The camera
-# is shared as Data, the array by the lanes, which write words of their own.
+# tiles' corners, and the image of both over the last one, `old`. The array,
+# with the camera in it, is shared by the lanes, which write words of their
+# own.
 @unsafe
-def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
-  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, clock, weather, wet, seen} = cam
-  +on = Shafts.on(fl, base, ly)
+def turns(~draw: Screen.Draw(), +rw: U32, +rh: U32, old: Image, w: Array<U32>) -> Array<U32> & Image:
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), cam, Shafts.haze(on, weather, ly), lanes(~draw, 6n, True{}, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), lanes(~draw, 6n, True{}, w, 0, 1), rw, rh, h, 0, 0)
 
 @unsafe
-def cast(~draw: Screen.Draw(), cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
-  turns!(~draw, cam, old, w)
+def cast(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, +rw, +rh, lx, ly, lz, clock, weather, wet, seen} = cam
+  turns!(~draw, rw, rh, old, Render.cam_put(w, cam))
 
 # the frame of a camera that saw the sun (Render.sighted)
 def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Render.Cam) -> Array<U32> & Image:

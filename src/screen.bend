@@ -22,8 +22,9 @@ import ./rain.bend as Rain
 type Grid is Data:
   Grid{at: U32, wide: U32, high: U32}
 
+# past the camera's words (Render.cam_put)
 def pixels(+rw: U32, +rh: U32) -> Grid:
-  Grid{606208, ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
+  Grid{606240, ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
 
 # The other two grids stand past the pixels' and a row of blocks more, which
 # no lane writes and the image's last tiles of 8x8 may reach: a word a pixel
@@ -96,26 +97,7 @@ def lane(~draw: Draw(), +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> A
 # frame's haze, whose shafts it weighs from its tile's corners b by its
 # place, and under the tile's drops d of rain; a 2x2 of one colour is one Pix.
 type Sheet is Data:
-  Sheet{g: Grid, cam: Render.Cam, haze: Shafts.Haze, b: Shafts.Beams, d: Rain.Drops}
-
-def beams_d(+a: U32, +b: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, d) = r
-  (w, Shafts.Beams{a, b, c, d})
-
-def beams_c(+low: U32, +a: U32, +b: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, c) = r
-  beams_d(a, b, c, Array.get(U32, w, (low + 1 : U32)))
-
-def beams_b(+low: U32, +a: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, b) = r
-  beams_c(low, a, b, Array.get(U32, w, low))
-
-def beams_a(+top: U32, +low: U32, r: Array<U32> & U32) -> Array<U32> & Shafts.Beams:
-  (w, a) = r
-  beams_b(low, a, Array.get(U32, w, (top + 1 : U32)))
-
-def beams(w: Array<U32>, +top: U32, +low: U32) -> Array<U32> & Shafts.Beams:
-  beams_a(top, low, Array.get(U32, w, top))
+  Sheet{g: Grid, cam: Render.Cam, haze: Shafts.Haze, b: Util.Four, d: Rain.Drops}
 
 def lit_fin(+s: Sheet, +x: U32, +y: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   Sheet{g, cam, haze, b, +d} = s
@@ -180,23 +162,23 @@ def four_a(~tile: Tile(), +side: U32, +s: Sheet, +x: U32, +y: U32, r: Array<U32>
 def t4_lit(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   four_a(~t2, 2, s, x, y, t2(s, x, y, w))
 
-def t4_drops(+s: Sheet, +x: U32, +y: U32, b: Shafts.Beams, r: Array<U32> & Rain.Drops) -> Array<U32> & Image:
+def t4_drops(+s: Sheet, +x: U32, +y: U32, b: Util.Four, r: Array<U32> & Rain.Drops) -> Array<U32> & Image:
   Sheet{g, cam, haze, b0, d0} = s
   (w, d) = r
   t4_lit(Sheet{g, cam, haze, b, d}, x, y, w)
 
-def t4_of(+s: Sheet, +x: U32, +y: U32, r: Array<U32> & Shafts.Beams) -> Array<U32> & Image:
+def t4_of(+s: Sheet, +x: U32, +y: U32, r: Array<U32> & Util.Four) -> Array<U32> & Image:
   Sheet{g, cam, haze, b0, d0} = s
   (w, b) = r
   t4_drops(s, x, y, b, Render.drops_about(cam, w, x, y))
 
 def t4(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   Sheet{+g, cam, haze, b, d} = s
-  t4_of(s, x, y, beams(w, place(corners(g), (x / 4 : U32), (y / 4 : U32)), place(corners(g), (x / 4 : U32), (y / 4 + 1 : U32))))
+  t4_of(s, x, y, Util.four(w, place(corners(g), (x / 4 : U32), (y / 4 : U32)), place(corners(g), (x / 4 : U32), (y / 4 + 1 : U32))))
 
 def t8(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   four_a(~t4, 4, s, x, y, t4(s, x, y, w))
 
 def tile(w: Array<U32>, +cam: Render.Cam, haze: Shafts.Haze, +x: U32, +y: U32) -> Array<U32> & Image:
   Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = cam
-  t8(Sheet{pixels(rw, rh), cam, haze, Shafts.Beams{0, 0, 0, 0}, Rain.none()}, x, y, w)
+  t8(Sheet{pixels(rw, rh), cam, haze, Util.Four{0, 0, 0, 0}, Rain.none()}, x, y, w)

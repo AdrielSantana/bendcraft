@@ -20,10 +20,6 @@ def enc(+v: F32) -> U32:
 def dec(+n: U32) -> F32:
   (Util.u2f(n) / 1000.0 - 1000.0 : F32)
 
-# yaw modulo a turn
-def wrap(+yaw: F32) -> F32:
-  (yaw - F32.floor((yaw / 6.2831853 : F32)) * 6.2831853 : F32)
-
 def num_of(m: Maybe<&2, U32>) -> U32:
   match m:
     case None{}:
@@ -63,7 +59,7 @@ def text_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, +sel: U32, clock:
   World.Meta{m, +ox, +oz, q, np, gone} = meta
   (World.W{ring, meta},
    "bendcraft 1 " ++ U32.show(ox) ++ " " ++ U32.show(oz) ++ " " ++ U32.show(enc(px)) ++ " " ++ U32.show(enc(py)) ++ " " ++ U32.show(enc(pz))
-   ++ " " ++ U32.show(enc(wrap(yaw))) ++ " " ++ U32.show(enc(pit)) ++ " " ++ U32.show(sel) ++ " " ++ U32.show(clock) ++ counts_text(bag)
+   ++ " " ++ U32.show(enc(Util.wrap(yaw))) ++ " " ++ U32.show(enc(pit)) ++ " " ++ U32.show(sel) ++ " " ++ U32.show(clock) ++ counts_text(bag)
    ++ col_lines(Map.to_list(&2, World.Col, m)))
 
 def text_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,

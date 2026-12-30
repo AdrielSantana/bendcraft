@@ -78,8 +78,9 @@ depth buffer: a ray a pixel walks the voxel grid (a DDA) and the first
 block it meets is what is seen. A new look (water, clouds, a reflection,
 a shadow) is more arithmetic along the ray, or a second ray. An entity is
 a few boxes a ray tests. Texture, fog, light: pure functions of the hit.
-- **Data is small and plain.** Scalars in a record (`Cam`) ride in
-registers to every lane. The world is one `Array<U32>` every ray reads by
+- **Data is small and plain.** Scalars in a record (`Cam`) are
+written in the world's array once a frame, and every lane reads them into
+its registers. The world is one `Array<U32>` every ray reads by
 index. Sparse edits live in a `Map` on the host. There are no handles
 into GPU memory and no copies to manage: one heap is shared by the CPU
 and the GPU.
@@ -109,7 +110,7 @@ make bench      # five frames at six sizes on Metal, a checksum a frame
 make profile    # what each look costs, at four sizes
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `339d5e021f9679242eef73e023bad140` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `c5646a174bfe109692d6cde455005ce6` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
 digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
@@ -230,9 +231,10 @@ this game (`docs/perf.md`).
 - What every lane shares must be flat (`Cam`: scalars, copied by words) or
 the one array (`w`, read at a plain load). A `+` tree read by every lane
 costs a count a node a pixel, on every node of that type.
-- A new parameter rides in every task. The far map's `Cam.far`
-(2026-09-22) measured free, so a number with a meaning of its own
-gets a word, not spare bits of another; measure. The
+- A word a task hands on is written and read again at every split down to
+it: the camera's 17, out of the tasks and into the array, gave 0.24 ms
+(`docs/perf.md`, 56). A new number with a meaning of its own gets a word of
+`Cam` (`Render.cam_put`, `cam_get`), not spare bits of another; measure. The
 game's clock (`Cam.clock`, 2026-09-27), handed through the fifteen defs
 from a ray to the clouds, read about 1 ms at 1470×796 and none at scale 2.
 How much of the sun or the moon the eye sees (`Cam.seen`, found on
@@ -381,8 +383,9 @@ rounds (`World.relight`: an edit relights the 27x27 columns it can
 reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that
 cell is lit (`Render.glow_read`), and the day fades the light out
-(`Torch.night`). The array's words from 606208 are the screen's: the
-frame's pixels, a word each of their air (`Shafts.air`), then the
+(`Torch.night`). The array's words from 606208 are the frame's: 32 for
+the camera (`Render.cam_word`), then the
+pixels, a word each of their air (`Shafts.air`), then the
 corners' shafts, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,
 `Screen.corners`), as deep an array as they need
 (`Screen.room`); a frame writes them and nothing else reads them.

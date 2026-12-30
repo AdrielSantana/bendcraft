@@ -620,6 +620,20 @@ means revisiting that rule first. What the runtime allows:
     the same picture. Four ways in eight splits gives as much, 16 and 8 ways
     in four less than none.
 
+- **56. The camera out of the tasks** — kept (2026-12-30). A task carries
+    its def's arguments, written by the task that splits and read by the one
+    that runs, at every split: the camera's 17 words and the haze's two were
+    most of a task of the pixels (25 words) and of the image (30). They are
+    words of the world's array now, written by the host before the `!`, and
+    a lane or a tile reads them once (`Render.cam_get`): 5.27 → 5.03 ms at
+    735×462, 15.37 → 14.94 at 1470×924, half of it in each turn. Six of the
+    eight pictures are the same bit for bit; at the two lakes some 300 of
+    340 thousand pixels move, six by over 8 levels, since a yaw is now taken
+    within a turn. A float goes in as its parts of 2^-23 or of
+    2^-30: Bend reads a float's bits, and makes no float of them. Read again
+    after a pixel's walks, for the registers it held through them: 0.1
+    slower.
+
 ## Tried, and worth nothing here
 
 - Typed picks, `pick(c, a: F32, b: F32)` and `word` for U32, in place of

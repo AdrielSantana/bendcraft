@@ -22,10 +22,6 @@ def edge(+i: U32) -> F32:
 def at(+i: U32) -> F32:
   ((edge(i) + edge((i + 1 : U32))) * 0.5 : F32)
 
-# the tile's four corners, a nibble a point, the first point the low one
-type Beams is Data:
-  Beams{tl: U32, tr: U32, bl: U32, br: U32}
-
 # The points of four corners weighed in sixteenths, a byte a point, so four
 # points a word: a byte holds the 15 * 16 a full point comes to and the 8
 # that rounds it to the nearest
@@ -37,9 +33,10 @@ def half(+c: U32) -> U32: (c .&. 252645135 : U32)
 
 def other(+c: U32) -> U32: half(U32.shrn(c, 4n))
 
-# the profile of the pixel (fx, fy) of its tile
-def profile(b: Beams, +fx: U32, +fy: U32) -> U32:
-  Beams{+tl, +tr, +bl, +br} = b
+# the profile of the pixel (fx, fy) of its tile, whose corners, the top two
+# and the low two, hold a nibble a point, the first point the low one
+def profile(b: Util.Four, +fx: U32, +fy: U32) -> U32:
+  Util.Four{+tl, +tr, +bl, +br} = b
   (weighed(half(tl), half(tr), half(bl), half(br), fx, fy) + weighed(other(tl), other(tr), other(bl), other(br), fx, fy) * 16 : U32)
 
 # the haze the eye sees to d is 24 less 24 times what is left of the light

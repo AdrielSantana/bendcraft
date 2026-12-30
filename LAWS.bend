@@ -7,6 +7,7 @@
 # not proved.
 
 import Base
+import ./src/util.bend as Util
 import ./src/world.bend as World
 import ./src/player.bend as Player
 import ./src/render.bend as Render
@@ -589,13 +590,13 @@ law water_puts_a_torch_out:
 law the_light_follows_the_flow_s_marks:
   {(World.light_at(0), (World.light_at(262128) + 3 : U32)) == ((World.mark_at(262128) + 1 : U32), 606207) : U32 & U32}
 
-# The frame's pixels lie past the light's plane, their air past them and a
-# row of blocks more, the corners of their tiles past as many again, and the
-# array has room for all: 2^21 words at the player's 735x462, 2^22 with a ray
-# for every point of the same screen.
+# The frame's camera lies past the light's plane, its pixels 32 words past
+# it, their air past them and a row of blocks more, the corners of their
+# tiles past as many again, and the array has room for all: 2^21 words at the
+# player's 735x462, 2^22 with a ray for every point of the same screen.
 law the_screen_follows_the_light:
-  {(Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
-    == ((World.light_at(262128) + 4 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468)) : U32 & U32 & U32}
+  {(Render.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
+    == ((World.light_at(262128) + 4 : U32), (Render.cam_word() + 32 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468)) : U32 & U32 & U32 & U32}
 
 law the_array_holds_the_screen:
   {(Screen.room(735, 462), Screen.room(1470, 924)) == (21n, 22n) : Nat & Nat}
@@ -617,10 +618,10 @@ def like_corners(n: Nat, +i: U32, +c: U32) -> Bool:
   match n:
     case 0n: True{}
     case 1n+k:
-      U32.is_eq(Shafts.profile(Shafts.Beams{c, c, c, c}, (i % 4 : U32), (i / 4 : U32)), c) && like_corners(k, (i + 1 : U32), c)
+      U32.is_eq(Shafts.profile(Util.Four{c, c, c, c}, (i % 4 : U32), (i / 4 : U32)), c) && like_corners(k, (i + 1 : U32), c)
 
 law a_pixel_weighs_its_tile_s_corners:
-  {(like_corners(16n, 0, 4294967295), like_corners(16n, 0, 19088743), Shafts.profile(Shafts.Beams{0, 4294967295, 0, 0}, 1, 0)) == (True{}, True{}, 1145324612) : Bool & Bool & U32}
+  {(like_corners(16n, 0, 4294967295), like_corners(16n, 0, 19088743), Shafts.profile(Util.Four{0, 4294967295, 0, 0}, 1, 0)) == (True{}, True{}, 1145324612) : Bool & Bool & U32}
 
 # --- the HUD's image: solid where it draws, clear where the scene shows ----
 

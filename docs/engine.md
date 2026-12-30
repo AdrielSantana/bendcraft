@@ -17,6 +17,10 @@ look is a bit, of `Cam.fl` or of the high bits of `Cam.base`, and with a
 look off every pixel takes the path it took before it, byte for byte;
 `make profile` measures each.
 
+The host writes the camera in the world's array, a word a number, and each
+task of the frame reads it there (`Render.cam_put`, `Render.cam_get`): handed
+from task to task it was copied at every split.
+
 The `!` takes two turns on the GPU, each a tree of tasks that starts
 where the one before it ended (`src/frame.bend`). The first finds the
 pixels, and the shafts at the corners of their 4×4 tiles, in words of their
@@ -64,7 +68,7 @@ water's mask, eight words of its amounts, a byte a cell, the leaves and
 torches and the mask of partial cells. Thirty-two heights in one word is what
 makes it cheap: the ray sees a column as a machine word, and break or
 place is one bit. Above the columns lie the far map, the clouds', the
-meadow's, the flow's marks, the light's and the frame's pixels. An edit is a few `Array.set` on
+meadow's, the flow's marks, the light's, the frame's camera and its pixels. An edit is a few `Array.set` on
 the host; a built world costs what an untouched one does.
 
 **It is endless.** The terrain is seeded value noise, three octaves, a pure
@@ -542,7 +546,7 @@ the game uses.
 | water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
-| the screen | the frame's pixels, their air and their corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place | 3 |
+| the screen | the frame's camera, its pixels, their air and their corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place | 3 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
 | the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere; an unknown key sets no bit; the wheel goes around the ten slots | 7 |
 
