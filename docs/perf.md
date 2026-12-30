@@ -48,6 +48,33 @@ takes about twice its pixels' mean (1.7 to 2.1 in three views, walks
 merged into one loop or not). Every blade near the eye is set up again
 for each of the some 500 rays that cross its cell.
 
+## Bend against Metal by hand
+
+The bare walk of 60 steps, no look but a count of its steps, at the start's
+view (2026-12-29, Bend 2.0.40 with our changes, ms a frame, the camera
+turning, three rounds, warm). Every Bend row gives the same picture, the
+Metal ones part from it in 1 and 5 pixels.
+
+| | 735×462 | 1470×924 |
+|---|---|---|
+| Metal by hand, out at the hit | 0.6 | 1.6 |
+| Metal by hand, all 60 steps | 0.7 | 2.1 |
+| Bend, no walk: the fork, a colour a pixel | 0.95 | 1.8 |
+| Bend, a lean walk, all 60 steps | 1.8 | 4.7 |
+| Bend, a lean walk, out at the hit | 2.0 | 5.4 |
+| Bend, the game's walk alone | 2.8 | 8.3 |
+| the same, without the leaves' and torches' plane | 2.3 | 6.6 |
+| the same, without the grass's rim | 2.5 | 7.1 |
+| the same, without either | 1.9 | 5.3 |
+| the game's program, the same rays (flag 32) | 3.5 | 10.4 |
+
+So Bend costs about a millisecond a `!` at scale 2 and some 1.6 times
+Metal's time a ray; leaving a loop early, which Metal gains by, it loses by.
+The game's own walk costs more than that: the plane it reads with every
+column and the rim it keeps at every step are a millisecond of the frame's
+14, and standing in one kernel with all the looks up to 0.7 more. The
+grass was not written by hand, so what Bend costs there is not known.
+
 ## How to try one
 
 - One technique a build, against the build before, six alternated rounds
