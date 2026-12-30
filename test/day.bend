@@ -101,6 +101,19 @@ def walked(n: Nat, ms: Nat) -> String:
 def same_walk(n: Nat, ms: Nat) -> Bool:
   String.eq(walked(n, ms), walked(1000n, 1n))
 
+# the highest the eye of a player who jumps from a block at y 29 stands
+def highest(n: Nat, +top: F32, r: Player.Spot & Player.Game) -> F32:
+  match n:
+    case 0n:
+      top
+    case 1n+m:
+      (Player.Spot{x, y, z}, g) = r
+      highest(m, F32.max(top, y), Player.steps(1n, Player.Spot{x, 0.0, z}, g))
+
+def stood(g: Player.Game) -> Player.Game:
+  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag} = g
+  Player.G{World.edit(w, 64, 64, 29, True{}, 6), px, 31.5, pz, yaw, pit, vy, held, edge, sel, res, t, bag}
+
 def shown(r: Array<U32> & U32) -> U32:
   (w, c) = r
   c
@@ -530,6 +543,8 @@ def main() -> IO(Unit):
                      clock(Player.advance(fixture(1234), 33))), "frame rate independent clock")
     Lib.expect(same_walk(50n, 20n) && same_walk(40n, 25n) && same_walk(20n, 50n) && same_walk(125n, 8n),
       "a second's walk ends at the same place at 20, 40, 50, 125 and 1000 frames a second")
+    Lib.expect(Lib.near(highest(40n, 0.0, (Player.Spot{0.0, 0.0, 0.0}, Player.on_key(stood(fixture(0)), 32, True{}))), 31.5, 0.0),
+      "the eye stays under the world's top, where every ray starts, jump as the player may")
     Lib.expect(U32.is_eq(clock(Player.advance(Player.on_key(fixture(1000), 104, True{}), 16)), 2024)
       && U32.is_eq(clock(Player.advance(Player.on_key(fixture(5000), 71, True{}), 16)), 3976)
       && U32.is_eq(clock(Player.advance(Player.on_key(Player.on_key(fixture(1000), 104, True{}), 104, False{}), 16)), 1016),

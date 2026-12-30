@@ -1368,31 +1368,12 @@ def walked(on: Bool, part: Bool, w: Array<U32>, +base: U32, +fl: U32, +ck: Cloud
         case True{}:
           walk_from(~True{}, ~True{}, 60n, w, base, fl, wind_of(fl, ck), ox, oy, oz, dx, dy, dz, 0.0)
 
-def run_water(on: Bool, w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32,
-              +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +spot: U32) -> Array<U32> & U32:
-  shade(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, spot, walked(on, Util.on(base, 536870912), w, base, fl, ck, ox, oy, oz, dx, dy, dz))
-
-def blank(+counts: Bool, r: Array<U32> & U32) -> Array<U32> & U32:
-  (w, c) = r
-  (w, Bool.pick(U32, counts, 0, c))
-
-# A ray that never comes under the world's top reads the world zero times
-# but for the clouds' map (and counts no step and no hit under the
-# profile's flags).
-def shoot(go: Bool, w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32,
+# a pixel's ray: the eye stands under the world's top, over the window's
+# middle, so it starts among the window's columns (Player.step_bump)
+def shoot(w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32,
           +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +spot: U32) -> Array<U32> & U32:
-  match go:
-    case False{}:
-      blank(((fl .&. 96) > 0 : U32), aired(True{}, spot, 0, Clouds.above(w, fl, fw, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz)))
-    case True{}:
-      run_water(Util.on(fl, 2097152), w, base, fw, ck, ox, oy, oz, dx, dy, dz, v, fl, lx, ly, lz, spot)
-
-# From over the world's top a ray starts where it comes down to it. The eye
-# is always over the window's middle, so no other side of it is in the way.
-def clipped(w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32,
-            +dx: F32, +dy: F32, +dz: F32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +spot: U32) -> Array<U32> & U32:
-  +s = (F32.max(((32.0 - oy) / F32.min(dy, (0.0 - 0.00001 : F32)) : F32), 0.0) + 0.002 : F32)
-  shoot((oy < 32.0 : F32) || (dy < 0.0 : F32), w, base, fw, ck, (ox + dx * s : F32), (oy + dy * s : F32), (oz + dz * s : F32), dx, dy, dz, v, fl, lx, ly, lz, spot)
+  shade(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, spot,
+    walked(Util.on(fl, 2097152), Util.on(base, 536870912), w, base, fl, ck, ox, oy, oz, dx, dy, dz))
 
 # ---------- the player ----------
 
@@ -1615,7 +1596,7 @@ def shade_aim(+ox: F32, +oy: F32, +oz: F32, +base: U32, +far: U32, +fl: U32, +lx
               +u: F32, +v: F32, +spot: U32, w: Array<U32>, a: Aim) -> Array<U32> & U32:
   Aim{+dx, +dy, +dz, +fx, +fy, +fz, +rx, +rz, +ex, +ey, +ez} = a
   lensed(seen, u, v, dx, dy, dz, fx, fy, fz, rx, rz, ex, ey, ez, lx, ly, lz,
-    clipped(w, base, far, ck, ox, oy, oz, dx, dy, dz, Clouds.sky(fl, ck, dx, dy, dz, lx, ly, lz), fl, lx, ly, lz, spot))
+    shoot(w, base, far, ck, ox, oy, oz, dx, dy, dz, Clouds.sky(fl, ck, dx, dy, dz, lx, ly, lz), fl, lx, ly, lz, spot))
 
 # the camera with the game's own looks but for `less`, spelt out for the
 # compiler, which leaves out of the GPU's program what only another look
