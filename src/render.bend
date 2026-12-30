@@ -906,7 +906,7 @@ def rimmed(on: Bool, +base: U32, +fw: U32, +ck: Clouds.Now, +fl: U32, +eye: F32,
       (w, +c) = r
       +wet = Wet.wetness(Util.on(fl, 1024), ck)
       rim_met(base, fw, ck, fl, eye, ox, oy, oz, dx, dy, dz, v, lx, ly, lz, c, t1, spot, reach,
-        Grass.march((wet > 0.0 : F32), w, base, fw, Clouds.clock(ck), wet, ox, oy, oz, dx, dy, dz, rim, t1))
+        Grass.march(Util.on(fl, 1024), w, base, fw, Clouds.clock(ck), wet, ox, oy, oz, dx, dy, dz, rim, t1))
 
 # the block the mirror's ray met: its type's colour, the texture (a grass
 # top the meadow seen from afar), the face's tone, darker when the face
@@ -1126,7 +1126,7 @@ def typed(+distant: Bool, +v: U32, +fl: U32, +base: U32, +fm: U32, +ck: Clouds.N
   +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_get(word, hy))
   +col = meadow_top(Util.on(fl, 2048) && U32.is_eq(what, 0) && Bool.not(side), fm, sx, sz, t, blockcol(what, side, yf), tone, tex_if(Util.on(fl, 4), u, wf))
   +wet = Wet.wetness(Util.on(fl, 1024), ck)
-  soak((wet > 0.0 : F32), distant, wet, base, fm, ck, cx, cy, cz,
+  soak(Util.on(fl, 1024), distant, wet, base, fm, ck, cx, cy, cz,
     Bool.not(side) && ((what < 4 : U32) || U32.is_eq(what, 6)) && facing_up(m), u, wf, t, oy, m, v, f, fl, lx, ly, lz,
     after_sun(distant, v, col, f, base, fm, cx, cy, cz, ux, 0.0, uz, 0.0, ey, ez, fu, fw,
               Util.on(fl, 131072), ndl, ly, lamp, unit, Util.on(fl, 2),
@@ -1431,16 +1431,21 @@ def looks() -> U32: 4294967183
 # holds one
 def looks_base() -> U32: 3623878656
 
+# the looks that only a wet world shows, the rain's and the wet's: the
+# camera leaves them out of a dry one's
+def rainy() -> U32: 1536
+
 def with_partial(+more: U32, some: Bool) -> U32:
   Bool.pick(U32, some, (more .|. 536870912 : U32), more)
 
 def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, more: U32, sel: U32,
            +fl: U32, rw: U32, rh: U32, +clock: U32) -> Cam:
   +cycle = Util.on(fl, 33554432)
-  Cam{px, py, pz, yaw, pit, Torch.in_hand(Water.with_looks(base, more), sel), far, fl, rw, rh,
+  +wet = Wet.left(clock)
+  Cam{px, py, pz, yaw, pit, Torch.in_hand(Water.with_looks(base, more), sel), far, Bool.pick(U32, (wet > 0.0 : F32), fl, (fl .&. U32.not(rainy()) : U32)), rw, rh,
       Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
       Bool.pick(F32, cycle, Day.sun_y(clock), 0.8),
-      Bool.pick(F32, cycle, Day.sun_z(clock), 0.36), clock, Clouds.weather(clock), Wet.left(clock), 0.0}
+      Bool.pick(F32, cycle, Day.sun_z(clock), 0.36), clock, Clouds.weather(clock), wet, 0.0}
 
 # ---------- the sun as the eye sees it ----------
 # How much of the sun, or of the moon once it has set (Sky.side), the eye
@@ -1577,11 +1582,12 @@ def shade_aim(+ox: F32, +oy: F32, +oz: F32, +base: U32, +far: U32, +fl: U32, +lx
   lensed(Util.on(fl, 524288), seen, u, v, dx, dy, dz, fx, fy, fz, rx, rz, ex, ey, ez, lx, ly, lz,
     clipped(w, base, far, ck, ox, oy, oz, dx, dy, dz, Clouds.sky(fl, ck, dx, dy, dz, lx, ly, lz), fl, lx, ly, lz, spot))
 
-# the camera with the game's own looks, spelt out for the compiler, which
-# leaves out of the GPU's program what only another look would run
-def plain(cam: Cam) -> Cam:
+# the camera with the game's own looks but for `less`, spelt out for the
+# compiler, which leaves out of the GPU's program what only another look
+# would run
+def plain(+less: U32, cam: Cam) -> Cam:
   Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = cam
-  Cam{px, py, pz, yaw, pit, (base .|. looks_base() : U32), far, looks(), rw, rh, lx, ly, lz, clock, weather, wet, seen}
+  Cam{px, py, pz, yaw, pit, (base .|. looks_base() : U32), far, (looks() .&. U32.not(less) : U32), rw, rh, lx, ly, lz, clock, weather, wet, seen}
 
 # the pixel's colour, and at spot the word its shafts are laid from (aired)
 def shade_px(+cam: Cam, w: Array<U32>, +pxi: U32, +pyi: U32, +spot: U32) -> Array<U32> & U32:

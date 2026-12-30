@@ -5,6 +5,7 @@ import ./util.bend as Util
 import ./screen.bend as Screen
 import ./shafts.bend as Shafts
 import ./player.bend as Player
+import ./wet.bend as Wet
 
 # THE FRAME: the one `!` a frame, and the game's view through it. Its tree
 # hands the ring to both halves of every fork (`+w`, given back by
@@ -164,10 +165,19 @@ def view_more(old: Image, g: Player.Game, +fl: U32, more: U32) -> Player.Game & 
 def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
   view_more(Pix{0}, g, fl, Render.looks_base())
 
+def view_in(wet: Bool, old: Image, g: Player.Game) -> Player.Game & Image:
+  match wet:
+    case False{}:
+      Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+      view_w(~Screen.dry, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Render.looks(), Render.looks_base(), w)
+    case True{}:
+      Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+      view_w(~Screen.wet, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Render.looks(), Render.looks_base(), w)
+
 # the game's own, over the last image
 def view_over(old: Image, g: Player.Game) -> Player.Game & Image:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  view_w(~Screen.plain, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Render.looks(), Render.looks_base(), w)
+  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, +clock, bag} = g
+  view_in((Wet.left(clock) > 0.0 : F32), old, Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag})
 
 def view(g: Player.Game) -> Player.Game & Image:
   view_over(Pix{0}, g)

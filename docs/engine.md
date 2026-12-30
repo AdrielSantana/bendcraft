@@ -23,8 +23,8 @@ pixels, and the shafts at the corners of their 4×4 tiles, in words of their
 own past the light's plane in the world's array, which `Screen.room` makes
 deep enough for the render (`src/screen.bend`). The second reads the pixels
 back into the image, a quadtree, 8×8 a task, over the last frame's image,
-whose nodes each task gives back to the heap, and lays the haze's light
-over them there, the one look that needs what other lanes found.
+whose nodes each task gives back to the heap, and lays over them there the
+two looks a tile finds once for its pixels, the haze's light and the rain.
 
 The first has a task for each of the GPU's 2^14 lanes, and what a
 lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at

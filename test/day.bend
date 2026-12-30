@@ -332,6 +332,14 @@ def night_sky(on: Bool, +dx: F32, +dy: F32, +dz: F32, +sy: F32) -> U32:
 def haloed(on: Bool, +dx: F32, +dy: F32) -> U32:
   Sky.packed(Sky.halo(on, Sky.Tint{1.0, 226.0, 64.0}, dx, dy, 0.0, 0.6, 0.8, 0.0))
 
+# the looks the game's camera has at the clock t
+def looks_of(cam: Render.Cam) -> U32:
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = cam
+  fl
+
+def looks_at(+t: U32) -> U32:
+  looks_of(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Render.looks(), 64, 64, t))
+
 def main() -> IO(Unit):
   do IO<Unit>:
     Lib.expect(U32.is_ne(Sky.packed(Sky.gradient(True{}, 0.0, 0.8)), Sky.packed(Sky.gradient(True{}, 1.0, 0.8))), "sky has a vertical gradient")
@@ -374,6 +382,9 @@ def main() -> IO(Unit):
       "the drops are the world's: the same when the window moves a column under the eye, others when the eye moves through them")
     Lib.expect(shared(0.00584, 0.00584) && shared((0.0 - 0.00584 : F32), 0.00584) && shared(0.00584, (0.0 - 0.00584 : F32)) && shared((0.0 - 0.00584 : F32), (0.0 - 0.00584 : F32)),
       "the drops gathered about a tile's middle are those its corners' rays would find")
+    Lib.expect(U32.is_eq(looks_at(1203323), Render.looks()) && U32.is_eq(looks_at(1769472), Render.looks())
+      && U32.is_eq((looks_at(Day.morning()) .|. Render.rainy() : U32), Render.looks()) && Bool.not(Util.on(looks_at(Day.morning()), Render.rainy())),
+      "a dry world's camera leaves out the looks of the rain and of the wet, a wet one's keeps them after the rain too")
     Lib.expect((Wet.left(1203323) > 0.5 : F32) && F32.is_eq(Rain.amount(Clouds.weather(1769472)), 0.0) && (Wet.left(1769472) > 0.0 : F32)
       && F32.is_eq(Wet.left(2293760), 0.0) && F32.is_eq(Wet.left(3145728), 0.0) && F32.is_eq(Wet.left(Day.morning()), 0.0)
       && F32.is_eq(Wet.wetness(False{}, Wet.now(1203323)), 0.0),

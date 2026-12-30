@@ -450,12 +450,25 @@ means revisiting that rule first. What the runtime allows:
     6.1 and 20.8 → 15.8, the meadow by torchlight 10.8 → 10.2 and 35.0 →
     31.3, the lake 0.1 slower and the lake in the rain 0.2 at the small size.
 - **28. Looks the compiler knows** — kept (2026-12-30). The game draws with
-    every look on, yet each pixel tested their bits. `Screen.plain` spells
+    every look on, yet each pixel tested their bits. `Render.plain` spells
     the looks out in the camera, and the compiler folds the tests away;
     only the profile and the tests, which turn looks off, run the program
     that asks (`Screen.pixel`). Eight alternated rounds, the mean of eight
     views, 10.29 → 10.03 ms at 735×462 and 31.5 → 30.1 at 1470×924. Both
     programs in one kernel, the game's chosen as it runs, gained nothing.
+- **46. A program for a dry world** — kept (2026-12-30). With 45 the wet's
+    code still cost a dry frame 0.16 to 0.25 ms without running: the soaked
+    face with its mirror walk, the puddles in the meadow. The host knows
+    whether the world is wet, so the game has two copies of the pixel's
+    program in its kernel, one without the rain's looks and one that need not
+    ask for them (`Screen.dry`, `Screen.wet`). The same picture dot for dot;
+    six and four alternated rounds, the mean of eight views: 6.00 → 5.83 ms
+    at 735×462, 17.5 → 16.8 at 1470×924, every dry view 3 to 6% less and the
+    lake in the rain the same and 1% less; the build 18 s and not 10. A third
+    copy, for a dry day, with no stars, no moon and no torch's light, would
+    save its views 0.09 more alone, but with the other two in the kernel every
+    view read 0.3 slower: past two copies the compilers make calls of what
+    they inlined.
 
 ## The runtime
 

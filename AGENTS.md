@@ -270,7 +270,9 @@ sun steps a column, not a cell, and takes all its steps, `Render.glance`).
 What a hit reads and computes after it is most of a frame.
 - A copy of a walk for a case the frame knows (`~partial`, `~rain`) pays
 where it runs and is free where it does not: one copy for both cases cost
-0.2 ms each (`docs/perf.md`, 40).
+0.2 ms each (`docs/perf.md`, 40). The pixel's whole program has two, for a
+dry world and a wet one (`Screen.dry`, `Screen.wet`, 46); a third slowed
+all three.
 - The HUD (`src/hud.bend`) is an image of its own over the frame's, sharp
 at any scale; no ray draws it, and the bench does not hold it. It is
 drawn again only when a word of `Hud` changes (`Hud.same`): `sel` the
