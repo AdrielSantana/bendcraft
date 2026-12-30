@@ -153,50 +153,64 @@ def cup(+real: Bool, +t: F32, +t1: F32, +z: F32, +ux: F32, +uz: F32, +dx: F32, +
 def heart_at(+real: Bool, +t: F32, +t1: F32, +z: F32, +ifp: F32) -> F32:
   Bool.pick(F32, real && (t > 0.0 : F32) && (t < t1 : F32) && (z >= 0.0 : F32), F32.clamp(((0.017 - z * 1.4285714) * ifp + 0.5 : F32), 0.0, 1.0), 0.0)
 
+# The flower hashed c in four small defs, since a def of over 8192
+# characters of C is a real call, and the walk paid for one at every cell
+# it met. Its cup, tilted its own way (nx, nz) and turned its own way (a
+# second hash), where the ray meets it at ta and tb, za and zb up its axis;
+# stem is how much of the pixel its stem covers, tc how far along the ray
+# its heart, (vx, vz) off the eye, is nearest.
+def head_of(+c: U32, +real: Bool, +ta: F32, +tb: F32, +t1: F32, +za: F32, +zb: F32, +vx: F32, +vz: F32, +dx: F32, +dz: F32, +nx: F32, +nz: F32,
+            +ifp: F32, +tc: F32, +stem: F32) -> Tuft:
+  +turn = (byte(Sky.star_hash(c, 7)) * 6.2831853 : F32)
+  +ca = F32.cos(turn)
+  +sa = F32.sin(turn)
+  +pa = cup(real, ta, t1, za, (0.0 - vx : F32), (0.0 - vz : F32), dx, dz, nx, nz, ca, sa, ifp)
+  +pb = cup(real, tb, t1, zb, (0.0 - vx : F32), (0.0 - vz : F32), dx, dz, nx, nz, ca, sa, ifp)
+  +head = (pa + pb - pa * pb : F32)
+  +a = F32.max(head, stem)
+  Tuft{a, a, (a * 0.9 : F32), a, head, F32.max(heart_at(real, ta, t1, za, ifp), heart_at(real, tb, t1, zb, ifp)), (a * tc : F32)}
+
+# where the ray meets the cone, the roots of qa t^2 + 2 qb t + qc: na up its
+# axis a unit of the ray, nb at the eye
+def on_cone(+c: U32, +qa: F32, +qb: F32, +qc: F32, +na: F32, +nb: F32, +t1: F32, +vx: F32, +vz: F32, +dx: F32, +dz: F32, +nx: F32, +nz: F32,
+            +ifp: F32, +tc: F32, +stem: F32) -> Tuft:
+  +disc = (qb * qb - qa * qc : F32)
+  +sq = F32.sqrt(F32.max(disc, 0.0))
+  +iq = (1.0 / Bool.pick(F32, (Util.absf(qa) > 0.0001 : F32), qa, 0.0001) : F32)
+  +ta = ((0.0 - qb - sq) * iq : F32)
+  +tb = ((sq - qb) * iq : F32)
+  head_of(c, (disc >= 0.0 : F32), ta, tb, t1, (nb + na * ta : F32), (nb + na * tb : F32), vx, vz, dx, dz, nx, nz,
+    (ifp * F32.max(Util.absf(na), 0.35) : F32), tc, stem)
+
+# the flower's stem and heart, rooted at (vx, vz) off the eye on the floor
+# fy off it, top high, its tilt bits 24..31 of c
+def flower_at(+c: U32, +vx: F32, +vz: F32, +fy: F32, +top: F32, +dx: F32, +dy: F32, +dz: F32, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
+  +tn = ((vx * dx + vz * dz) * qh : F32)
+  +hn = (dy * tn - fy : F32)
+  +vy = (fy + top : F32)
+  +a = ((nib((c / 16777216 : U32)) - 0.5) * 1.2 : F32)
+  +b = ((nib((c / 268435456 : U32)) - 0.5) * 1.2 : F32)
+  +il = (1.0 / F32.sqrt((a * a + 1.0 + b * b : F32)) : F32)
+  +nx = (a * il : F32)
+  +nz = (b * il : F32)
+  +na = (dx * nx + dy * il + dz * nz : F32)
+  +nb = (0.0 - (vx * nx + vy * il + vz * nz) : F32)
+  +tc = (vx * dx + vy * dy + vz * dz : F32)
+  on_cone(c, (1.49 * na * na - 0.49 : F32), (1.49 * na * nb + 0.49 * tc : F32), (1.49 * nb * nb - 0.49 * (vx * vx + vy * vy + vz * vz) : F32),
+    na, nb, t1, vx, vz, dx, dz, nx, nz, ifp, tc,
+    Bool.pick(F32, (tn > 0.0 : F32) && (tn < t1 : F32) && (hn >= 0.0 : F32) && (hn <= top : F32), cover(0.003, (Util.absf((vx * dz - vz * dx : F32)) * qr : F32), ifp), 0.0))
+
 # a flower (where on) in the cell hashed c, sz wide, whose corner is
 # (x, z), somewhere in its middle (bits 16..23): a stem up from the floor
-# at y to 1.1 of the grass's height (tall), where the ray passes nearest
-# over the ground, and its cup there, tilted its own way (24..31) and
-# turned its own way (a second hash)
+# at y to 1.1 of the grass's height (tall), and its cup there
 def flower(on: Bool, +c: U32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
            +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
   match on:
     case False{}:
       none()
     case True{}:
-      +vx = (x + (0.24 + 0.52 * nib((c / 65536 : U32))) * sz - ox : F32)
-      +vz = (z + (0.24 + 0.52 * nib((c / 1048576 : U32))) * sz - oz : F32)
-      +top = (tall * 1.1 + 0.03 : F32)
-      +tn = ((vx * dx + vz * dz) * qh : F32)
-      +hn = (oy + dy * tn - y : F32)
-      +vy = (y + top - oy : F32)
-      +a = ((nib((c / 16777216 : U32)) - 0.5) * 1.2 : F32)
-      +b = ((nib((c / 268435456 : U32)) - 0.5) * 1.2 : F32)
-      +il = (1.0 / F32.sqrt((a * a + 1.0 + b * b : F32)) : F32)
-      +nx = (a * il : F32)
-      +nz = (b * il : F32)
-      +na = (dx * nx + dy * il + dz * nz : F32)
-      +nb = (0.0 - (vx * nx + vy * il + vz * nz) : F32)
-      +tc = (vx * dx + vy * dy + vz * dz : F32)
-      +qa = (1.49 * na * na - 0.49 : F32)
-      +qb = (1.49 * na * nb + 0.49 * tc : F32)
-      +disc = (qb * qb - qa * (1.49 * nb * nb - 0.49 * (vx * vx + vy * vy + vz * vz)) : F32)
-      +sq = F32.sqrt(F32.max(disc, 0.0))
-      +iq = (1.0 / Bool.pick(F32, (Util.absf(qa) > 0.0001 : F32), qa, 0.0001) : F32)
-      +ta = ((0.0 - qb - sq) * iq : F32)
-      +tb = ((sq - qb) * iq : F32)
-      +real = (disc >= 0.0 : F32)
-      +turn = (byte(Sky.star_hash(c, 7)) * 6.2831853 : F32)
-      +ca = F32.cos(turn)
-      +sa = F32.sin(turn)
-      +fi = (ifp * F32.max(Util.absf(na), 0.35) : F32)
-      +pa = cup(real, ta, t1, (nb + na * ta : F32), (0.0 - vx : F32), (0.0 - vz : F32), dx, dz, nx, nz, ca, sa, fi)
-      +pb = cup(real, tb, t1, (nb + na * tb : F32), (0.0 - vx : F32), (0.0 - vz : F32), dx, dz, nx, nz, ca, sa, fi)
-      +head = (pa + pb - pa * pb : F32)
-      +a = F32.max(head, Bool.pick(F32, (tn > 0.0 : F32) && (tn < t1 : F32) && (hn >= 0.0 : F32) && (hn <= top : F32),
-        cover(0.003, (Util.absf((vx * dz - vz * dx : F32)) * qr : F32), ifp), 0.0))
-      Tuft{a, a, (a * 0.9 : F32), a, head, F32.max(heart_at(real, ta, t1, (nb + na * ta : F32), fi), heart_at(real, tb, t1, (nb + na * tb : F32), fi)),
-        (a * tc : F32)}
+      flower_at(c, (x + (0.24 + 0.52 * nib((c / 65536 : U32))) * sz - ox : F32), (z + (0.24 + 0.52 * nib((c / 1048576 : U32))) * sz - oz : F32),
+        (y - oy : F32), (tall * 1.1 + 0.03 : F32), dx, dy, dz, t1, ifp, qh, qr)
 
 # the cell's blades 4 to 6, wf times as wide (where on)
 def rest(on: Bool, +c: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +rain: Bool, +pl: Clouds.Slope, +wind: F32, +ck: U32,
