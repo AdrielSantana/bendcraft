@@ -339,14 +339,16 @@ def blockcol(+what: U32, +side: Bool, +yf: F32) -> U32:
 # stands in that run, but for the leaves' open texels (open in a hundred;
 # 0 opens none). Every ray of the frame climbs at one rate, so the walk
 # takes the steps the cells of its reach need (columns), the same in every
-# lane, whatever it meets. It says whether the way is closed.
+# lane, whatever it meets. It ends n cells on, a side or a floor crossed
+# into each: end is the height of the last in the column, one less a column
+# on. It says whether the way is closed.
 type Glance is Data:
   Glance{bits: U32, leaf: U32}
 
 # the columns that n cells of a ray cross, the first and one more with them
 def columns(+n: F32, +dx: F32, +dy: F32, +dz: F32) -> Nat:
   +h = (Util.absf(dx) + Util.absf(dz) : F32)
-  U32.to_nat(U32.min(Util.f2u((2.0 + n * h / (h + dy) : F32)), 32))
+  U32.to_nat(Util.f2u((1.0 + F32.min((1.0 + n * h / (h + dy) : F32), n) : F32)))
 
 def looked_fin(+in: Bool, +open: U32, bits: U32, r: Array<U32> & U32) -> Array<U32> & Glance:
   (w, leaf) = r
@@ -394,7 +396,7 @@ def glance_end(shut: Bool, r: Array<U32> & Glance) -> Array<U32> & Bool:
   (w, shut)
 
 def glance(fuel: Nat, +qx: U32, +qz: U32, +ex: F32, +ez: F32, +oy: F32, +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32,
-           +q: U32, +mx: F32, +mz: F32, +low: U32, +shut: Bool, r: Array<U32> & Glance) -> Array<U32> & Bool:
+           +q: U32, +mx: F32, +mz: F32, +low: U32, +end: U32, +shut: Bool, r: Array<U32> & Glance) -> Array<U32> & Bool:
   match fuel:
     case 0n:
       glance_end(shut, r)
@@ -402,12 +404,12 @@ def glance(fuel: Nat, +qx: U32, +qz: U32, +ex: F32, +ez: F32, +oy: F32, +dx: F32
       (w, l) = r
       Glance{+bits, +leaf} = l
       +ux = (mx < mz : F32)
-      +top = U32.shln(1, U32.to_nat(F32.to_u32((oy + dy * F32.min(mx, mz) : F32))))
+      +top = U32.shln(1, U32.to_nat(U32.min(F32.to_u32((oy + dy * F32.min(mx, mz) : F32)), end)))
       +run = (bits .&. (top * 2 - low) : U32)
       +hard = ((run .&. U32.not(leaf)) > 0 : U32)
       +closed = shut || hard || shut_by((run > 0 : U32) && Bool.not(hard || shut), run, q, mx, mz, ex, ez, oy, dx, dy, dz, open, wind)
       +nq = (q + Bool.pick(U32, ux, qx, qz) : U32)
-      glance(f, qx, qz, ex, ez, oy, dx, dy, dz, open, wind, nq, Bool.pick(F32, ux, (mx + ex : F32), mx), Bool.pick(F32, ux, mz, (mz + ez : F32)), top, closed,
+      glance(f, qx, qz, ex, ez, oy, dx, dy, dz, open, wind, nq, Bool.pick(F32, ux, (mx + ex : F32), mx), Bool.pick(F32, ux, mz, (mz + ez : F32)), top, (end - 1 : U32), closed,
         looked(nq, open, w))
 
 # the glance over n cells from o
@@ -420,7 +422,7 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
   +q = place(inside(128.0, vx, vz), (dx > 0.0 : F32), (dz > 0.0 : F32), base, Util.f2u(vx), Util.f2u(vz))
   glance(columns(n, dx, dy, dz), go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), ex, ez, oy, dx, dy, dz, open, wind, q,
          (Bool.pick(F32, (dx > 0.0 : F32), (vx + 1.0 - ox : F32), (ox - vx : F32)) * ex : F32),
-         (Bool.pick(F32, (dz > 0.0 : F32), (vz + 1.0 - oz : F32), (oz - vz : F32)) * ez : F32), U32.shln(1, U32.to_nat(Util.f2u(oy))), False{},
+         (Bool.pick(F32, (dz > 0.0 : F32), (vz + 1.0 - oz : F32), (oz - vz : F32)) * ez : F32), U32.shln(1, U32.to_nat(Util.f2u(oy))), Util.f2u((oy + n : F32)), False{},
          looked(q, open, w))
 
 # ---------- the far walk: the columns beyond the window ----------

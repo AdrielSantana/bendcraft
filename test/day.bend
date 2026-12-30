@@ -505,6 +505,7 @@ def main() -> IO(Unit):
     Lib.expect(probe(64, 15, 64, 0.0, 1.0, 0.0), "shadow +y")
     Lib.expect(probe(64, 10, 69, 0.0, 0.0, 1.0), "shadow +z")
     Lib.expect(probe(64, 10, 59, 0.0, 0.0, (0.0 - 1.0 : F32)), "shadow -z")
+    Lib.expect(probe(80, 17, 64, 0.9, 0.43, 0.0) && Bool.not(probe(80, 18, 64, 0.9, 0.43, 0.0)), "a shadow's glance ends 23 cells on, a side or a floor crossed into each")
     Lib.expect(Bool.not(probe(69, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0)), "block behind ray")
     Lib.expect(probe(59, 18, 60, (0.0 - 0.48 : F32), 0.8, (0.0 - 0.36 : F32)), "afternoon shadow")
     Lib.expect(U32.is_eq(Day.phase(clock(Player.advance(fixture(1048575), 2))), 1)

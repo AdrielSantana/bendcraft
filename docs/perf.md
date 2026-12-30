@@ -218,7 +218,11 @@ grass's three walks of up to 64.
     block, the night's lake, whose moon is low, read 0.6 ms over the old
     walk on the old frame, and 1.4 under it with both words read every step.
     Points of the shafts inside a leaf block may read the other way: up to
-    0.5% of the pixels move by a level.
+    0.5% of the pixels move by a level, near leaves under a low sun by 14.
+    The columns of its reach go on past the cell the old walk ended at, so
+    under a low sun the tips of shadows moved, up to 0.6% of the pixels by
+    as much as 82 levels, until the last cell's height went down a block a
+    column with the walk: the old tips, for no time.
 - **32. A lean walk for the eye** — kept (2026-12-30). The walk's state lost
     the cell's three floats, its axis as a float and the count of steps:
     the column's place in the ring and how far the window's sides are ride
