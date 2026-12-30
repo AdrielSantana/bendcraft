@@ -57,31 +57,69 @@ at the sun 0.20, the flowers 0.21. After 50 and 51 the meadow is 1.6 of 6.0,
 
 ## Bend against Metal by hand
 
-The bare walk of 60 steps, no look but a count of its steps, at the start's
-view (2026-12-29, Bend 2.0.40 with our changes, ms a frame, the camera
-turning, three rounds, warm). Every Bend row gives the same picture, the
-Metal ones part from it in 1 and 5 pixels.
+`limit/` writes the game's pixel, all of it, in Metal: `port.py` turns
+`src/` into it def for def, and `fast.metal` holds what a Metal programmer
+would then change without the picture showing it. Beside them Bend's own
+pixel, the C its compiler writes, runs under a plain dispatch, with none of
+the runtime's rings and turns and no tree; it draws Bend's picture bit for
+bit. The port parts from it in at most 0.6% of the pixels, some 30 of 340
+thousand by over 8 levels, where a sum rounds the other way. On an M5 of 8
+cores (2026-12-30), ms a frame with the camera turning, the medians of six
+and five alternated rounds:
 
-| | 735×462 | 1470×924 |
+| | 735×462: Bend | its pixel, plain | by hand | 1470×924: Bend | its pixel, plain | by hand |
+|---|---|---|---|---|---|---|
+| start | 4.12 | 2.78 | 2.13 | 11.3 | 9.4 | 7.2 |
+| meadow | 4.31 | 2.99 | 2.17 | 12.5 | 10.4 | 7.3 |
+| hill | 4.19 | 2.86 | 2.09 | 12.0 | 9.9 | 7.1 |
+| lake | 4.62 | 3.27 | 2.38 | 13.7 | 11.4 | 8.3 |
+| lake in the rain | 5.88 | 4.28 | 3.12 | 17.5 | 14.9 | 10.8 |
+| meadow by torchlight | 4.22 | 2.85 | 2.17 | 12.2 | 9.9 | 7.3 |
+| night lake | 4.47 | 3.13 | 2.26 | 13.2 | 10.9 | 7.8 |
+| night sky | 2.75 | 1.41 | 0.82 | 7.0 | 4.7 | 2.4 |
+| mean | 4.32 | 2.95 | 2.14 | 12.4 | 10.2 | 7.3 |
+
+The whole difference, by parts that sum to it within 0.05, each measured by a build
+that has the part and one that has not, or by the GPU's clock around each
+of the runtime's passes (`test/trace.py`):
+
+| the mean of the views | 735×462 | 1470×924 |
 |---|---|---|
-| Metal by hand, out at the hit | 0.6 | 1.6 |
-| Metal by hand, all 60 steps | 0.7 | 2.1 |
-| Bend, no walk: the fork, a colour a pixel | 0.95 | 1.8 |
-| Bend, a lean walk, all 60 steps | 1.8 | 4.7 |
-| Bend, a lean walk, out at the hit | 2.0 | 5.4 |
-| Bend, the game's walk alone | 2.8 | 8.3 |
-| the same, without the leaves' and torches' plane | 2.3 | 6.6 |
-| the same, without the grass's rim | 2.5 | 7.1 |
-| the same, without either | 1.9 | 5.3 |
-| the game's program, the same rays (flag 32) | 3.5 | 10.4 |
+| by hand | 2.14 | 7.29 |
+| no function constants (no rain, no torch, no night where the frame has none) | 0.16 | 0.57 |
+| no half floats, no hop in the grass's walk, calls where Bend has them | 0.14 | 0.51 |
+| pixels as words read back by a second pass, 128 lanes a group | 0.06 | 0.23 |
+| Bend's C against the port | 0.09 | 0.22 |
+| the camera read from memory, not a constant of the frame | 0.36 | 1.36 |
+| the image as a tree: its turn, less the plain pass that reads the pixels | 0.91 | 1.78 |
+| the growth of the pixels' tasks | 0.26 | 0.28 |
+| what the runtime runs around a lane's work | 0.17 | 0.23 |
+| from the host to the GPU and back, over a plain dispatch's | 0.03 | 0 |
+| Bend | 4.32 | 12.4 |
 
-So Bend costs about a millisecond a `!` at scale 2 and some 1.6 times
-Metal's time a ray. Leaving a loop early, which Metal gains by, it lost by
-while a lane drew a 4×4 tile, as these rows' did; no longer (27).
-The game's own walk costs more than that: the plane it reads with every
-column and the rim it keeps at every step are a millisecond of the frame's
-14, and standing in one kernel with all the looks up to 0.7 more. The
-grass was not written by hand, so what Bend costs there is not known.
+With no pixel traced a frame takes 1.5 and 2.7 ms; a plain dispatch, 0.2.
+
+What `src/` can still take of it is little, and "Tried" below has the
+numbers. The rest belongs to the runtime and the compiler, which this frame
+leaves as they are. Bounds for each, measured:
+
+- **A window that takes the array of pixels** in place of a tree: the same
+  frame without its second turn reads 3.29 and 10.5 ms, and the haze and
+  the rain, laid on in the pixels' own turn, 0.05 and 0.19 more.
+- **A frame's constants in a constant buffer**: Metal finds once a frame
+  what follows from them alone. 0.36 and 1.36 ms, by the numbers that ride
+  there: the sun's direction 0.16 and 0.63, the camera's angles and size
+  0.08 and 0.32, the clock and the weather 0.04 and 0.17, the maps' corners
+  0.03 and 0.12, the eye and the lens nothing.
+- **A cheaper turn**: at most the 0.43 and 0.51 of the growth and of what
+  runs around a lane.
+- **Half floats**, alone: 0 to 0.1, and 0.2.
+
+**The frames a second it holds.** 480 frames, 60 a view, the `!` alone, none
+over the budget, run twice: 880×553 rays at 120 frames a second and 1380×868
+at 60. The lake in the rain sets both (7.7 and 15.6 ms on the mean, 8.1 and
+16.2 at worst); every other view holds 940×590 at 120 with 1.5 ms to spare
+and 1440×905 at 60 with 3.
 
 ## How to try one
 
@@ -567,7 +605,8 @@ means revisiting that rule first. What the runtime allows:
     frame read 4.94, four ways 5.60, since the last tasks to split were then
     lanes of two groups, which deal out of turn. No gain, tried on the port by
     hand: the blocks from the foot of the screen up, two or four taken at
-    once, one counter for all.
+    once, one counter for all. A frame drawn by the CPU's ten cores
+    (`--gpu off`) loses by it, 49 → 53 ms, wherever the counts lie.
 - **23. No call at every step** — kept (2026-09-30), in Bend since 2.0.37.
     Bend emitted a def whose C passed 256 lines (`SPIN_FAR` in comp.ts) as
     a real call, and the grass walk called a cell's blades (434 lines) at
@@ -678,5 +717,22 @@ means revisiting that rule first. What the runtime allows:
   has a copy of its own of the clouds and the heavens. Sent through the
   walks' ends instead, the same picture, every view 0.1 ms slower at
   735×462 and 0.3 at 1470×924.
+- The image's turn in other shapes (2026-12-30), at 735×462 where it takes
+  0.95 ms and 1470×924 where it takes 1.95, three rounds each. Tiles of 8×4
+  or 4×4: 0.1 slower in both; of 16×16: 0.4 slower and 0.15 faster. A tree
+  that splits four ways: 1.7 slower, since its tiles are left to the pass
+  after the growth, where some lanes hold several; the same tree with empty
+  tiles is as fast as the two-way one, 0.7. Tiles left to that pass on
+  purpose, and a split's words packed from 13 to 9: the same. Its floor is
+  that 0.7: of the rest, the last image given back is 0.1, the haze and the
+  rain 0.1 (0.2 and 0.45 at the large size), the nodes and the reads the
+  rest. The haze's blades' part skipped where a pixel has none: the same.
+- The camera held in fewer registers (2026-12-30), now that a word of the
+  array gives it back: the lens reading its own axes after the walks, or
+  every pixel reading the camera, the same time to a hundredth.
+- The sun's numbers found once (2026-12-30). With a fixed sun in the source,
+  all its arithmetic folded away, the sky reads 0.05 and 0.19 ms less, the
+  light on the faces 0.01 and 0.05, the daylight everywhere 0.06 and 0.2:
+  the most that words found on the host could give, before their reads.
 - The GPU's own lessons (the fork's shape, early exits, divisions in a
   walk) are in AGENTS.md.

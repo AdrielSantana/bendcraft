@@ -625,10 +625,11 @@ view 49% of the rays reach a block, and at the lake 77%. At 1470×796:
 On the host an edit takes 0.18 ms more for its torches' relighting, a shift
 of the window 0.06.
 
-`test/trace.py` goes one level down: it patches the emitted C so the
-frame's dispatch runs as one command buffer a kernel, and prints each
-kernel's time. It reaches into the runtime's text as 2.0.25 wrote it and
-does not find a later one's yet.
+`test/trace.py` goes one level down: it patches the emitted C so that the
+GPU's clock is read around each turn of the `!`, or around each of a turn's
+passes, and sums what a run prints. `limit/` goes below Bend: the same frame
+by hand in Metal, and Bend's own pixel without its runtime
+([perf.md](perf.md), "Bend against Metal by hand").
 
 ## Layout
 
@@ -662,7 +663,8 @@ test/*.bend         the windowless tests, one file a part: physics, save, invent
 test/bench.bend     five frames on the GPU with checksums, untouched and built
 test/profile.bend   what costs what: each look off in turn, the rays' hits and steps
 test/*_view.bend    fixed views for the contact sheets below, with sky.bend
-test/trace.py       the frame's dispatch kernel by kernel, from the emitted C
+test/trace.py       the frame's turns, pass by pass, on the GPU's clock, from the emitted C
+limit/              the frame by hand in Metal, to know what Bend costs
 test/page.mjs       the page in headless Chrome: drag, click, place, jump; fps.mjs its fps on N threads
 site/               the page: notes.mjs post-processes the built index.html
 ```

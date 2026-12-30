@@ -452,7 +452,7 @@ with what a visitor sees: what is in the game, the controls, the shots in
 `docs/shots/`.
 - Comments say why, in a sentence, where the code cannot. No banners.
 - If a number gets worse and you cannot say why, stop and report; do not
-stack workarounds. `test/trace.py` shows the dispatch kernel by kernel.
+stack workarounds. `test/trace.py` shows the frame pass by pass.
 - A compiler bug or a missing Window feature is reported to the user with a
 minimal repro. Do not open or comment on issues and PRs at bendlang/bend,
 do not run `make publish`, and do not push, unless the user asks.
