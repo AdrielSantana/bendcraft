@@ -469,6 +469,14 @@ means revisiting that rule first. What the runtime allows:
     save its views 0.09 more alone, but with the other two in the kernel every
     view read 0.3 slower: past two copies the compilers make calls of what
     they inlined.
+- **47. The lens where it shows** — kept (2026-12-30). Every pixel took the
+    glare's five exponentials and the five ghosts' fifteen hexagons whether
+    the eye saw the sun or not. Past 67 degrees from the sun the glare is
+    under half a level, and a sun far off the screen has no ghosts, so such a
+    pixel asks no more. The same picture dot for dot; five and four
+    alternated rounds, the mean of eight views: 5.83 → 5.77 ms at 735×462,
+    16.8 → 16.5 at 1470×924. While a lane drew a tile this was nothing: a
+    look skipped pays now that a SIMD group's rays lie together.
 
 ## The runtime
 

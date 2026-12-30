@@ -447,10 +447,11 @@ def main() -> IO(Unit):
       && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^20n], World.col_at(0, 67, 66), U32.shln(1, 15n)), (33554432 + 1073741824 : U32)), 0.0)
       && F32.is_eq(eye_sun([0 : U32^20n], 33554432), 0.0),
       "at night the lens sees the moon, a third as bright as the sun, none of it behind a block on its line, and none with the moon off")
-    Lib.expect(U32.is_eq(Lens.through(False{}, 123456, 1.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36), 123456)
-      && U32.is_eq(Lens.through(True{}, 123456, 0.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36), 123456)
-      && (Lens.through(True{}, 123456, 1.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36) > 123456 : U32),
-      "the lens leaves a pixel as it was when off or when the sun is hidden, and brightens one towards a seen sun")
+    Lib.expect(F32.is_eq(eye_sun([0 : U32^20n], (0 - 524288 : U32)), 0.0)
+      && U32.is_eq(Lens.through(123456, 0.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36), 123456)
+      && U32.is_eq(Lens.through(123456, 1.0, 0.0, 0.0, (0.0 - 0.48 : F32), (0.0 - 0.8 : F32), 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36), 123456)
+      && (Lens.through(123456, 1.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36) > 123456 : U32),
+      "the lens, whose eye sees no sun with its look off, leaves a pixel as it was where the sun is hidden or far from its ray, and brightens one towards a seen sun")
     Lib.expect(F32.is_eq(Shafts.lit(0, Shafts.left(50.0)), 0.0) && Lib.near(Shafts.lit(4294967295, Shafts.left(50.0)), (24.0 * (1.0 - Shafts.left(50.0)) : F32), 0.001)
       && Lib.near(Shafts.lit(15, Shafts.left(50.0)), (24.0 * (1.0 - Shafts.left(Shafts.edge(1))) : F32), 0.001)
       && Lib.near(Shafts.lit(4026531840, Shafts.left(200.0)), (24.0 * (Shafts.left(Shafts.edge(7)) - Shafts.left(Shafts.edge(8))) : F32), 0.001)

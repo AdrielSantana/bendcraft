@@ -52,21 +52,26 @@ def lit(+c: U32, +g: F32, +body: U32, +k: F32, f: Sky.Tint) -> U32:
     Util.screen((c / 256 % 256 : U32), (g * U32.to_f32((body / 256 % 256 : U32)) / 255.0 + k * gr : F32)),
     Util.screen((c % 256 : U32), (g * U32.to_f32((body % 256 : U32)) / 255.0 + k * b : F32)))
 
-# the body's place on the screen from its direction s l on the camera's
-# forward f, right r and up e, as the ray is cast (d = f + 0.9 u r + 0.9 v e);
-# a body behind the eye or far off the screen shows no ghosts
-def through(on: Bool, +c: U32, +seen: F32, +u: F32, +v: F32, +dx: F32, +dy: F32, +dz: F32,
-            +fx: F32, +fy: F32, +fz: F32, +rx: F32, +rz: F32, +ex: F32, +ey: F32, +ez: F32,
-            +lx: F32, +ly: F32, +lz: F32) -> U32:
-  match on:
+def spilled(some: Bool, +c: U32, +seen: F32, +u: F32, +v: F32, +su: F32, +sv: F32, +near: F32, +d: F32, +ly: F32) -> U32:
+  match some:
     case False{}:
       c
     case True{}:
-      +s = Sky.side(True{}, ly)
-      +lf = (s * (lx * fx + ly * fy + lz * fz) : F32)
-      +k = (s / (0.9 * F32.max(lf, 0.05)) : F32)
-      +su = ((lx * rx + lz * rz) * k : F32)
-      +sv = ((lx * ex + ly * ey + lz * ez) * k : F32)
-      +near = Bool.pick(F32, (lf > 0.05 : F32), F32.clamp((1.5 - F32.sqrt((su * su + sv * sv : F32)) : F32), 0.0, 1.0), 0.0)
-      lit(c, (seen * (glare((s * (dx * lx + dy * ly + dz * lz) : F32)) + near * streak(u, v, su, sv)) : F32),
-        Sky.body_colour(ly), (seen * near : F32), flare(u, v, su, sv))
+      lit(c, (seen * (glare(d) + near * streak(u, v, su, sv)) : F32), Sky.body_colour(ly), (seen * near : F32), flare(u, v, su, sv))
+
+# the body's place on the screen from its direction s l on the camera's
+# forward f, right r and up e, as the ray is cast (d = f + 0.9 u r + 0.9 v e).
+# A body behind the eye or far off the screen shows no ghosts, and past 67
+# degrees from one its glare is under half a level: nothing is spilled there,
+# nor where the eye sees none of it (seen is 0 with the look off).
+def through(+c: U32, +seen: F32, +u: F32, +v: F32, +dx: F32, +dy: F32, +dz: F32,
+            +fx: F32, +fy: F32, +fz: F32, +rx: F32, +rz: F32, +ex: F32, +ey: F32, +ez: F32,
+            +lx: F32, +ly: F32, +lz: F32) -> U32:
+  +s = Sky.side(True{}, ly)
+  +lf = (s * (lx * fx + ly * fy + lz * fz) : F32)
+  +k = (s / (0.9 * F32.max(lf, 0.05)) : F32)
+  +su = ((lx * rx + lz * rz) * k : F32)
+  +sv = ((lx * ex + ly * ey + lz * ez) * k : F32)
+  +near = Bool.pick(F32, (lf > 0.05 : F32), F32.clamp((1.5 - F32.sqrt((su * su + sv * sv : F32)) : F32), 0.0, 1.0), 0.0)
+  +d = (s * (dx * lx + dy * ly + dz * lz) : F32)
+  spilled((seen > 0.0 : F32) && ((near > 0.0 : F32) || (d > 0.38 : F32)), c, seen, u, v, su, sv, near, d, ly)
