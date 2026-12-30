@@ -69,6 +69,14 @@ profile: test/profile.bend src/*.bend
 	$(BEND) test/profile.bend -o build/profile
 	./build/profile
 
+# eight views, the camera turning and the last image given back, as the game
+# gives it, in microseconds a frame: what docs/perf.md's numbers are the mean of
+limit: test/limit.bend src/*.bend
+	@mkdir -p build
+	$(BEND) test/limit.bend -o build/limit
+	./build/limit +RTS --gpu 2GB -RTS time 735 462 6 16
+	./build/limit +RTS --gpu 2GB -RTS time 1470 924 3 6
+
 # Inspect dawn, morning, noon, dusk, night and the default frame (Pillow).
 sky: test/sky.bend src/*.bend
 	@mkdir -p build
@@ -131,4 +139,4 @@ page-test:
 	node test/fps.mjs 'http://127.0.0.1:8770/index.html?threads=1' 8; \
 	kill $$(cat build/serve.pid); rm -f build/serve.pid
 
-.PHONY: mirror run full check test test-native bench profile sky clouds water page publish page-test
+.PHONY: mirror run full check test test-native bench limit profile sky clouds water page publish page-test

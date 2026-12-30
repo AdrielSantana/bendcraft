@@ -627,9 +627,9 @@ of the window 0.06.
 
 `test/trace.py` goes one level down: it patches the emitted C so that the
 GPU's clock is read around each turn of the `!`, or around each of a turn's
-passes, and sums what a run prints. `limit/` goes below Bend: the same frame
-by hand in Metal, and Bend's own pixel without its runtime
-([perf.md](perf.md), "Bend against Metal by hand").
+passes, and sums what a run prints. What Bend itself costs was found by
+writing the same frame by hand in Metal ([perf.md](perf.md), "Bend against
+Metal by hand").
 
 ## Layout
 
@@ -657,14 +657,14 @@ src/inventory.bend  natural counts, conserved transfers, the HUD's packed counts
 src/save.bend       the save file, and the keys that write it
 src/util.bend       conversions, bit tests, smoothstep, a colour mixed, dimmed or lit
 LAWS.bend           the rules the checker proves; PROOF.bend closes them
-test/lib.bend       what every windowless test needs: expect, ticks, one event, say
+test/lib.bend       what every windowless test needs: expect, ticks, one event, say; the benches' hash
 test/*.bend         the windowless tests, one file a part: physics, save, inventory, day, water,
-                    ripples, mirror, flow, terrain, far, meadow, leaves, torch, light, readout
+                    ripples, mirror, flow, terrain, far, meadow, leaves, torch, light, readout, screen
 test/bench.bend     five frames on the GPU with checksums, untouched and built
+test/limit.bend     eight views, the camera turning, the last image given back as the game does
 test/profile.bend   what costs what: each look off in turn, the rays' hits and steps
 test/*_view.bend    fixed views for the contact sheets below, with sky.bend
 test/trace.py       the frame's turns, pass by pass, on the GPU's clock, from the emitted C
-limit/              the frame by hand in Metal, to know what Bend costs
 test/page.mjs       the page in headless Chrome: drag, click, place, jump; fps.mjs its fps on N threads
 site/               the page: notes.mjs post-processes the built index.html
 ```
@@ -674,6 +674,7 @@ make check      # the modules, the tests, the laws
 make test       # the windowless tests
 make test-native  # the same tests built to C, the game's path: the same lines
 make bench      # five frames on Metal at six sizes, untouched and with 300 blocks placed
+make limit      # the eight views at 735×462 and 1470×924, what perf.md's numbers are the mean of
 make profile    # each look off, by size; then night, rain, the lake in the rain, lake, submerged, night lake, partial water
 make sky        # six views and build/sky-contact.png (Pillow)
 make clouds     # twelve views and build/clouds-contact.png (Pillow)

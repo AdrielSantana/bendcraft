@@ -6,66 +6,41 @@ The budget itself is in [roadmap.md](roadmap.md) ("The budget").
 
 ## Where the time goes
 
-The baseline, 2026-09-28, the meadow's grass and flowers before
-techniques 1 and 4 (three walks to 40 blocks, cupped flowers): the least
-of six runs, ms a frame.
+The game's own frame, the mean of `test/limit.bend`'s eight views on an M5
+of 8 cores, the camera turning and the last image given back (2026-12-30),
+beside the same frame, every look in it, written by hand in Metal:
 
-| | meadow | bench's view | hill | night, all sky |
-|---|---|---|---|---|
-| all on, 1470×796 | 57.8 | 44.2 | 45.4 | 21.0 |
-| grass off | 20.8 | 27.4 | 26.2 | 21.6 |
-| rays alone | 10.4 | 13.2 | 11.8 | 9.8 |
-| all on, 735×398 | 17.0 | 13.0 | 12.4 | 6.4 |
-| grass off | 6.0 | 7.8 | 7.8 | 6.2 |
-| rays alone | 3.0 | 3.8 | 3.6 | 3.0 |
+| ms a frame | 735×462 | 1470×924 |
+|---|---|---|
+| the game that morning | 19.1 | 66.9 |
+| the game now | 4.2 | 12.3 |
+| its pixel under a plain dispatch, without Bend's runtime | 2.9 | 10.2 |
+| by hand | 2.1 | 7.3 |
+| the game with no pixel traced | 1.5 | 2.7 |
+| a plain dispatch of an empty pixel | 0.2 | 0.2 |
 
-The meadow (test/profile.bend's `meadow`, py 21.6, looking down the
-field) is past 60 frames a second at the player's scale 2, and the grass
-is two thirds of it. Its walks' steps are most of that: taking every
-blade out of the coarse walk read 58.4 → 54.2 at 1470×796. The rays that
-skim the grass towards the horizon cross dozens of cells each.
-
-After techniques 1 and 4, six alternated rounds against that baseline:
-the meadow 59.8 → 55.2 ms at 1470×796 and 16.6 → 15.8 at 735×398, back
-under 60 frames a second; the bench's view 47.6 → 41.8 and 12.2 → 11.8,
-the hill 46.6 → 44.4 and 12.6 → 12.4.
-
-The meadow's grass, split (2026-09-28, six rotated rounds, the meadow at
-1470×796, 54.6 ms all on, 19.8 with the walks off): the fine walk 19.4,
-the coarse 7.8, the broad 4.8; the rim's bookkeeping nothing. Of the
-blades' tests, some 15 ms: the three more blades of the near cells 3.6,
-the flowers nothing, and a blade's setup (its hash, root, lean, height
-and push) some 60% of a test, the ray against it the rest (setup made
-trivial: 53.0 → 44.2; no test at all 38.0). A map of each pixel's steps
-says the fine walk's tested cells lie over the whole near carpet, some 3
-a pixel, each of up to six blades, and the skimming rays' extra steps
-are mostly empty. The frame is throughput-bound: techniques 5, 17 and
-22, each cutting the skimming rays' work, gave a millisecond at most.
-The lanes of a SIMD group run their pixels together, so a step pays the
-tests whenever one sibling tests: from the step maps, a group's fine walk
-takes about twice its pixels' mean (1.7 to 2.1 in three views, walks
-merged into one loop or not). Every blade near the eye is set up again
-for each of the some 500 rays that cross its cell.
-
-Split again on the frame of 20 (2026-12-30, 735×462, the mean of eight views
-8.36 ms): the whole meadow 2.24, 2.75 where the view is all meadow and 3.87
-at the lake in the rain; of it the fine walk 0.91, the coarse 0.34, the
-broad 0.25, the mirrors' 0.40, the rain's own copy 0.07 (0.62 at the lake in
-the rain); by work, the blades' tests 1.24, the shading 0.42 with its glance
-at the sun 0.20, the flowers 0.21. After 50 and 51 the meadow is 1.6 of 6.0,
-2.1 where it fills the view, the mirrors' 0.28 of that.
+[engine.md](engine.md), "What costs what", splits the game's by look. The
+dearest is the meadow, 1.6 of 6.0 ms at 735×462, 2.1 where it fills the view,
+of which its copy in the mirrors 0.28. On the frame of 20, before 50 and 51,
+it was 2.24: the fine walk 0.91, the coarse 0.34, the broad 0.25, the
+mirrors' 0.40, the rain's own copy 0.07 (0.62 at the lake in the rain); by
+work, the blades' tests 1.24, the shading 0.42, the flowers 0.21. A blade's
+setup, its hash, root, lean, height and push, is some 60% of a test (made
+trivial at 1470×796 in September: 53.0 → 44.2 ms, no test at all 38.0), and
+some 500 rays cross each near cell and set its blades up again.
 
 ## Bend against Metal by hand
 
-`limit/` writes the game's pixel, all of it, in Metal: `port.py` turns
-`src/` into it def for def, and `fast.metal` holds what a Metal programmer
-would then change without the picture showing it. Beside them Bend's own
-pixel, the C its compiler writes, runs under a plain dispatch, with none of
-the runtime's rings and turns and no tree; it draws Bend's picture bit for
+The pixel by hand was written from `src/`, def for def, and then changed as
+a Metal programmer would where the picture does not show it; beside it Bend's
+own pixel, the C its compiler writes, ran under a plain dispatch, with none
+of the runtime's rings and turns and no tree, and drew Bend's picture bit for
 bit. The port parts from it in at most 0.6% of the pixels, some 30 of 340
-thousand by over 8 levels, where a sum rounds the other way. On an M5 of 8
-cores (2026-12-30), ms a frame with the camera turning, the medians of six
-and five alternated rounds:
+thousand by over 8 levels, where a sum rounds the other way. It is not in the
+tree, since it follows `src/` and would have to go on following it: `limit/`
+of the commit "The frame by hand in Metal, and where every part of the
+difference goes" holds it. Six and five alternated rounds of that commit, ms
+a frame:
 
 | | 735×462: Bend | its pixel, plain | by hand | 1470×924: Bend | its pixel, plain | by hand |
 |---|---|---|---|---|---|---|
@@ -79,9 +54,9 @@ and five alternated rounds:
 | night sky | 2.75 | 1.41 | 0.82 | 7.0 | 4.7 | 2.4 |
 | mean | 4.32 | 2.95 | 2.14 | 12.4 | 10.2 | 7.3 |
 
-The whole difference, by parts that sum to it within 0.05, each measured by a build
-that has the part and one that has not, or by the GPU's clock around each
-of the runtime's passes (`test/trace.py`):
+The whole difference, by parts that sum to it within 0.05, each measured by a
+build that has the part and one that has not, or by the GPU's clock around
+each of the runtime's passes (`test/trace.py`):
 
 | the mean of the views | 735×462 | 1470×924 |
 |---|---|---|
@@ -96,8 +71,6 @@ of the runtime's passes (`test/trace.py`):
 | what the runtime runs around a lane's work | 0.17 | 0.23 |
 | from the host to the GPU and back, over a plain dispatch's | 0.03 | 0 |
 | Bend | 4.32 | 12.4 |
-
-With no pixel traced a frame takes 1.5 and 2.7 ms; a plain dispatch, 0.2.
 
 What `src/` can still take of it is little, and "Tried" below has the
 numbers. The rest belongs to the runtime and the compiler, which this frame
@@ -123,48 +96,39 @@ and 1440×905 at 60 with 3.
 
 ## How to try one
 
-- One technique a build, against the build before, six alternated rounds
-  with the game closed (`pgrep -fl build/bendcraft` first), the least of
-  each row; at 1470×796 and at 735×398, the player's scale 2.
-- Views: the meadow, the bench's, the hill (py 27 over the valley) and
-  the night's all sky for the clouds.
-- The picture: the bench's digest when the technique should not change
-  it; when it does, renders beside the build before, judged by eye.
+- One technique a build, against the build before, in six alternated rounds
+  with the game closed (`pgrep -fl build/bendcraft` first): `make limit`
+  prints the eight views at 735×462, the player's scale 2, and at 1470×924.
+- The picture: the bench's digest when the technique should not change it;
+  when it does, renders beside the build before, judged by eye.
 - Each result goes in its line below, kept or dropped, with its numbers.
+  One measured before 20 was measured with lanes that lay apart: exits, and
+  looks skipped, changed sign since.
 
 ## Cheaper steps
 
-A step is the unit of cost: the near DDA's 60, the far walk's up to 128
-with its cell skip, a shadow's 24, a mirror's 32, the clouds' 16, the
-grass's three walks of up to 64.
+A step costs a SIMD group what its slowest lane takes: at most the near
+DDA's 60, the far walk's 128 with its cell skip, a mirror's 32, the clouds'
+16 and the grass's three walks of 64, each out at its answer, and the
+glance's columns, all of them.
 
-- **1. The grass's patch from a map** — kept (2026-09-28). A block
-   column's patch computed a lattice noise, two sines, two divisions and
-   a hash at every new block of a walk. The split first, four rotated
-   rounds at 1470×796: the patch constant read the meadow 58.6 → 52.8 ms
-   and the hill 46.6 → 42.8; without its divisions, 56.4 and 46.6. Its
-   lasting part is a function of the column mod 256, so `src/meadow.bend`
-   writes it in 2^16 words past the clouds' map at the world's birth (how
-   wild the meadow grows, the flower's kind, the wind's phase along z), and
-   the patch reads a word and keeps one sine for the wind. Six alternated
-   rounds: the meadow 56.4 → 54.8, the bench's view 47.6 → 44.0, the hill
-   46.2 → 44.4. The wind no longer jumps where the window's columns wrap
-   past 256.
+- **1. The grass's patch from a map** — kept (2026-09-28). A block column's
+    patch computed a lattice noise, two sines, two divisions and a hash at
+    every new block of a walk; its lasting part is a function of the column
+    mod 256, so it is a word of `src/meadow.bend`'s map, written at the
+    world's birth, and one sine is left for the wind. At 1470×796 the meadow
+    56.4 → 54.8 ms, the bench's view 47.6 → 44.0, the hill 46.2 → 44.4.
 - **2. No division in a step** — worth nothing here (2026-09-28): the
-   patch's two, taken out, read the meadow 58.6 → 56.4 and the hill the
-   same, within the noise. The far walk's three a step took 9 of its 31
-   ms; these run once a block, not once a step.
+    patch's two, taken out, read within the noise. The far walk's three a
+    step took 9 of its 31 ms; these run once a block.
 - **3. Uniform steps** — worth nothing (2026-12-30). The patch read at every
    step, `refetch`'s match gone: the mean of eight views 8.63 → 8.68 ms at
    735×462, the meadow 0.25 more, and a pixel's width, no longer found once a
    block, moves up to 7% of the pixels. No patch read at all gains 0.1.
-- **4. Fewer hashes** — kept (2026-09-28), within the noise. The cell's
-   hash was an argument, so every step paid it, the ray near the cell or
-   not; `blades` now hashes it in its branch. Six rotated rounds against
-   the map alone: the meadow 54.4 → 54.6 ms, the bench's view 44.8 →
-   42.0, the hill 43.2 → 42.6. The wind's sine, taken out, read the
-   meadow 54.6 → 52.2 in that run and 54.4 → 53.0 in the next, and a
-   smoothed triangle in its place 53.8: noise, so the sine stays.
+- **4. Fewer hashes** — kept (2026-09-28), within the noise. The cell's hash
+    was an argument, which every step paid, the ray near the cell or not;
+    `blades` hashes it in its branch. The wind's sine taken out, or a
+    triangle in its place: noise, so it stays.
 
 - **15. What a frame shares, computed once.** The camera's basis takes
     five sines and cosines, two divisions and a root a pixel from the
@@ -177,14 +141,10 @@ grass's three walks of up to 64.
     views 17.2 → 16.6 ms at 735×462 on the frame before 20, 6.32 → 6.25 on
     this one, in every view, the same picture.
 - **16. A narrower walk** — the level as a template, worth nothing
-    (2026-09-28). The shaders guide: a wide record round-trips the stack,
-    and a constant passed as a `~` template rides in no task. The walk
-    carries some forty words a step, eight of them its level's constants;
-    handing the level as `~fine()` and opening it in a helper each step
-    compiled a walk per level and read slower in every view: the meadow
-    54.4 → 60.0 ms, the bench's view 44.0 → 47.4, the hill 44.0 → 47.0,
-    the picture byte for byte the same. Three copies of the walk and all
-    it calls cost more than eight words.
+    (2026-09-28). The grass's walk carries some forty words a step, eight of
+    them its level's constants; a walk compiled per level read slower in
+    every view (the meadow 54.4 → 60.0 ms at 1470×796), the picture the same:
+    three copies of the walk and all it calls cost more than eight words.
 - **29. The far walk's ends found once a ray** — kept (2026-12-30). Every
     step asked whether the ray had left the map or climbed over the
     world's top; both are distances, so the walk's end holds the least of
@@ -353,18 +313,12 @@ grass's three walks of up to 64.
 
 ## Fewer steps
 
-- **5. The grass skips blocks** — worth nothing (2026-09-28). A map of each
-   pixel's steps at 735×398 found the fine walk's in the slowest regions
-   85% empty: cells over a floor with no grass, or under the ray's pass
-   over the blades, and the top 1% of the meadow's pixels ran the fine
-   walk to its fuel's end. Crossing the rest of such a block in one step,
-   the sides passed along each axis counted, halved those regions' steps
-   (the meadow's worst 76 → 40 a pixel, the bench's 40 → 25, the hill's
-   32 → 25) and moved no picture past a level but one pixel's. Six
-   alternated rounds: the meadow 54.4 → 53.4 ms at 1470×796 and 16.2 →
-   15.4 at 735×398, the bench's view 43.2 → 44.4 and 12.4 → 12.4, the hill
-   44.2 → 44.6 and 12.6 → 12.8. An empty step is cheap; the cells the ray
-   meets blades in are the cost.
+- **5. The grass skips blocks** — worth nothing (2026-09-28). The fine walk's
+    steps in the slowest regions were 85% empty: cells over a floor with no
+    grass, or under the ray's pass over the blades. Crossing the rest of such
+    a block in one step halved those regions' steps and moved the meadow
+    54.4 → 53.4 ms at 1470×796, the others nothing. An empty step is cheap;
+    the cells the ray meets blades in are the cost.
 - **22. The grass's walk stops sooner** — worth nothing (2026-09-28). It
     stops once the ray sees 5% through the blades; at 20%: the meadow 54.8
     → 53.4 ms at 1470×796 and 16.4 → 15.6 at 735×398, the others within
@@ -401,22 +355,12 @@ grass's three walks of up to 64.
 
 ## Fewer rays
 
-- **8. Adaptive 2×2 in the tile** (variable rate shading, the classic
-   adaptive sampling) — dropped (2026-09-28). A tile
-   shades one ray per 2×2 first; where the four agree within 8 levels a
-   channel, each paints its 2×2, and elsewhere the other twelve are
-   shaded, none wasted. No pass and no buffer: the tile's own recursion.
-   It coarsens a quarter of the pixels of
-   the meadow's views, in the sky and inside the blades too; what it loses
-   is a two-pixel step on some edges, of leaves and blades, and features
-   under two pixels between the samples. Six runs, the flag off → on:
-   at 1470×796 the meadow 56.4 → 52.4 ms, the bench's view 46.0 → 41.4,
-   the hill 45.2 → 42.2, the night's all sky 21.0 → 14.6; at 735×398
-   16.2 → 16.0, 12.4 → 11.6, 12.2 → 12.2, 6.6 → 5.2. It pays at full size
-   and in the sky; at scale 2 the grass's slowest lanes are left as they
-   were, and a 2×2 is four screen pixels a side. Dropped: seen in the
-   game, the corners of blocks and leaves read strange, for too little
-   at the player's scale.
+- **8. Adaptive 2×2 in the tile** (variable rate shading) — dropped
+    (2026-09-28). One ray a 2×2 first; where the four agree within 8 levels a
+    channel each paints its square, elsewhere the other twelve are shaded. At
+    1470×796 the meadow 56.4 → 52.4 ms, the night's sky 21.0 → 14.6; at
+    735×398 16.2 → 16.0 and 6.6 → 5.2. Seen in the game, the corners of
+    blocks and leaves read strange, for too little at the player's scale.
 - **9. The dear looks at a lower rate than the rays.** A ray a pixel keeps
    the blocks' edges sharp; the clouds' march, a mirror or a soft shadow
    is smooth, so a 2×2 of sky can share one march.
@@ -439,14 +383,9 @@ grass's three walks of up to 64.
     grass's walks and the clouds.
 - **17. The grass's detail by a ray's budget** — worth nothing
     (2026-09-28). The fine walk handed over to the coarse one once it had
-    crossed some 24 cells (6 blocks over the ray's rate across the ground
-    after its rim), not at 10 blocks; it changed under 1% of the pixels,
-    the tips in the skimming band. Six alternated rounds: the meadow 54.4 →
-    54.6 ms at 1470×796 and 16.2 → 16.0 at 735×398, the bench's view 45.2
-    → 44.6 and 12.2 → 12.0, the hill 41.8 → 45.0 and 12.2 → 12.2. With
-    technique 5, it says the skimming rays are not the slowest lanes: the
-    fine walk's cost is spread over the whole near carpet (the split, in
-    "Where the time goes").
+    crossed some 24 cells, not at 10 blocks: under 1% of the pixels changed
+    and no view's time. With 5, it says the skimming rays are not the slowest
+    lanes: the fine walk's cost lies over the whole near carpet.
 
 ## Precomputed light
 
@@ -489,17 +428,11 @@ means revisiting that rule first. What the runtime allows:
     wrong where a list filled up. No blade walk by the eye at all would gain
     0.9, so nothing that needs a turn of its own can pay here.
 - **19. Rasterised grass,** the industry's way: blades as triangles, binned
-    into the screen's tiles (the lists and flat loops of the shaders
-    guide's 120 FPS demo), each tile drawing its own over the ray's depth.
-    A blade is set up once a frame where the walks set it up once for
-    each of the some 500 rays crossing its cell, and a pixel tests the
-    blades over its tile, not the cells its ray crosses. A second renderer
-    beside the ray caster, and a pass to bin. Estimated and not built
+    into the screen's tiles, each tile drawing its own over the ray's depth,
+    so that a blade is set up once a frame. Estimated and not built
     (2026-09-28): a pixel of the near carpet would still test the 16 to 20
-    blades whose boxes cover its tile, about as many as the walk tests, so
-    the saving is the setup and the walk's steps, while binning on the
-    host costs some 2 ms a frame whatever the size: 1 to 2 ms at scale 2,
-    10 to 13 at 1470×796.
+    blades whose boxes cover its tile, about as many as the walk tests, and
+    18 says what a turn to bin them costs.
 - **20. Pixels apart from the image** — kept (2026-12-30). A lane drew a
     4×4 tile of the image and handed it back, and the 32 lanes of a SIMD
     group held tiles up to sixty pixels apart. Now a turn of the `!` draws
@@ -617,60 +550,39 @@ means revisiting that rule first. What the runtime allows:
     once, one counter for all. A frame drawn by the CPU's ten cores
     (`--gpu off`) loses by it, 49 → 53 ms, wherever the counts lie.
 - **23. No call at every step** — kept (2026-09-30), in Bend since 2.0.37.
-    Bend emitted a def whose C passed 256 lines (`SPIN_FAR` in comp.ts) as
-    a real call, and the grass walk called a cell's blades (434 lines) at
-    every step; on Metal the call spills the walk's state around it and
-    passes the blades' outputs through memory. Our branch inlined what a
-    loop calls, whatever its size, until Bend's cap became 8192 characters,
-    under which the blades come. Eight
-    alternated rounds at 1470×796, the same checksums: the meadow 68.8 →
-    59.4 ms, the bench's view 58.2 → 54.4, the rain 66.4 → 64.2, the lake
-    70.8 → 67.2; the bench 54 → 51 and 95 → 93 at 1920×1080. The puddles'
-    3 ms on a dry day, unexplained since 7122825, were this call: under
-    the rule the build before them and theirs read alike (meadow 62.0 and
-    62.2, lake 69.2 and 68.4). Every one of the frame's 20 calls inlined
-    on Metal was slower (meadow 66.0 → 69.8): a call into a long walk
-    gives the walk the registers to itself. Each of the render's nine
-    inlined alone, the blades were the one gain, and the shadow's glance
-    cost 2 ms; the six walks still inlined, made calls, gained nothing.
-    Metal's spilled bytes (xctrace's compiler spill events) fell as
-    the frame slowed (3312 → 2208 all inlined) and say nothing of time.
+    Bend emitted a def whose C passed 256 lines as a real call, and the grass
+    walk called a cell's blades at every step; on Metal the call spills the
+    walk's state around it. Our branch inlined what a loop calls, until
+    Bend's cap became 8192 characters, under which the blades come. At
+    1470×796, the same checksums: the meadow 68.8 → 59.4 ms, the bench's view
+    58.2 → 54.4, the rain 66.4 → 64.2, the lake 70.8 → 67.2. Every one of the
+    frame's 20 calls inlined was slower (the meadow 66.0 → 69.8): a call into
+    a long walk gives the walk the registers to itself. Metal's spilled bytes
+    (xctrace's compiler spill events) fell as the frame slowed and say
+    nothing of time.
 - **24. An error check a loop, not a turn** — kept (2026-09-30), in the
-    compiler. Every turn of a loop on the GPU counted towards a read of
-    the error word (`err_spun`: a count, a mask and a branch a turn, a read
-    every 4096), so that a lane stops soon after another fails: 2 to 5% of
-    every view. The read's volatile local, the 64-bit fuel and the return
-    through every caller, each taken away alone, cost nothing. The check
-    cannot just go: a lane out of heap goes on at one shared cell, and a
-    list built there is a cycle. A loop of a checked def whose one Nat is
-    all it can descend on, its other parameters words, records of words and
-    arrays, ends within that Nat's count whatever an error leaves, so our
-    branch reads the error word once, as it enters; 26 of the frame's 33
-    loops, every one of the render's. Ten alternated rounds at 1470×796,
-    the same checksums: the meadow 61.2 → 58.0 ms, the bench's view 54.6 →
-    53.2, the rain 63.8 → 60.6, the lake 67.4 → 64.8, as fast as no check
-    at all. On 2.0.40, the medians of ten rounds: the meadow 60 → 57, the
-    rain 62 → 57.5, the lake 64 → 60.5, the start's view the same.
-- **25. Metal's relaxed floats** — kept (2026-10-01), in the compiler.
-    Bend asks Metal to compute every float as written
-    (`MTLMathModeSafe`); our branch's `--relaxed-math`, in the Makefile's
-    `BEND`, asks for `MTLMathModeRelaxed`, which may reorder and fuse them
-    and keeps infinities. Eight alternated rounds at 1470×796: the meadow
-    60.8 → 57.8 ms, the start's view 52.6 → 48.6, the rain 64.8 → 61.2,
-    the lake 70.4 → 61.8; the bench 55 → 48. `MTLMathModeFast`, which
-    assumes no infinity, read slower than Relaxed (58.6, 52.0, 63.6,
-    66.0). The two modes' pictures differed in 1 to 11% of the pixels, by
-    one level of blue, which no eye could tell. `Util.lerp` cut its float
-    off, and far from the sun its halo mixes the sky's blue (236) toward
-    the sun's (216) by a weight near 3e-7: a last bit chose 235 or 236,
-    and the fog carried that colour over the frame (the rays alone agree
-    in every pixel; with the sky's gradient or the halo off, 0.7% differ).
-    A channel now takes the nearest level (`Util.near`), at no cost in
-    eight alternated rounds (the bench 46 → 44 ms at 1470×796, 80 → 80 at
-    1920×1080), and the modes differ in 0.01 to 0.26% of the pixels, some
-    by more than a level at a blade's or a mirror's edge. The checksums
-    hold from run to run and build to build, but a GPU frame is no longer
-    the CPU's bit for bit.
+    compiler. Every turn of a loop on the GPU counted towards a read of the
+    error word, so that a lane stops soon after another fails: 2 to 5% of
+    every view. The check cannot just go: a lane out of heap goes on at one
+    shared cell, and a list built there is a cycle. A loop of a checked def
+    whose one Nat is all it can descend on, its other parameters words,
+    records of words and arrays, ends within that Nat's count whatever an
+    error leaves, so our branch reads the error word once, as it enters; 26
+    of the frame's 33 loops, every one of the render's. On 2.0.40 at
+    1470×796, the medians of ten rounds: the meadow 60 → 57 ms, the rain 62 →
+    57.5, the lake 64 → 60.5, the start's view the same, as fast as no check
+    at all.
+- **25. Metal's relaxed floats** — kept (2026-10-01), in the compiler. Bend
+    asks Metal to compute every float as written (`MTLMathModeSafe`); our
+    branch's `--relaxed-math`, in the Makefile's `BEND`, asks for
+    `MTLMathModeRelaxed`, which may reorder and fuse them and keeps
+    infinities. At 1470×796 the meadow 60.8 → 57.8 ms, the start's view 52.6
+    → 48.6, the rain 64.8 → 61.2, the lake 70.4 → 61.8. `MTLMathModeFast`,
+    which assumes no infinity, read slower. The two modes' pictures differ in
+    0.01 to 0.26% of the pixels since a channel takes the nearest level
+    (`Util.near`) and is not cut off, 1 to 11% before. The checksums hold
+    from run to run and build to build, but a GPU frame is no longer the
+    CPU's bit for bit.
 
 - **55. Splits of eight** — kept (2026-12-30). The runtime grows a turn's
     tasks to 128 in one group, then each of those to 128 in a group of its
@@ -710,14 +622,11 @@ means revisiting that rule first. What the runtime allows:
   the 159 generic `Bool.pick` of the renderer, the world and the player,
   which `bend guide shaders` says box their words (2026-09-21): same
   checksums, same fastest frame at all six sizes, four alternated rounds.
-- The puddles' noise hashed once a block column (2026-09-30): the grass's
-  rain copy hashes the noise's two cells at every cell it tests, some 10
-  ms of the lake in the rain; the walk's patch carried the eight corners
-  instead, each cell only blending them, the same checksums. Ten
-  alternated rounds at 1470×796: the meadow dry 60.8 → 64.8 ms, the rain
-  63.2 → 79.4, the lake in the rain 108.4 → 122.2. Eight more words in
-  the walk's state cost more than the hashes they spare, even in the dry
-  copy, which never reads them.
+- The puddles' noise hashed once a block column (2026-09-30), its eight
+  corners carried by the walk's patch, each cell only blending them: the
+  same checksums, the meadow dry 60.8 → 64.8 ms at 1470×796, the lake in the
+  rain 108.4 → 122.2. Eight more words in the walk's state cost more than the
+  hashes they spare, even in the dry copy, which never reads them.
 - The shafts' points halved, four a corner by turns, each found at two of
   a tile's corners (2026-12-30): 5.68 and 5.68 ms, 16.24 and 16.21 at
   1470×924, now that a corner serves the four tiles around it.
