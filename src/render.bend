@@ -487,6 +487,7 @@ def run_glance(fuel: Nat, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F3
 # sea over a column is not solid: with the water on, the walk adds the
 # ray's path under its plane to the window's trace, as the window's walk
 # does (Water.crossed), and stops where the water's fog is whole.
+# end is where the ray leaves the map or climbs over the world's top too.
 # The walk starts where the window's walk stopped, so the window's blocks
 # show to there and the map's columns from there. It runs in the map's
 # coordinates, the window's plus 64 and the corner's remainders plus
@@ -507,15 +508,10 @@ def far_end(+hit: U32, +word: U32, t: F32, tr: Water.Trace, r: Array<U32> & U32)
   (w, x) = r
   (w, Far{hit, word, t, tr})
 
-# the walk goes on while the ray is in the map (n columns a side, the
-# window's 128 or the far map's 256) and can still meet a column that
-# shows: a ray at or over 32, the top of the world, climbing, cannot, nor
-# one past its end
+# whether a column is in a map of n columns a side, the window's 128 or
+# the far map's 256
 def inside(+n: F32, +cx: F32, +cz: F32) -> Bool:
   (cx >= 0.0 : F32) && (cx < n : F32) && (cz >= 0.0 : F32) && (cz < n : F32)
-
-def can_meet(+oy: F32, +dy: F32, +t: F32, +end: F32) -> Bool:
-  Bool.not((dy >= 0.0 : F32) && ((oy + dy * t : F32) >= 32.0 : F32)) && (t < end : F32)
 
 # the column a skip lands in along the axis it did not cross: the
 # ray's, kept inside the cell it crossed, the float's error aside
@@ -525,8 +521,8 @@ def clamp4(+k: F32, +p: F32) -> F32:
 # a step from the column (cx, cz) the ray is in at t: the distances to
 # the column's and the cell's far planes along x and z (ix, iz the
 # inverse steps, px1, pz1 one where the step is positive)
-def far(fuel: Nat, go: Bool, +bx: F32, +bz: F32, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32, +iz: F32, +px1: F32, +pz1: F32,
-        +oy: F32, +dy: F32, +iy: F32, +end: F32, +t: F32, +on: Bool, +tr: Water.Trace, +ax: F32, +hit: U32, +hw: U32, +cx: F32, +cz: F32, r: Array<U32> & U32) -> Array<U32> & Far:
+def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32, +iz: F32, +px1: F32, +pz1: F32,
+        +oy: F32, +dy: F32, +iy: F32, +end: F32, +t: F32, +on: Bool, +tr: Water.Trace, +ax: U32, +hit: U32, +hw: U32, +cx: F32, +cz: F32, r: Array<U32> & U32) -> Array<U32> & Far:
   match fuel:
     case 0n:
       far_end(hit, hw, t, tr, r)
@@ -538,9 +534,8 @@ def far(fuel: Nat, go: Bool, +bx: F32, +bz: F32, +fox: F32, +foz: F32, +dx: F32,
           (w, +word) = r
           +sea = World.far_sea(word)
           +run = Util.u2f(World.far_solid_top(word))
-          +lb = Util.u2f((word / 1024 % 32 : U32))
-          +lt = Util.u2f((word / 32768 % 32 : U32))
-          +slab = (lt > lb : F32)
+          +lb = Util.u2f(World.field(word, 10n))
+          +lt = Util.u2f(World.field(word, 15n))
           +kx = (F32.floor((cx * 0.25 : F32)) * 4.0 : F32)
           +kz = (F32.floor((cz * 0.25 : F32)) * 4.0 : F32)
           +tcx = ((cx + px1 - fox) * ix : F32)
@@ -551,26 +546,22 @@ def far(fuel: Nat, go: Bool, +bx: F32, +bz: F32, +fox: F32, +foz: F32, +dx: F32,
           +tk = F32.min(tkx, tkz)
           +y0 = (oy + dy * t : F32)
           +y1 = (oy + dy * tc : F32)
-          +skip = (F32.min(y0, (oy + dy * tk : F32)) >= Util.u2f((word / 1048576 % 32 : U32)) : F32)
-          +side = Bool.not(skip) && ((y0 < run : F32) || (slab && (y0 >= lb : F32) && (y0 < lt : F32)))
-          +roof = Bool.not(skip) && Bool.not(side) && slab && (y0 >= lt : F32) && (y1 < lt : F32)
-          +top = Bool.not(skip) && Bool.not(side) && Bool.not(roof) && (y1 < run : F32)
-          +under = Bool.not(skip) && Bool.not(side) && slab && (y0 < lb : F32) && (y1 >= lb : F32)
-          +nhit = Bool.pick(U32, side, Bool.pick(U32, (ax > 1.5 : F32), 2, Bool.pick(U32, (ax > 0.5 : F32), 1, 3)), Bool.pick(U32, roof || top || under, 2, 0))
-          +nt = Bool.pick(F32, skip, tk, Bool.pick(F32, side, t, Bool.pick(F32, roof, ((lt - oy) * iy : F32), Bool.pick(F32, top, ((run - oy) * iy : F32),
-            Bool.pick(F32, under, ((lb - oy) * iy : F32), tc)))))
+          +skip = (F32.min(y0, (oy + dy * tk : F32)) >= Util.u2f(World.field(word, 20n)) : F32)
+          +side = Bool.not(skip) && ((y0 < run : F32) || ((y0 >= lb : F32) && (y0 < lt : F32)))
+          +free = Bool.not(skip) && Bool.not(side)
+          +roof = free && (y0 >= lt : F32) && (y1 < lt : F32) && (lt > lb : F32)
+          +under = free && (y0 < lb : F32) && (y1 >= lb : F32) && (lt > lb : F32)
+          +flat = roof || under || (free && (y1 < run : F32))
+          +nt = Bool.pick(F32, skip, tk, Bool.pick(F32, side, t, Bool.pick(F32, flat, ((Bool.pick(F32, roof, lt, Bool.pick(F32, under, lb, run)) - oy) * iy : F32), tc)))
           +t12 = ((12.0 - oy) * iy : F32)
           +ws = Bool.pick(F32, (y0 < 12.0 : F32), t, t12)
           +wn = Bool.pick(F32, ((oy + dy * nt : F32) < 12.0 : F32), nt, t12)
           +ntr = Water.crossed(on, sea && (ws < wn : F32), ws, wn, tr)
-          +ux = (tcx < tcz : F32)
-          +uk = (tkx < tkz : F32)
-          +ncx = Bool.pick(F32, skip, Bool.pick(F32, uk, (kx - 1.0 + 5.0 * px1 : F32), clamp4(kx, (fox + dx * tk : F32))),
-            Bool.pick(F32, ux, (cx - 1.0 + 2.0 * px1 : F32), cx))
-          +ncz = Bool.pick(F32, skip, Bool.pick(F32, uk, clamp4(kz, (foz + dz * tk : F32)), (kz - 1.0 + 5.0 * pz1 : F32)),
-            Bool.pick(F32, ux, cz, (cz - 1.0 + 2.0 * pz1 : F32)))
-          far(f, (nhit < 1 : U32) && inside(256.0, (ncx - bx : F32), (ncz - bz : F32)) && can_meet(oy, dy, nt, end) && Water.clear(ntr),
-              bx, bz, fox, foz, dx, dz, ix, iz, px1, pz1, oy, dy, iy, end, nt, on, ntr, Bool.pick(F32, skip, Bool.pick(F32, uk, 1.0, 0.0), Bool.pick(F32, ux, 1.0, 0.0)), nhit, word, ncx, ncz, far_read(w, ncx, ncz))
+          +ux = Bool.pick(Bool, skip, (tkx < tkz : F32), (tcx < tcz : F32))
+          +ncx = Bool.pick(F32, ux, Bool.pick(F32, skip, (kx - 1.0 + 5.0 * px1 : F32), (cx - 1.0 + 2.0 * px1 : F32)), Bool.pick(F32, skip, clamp4(kx, (fox + dx * tk : F32)), cx))
+          +ncz = Bool.pick(F32, ux, Bool.pick(F32, skip, clamp4(kz, (foz + dz * tk : F32)), cz), Bool.pick(F32, skip, (kz - 1.0 + 5.0 * pz1 : F32), (cz - 1.0 + 2.0 * pz1 : F32)))
+          far(f, Bool.not(side || flat) && (nt < end : F32) && Water.clear(ntr),
+              fox, foz, dx, dz, ix, iz, px1, pz1, oy, dy, iy, end, nt, on, ntr, Bool.pick(U32, ux, 1, 3), Bool.pick(U32, side, ax, Bool.pick(U32, flat, 2, 0)), word, ncx, ncz, far_read(w, ncx, ncz))
 
 # where a ray leaves the window's columns by a side: a walk in the window
 # goes on over the far map from there, since past it the window holds
@@ -596,22 +587,24 @@ def off_grid(+q: F32) -> F32:
 # (ax: 2 y, 1 x, 0 z), a top where the ray came down onto it
 def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +end: F32, +on: Bool, tr: Water.Trace) -> Array<U32> & Far:
   +t = (t0 + 0.001 : F32)
-  +bx = Util.u2f((fw / 256 + 256 : U32))
-  +bz = Util.u2f((fw % 256 + 256 : U32))
+  +bx = Util.u2f((U32.shrn(fw, 8n) + 256 : U32))
+  +bz = Util.u2f(((fw .&. 255) + 256 : U32))
   +fox = (ox + 64.0 + bx : F32)
   +foz = (oz + 64.0 + bz : F32)
   +cx = F32.floor((fox + dx * (t + 0.002) : F32))
   +cz = F32.floor((foz + dz * (t + 0.002) : F32))
-  +px1 = (dx > 0.0 : F32)
-  +pz1 = (dz > 0.0 : F32)
+  +px1 = Bool.pick(F32, (dx > 0.0 : F32), 1.0, 0.0)
+  +pz1 = Bool.pick(F32, (dz > 0.0 : F32), 1.0, 0.0)
+  +ix = (1.0 / Bool.pick(F32, (dx > 0.0 : F32), F32.max(dx, 0.00001), F32.min(dx, (0.0 - 0.00001 : F32))) : F32)
+  +iz = (1.0 / Bool.pick(F32, (dz > 0.0 : F32), F32.max(dz, 0.00001), F32.min(dz, (0.0 - 0.00001 : F32))) : F32)
+  +iy = (1.0 / dy : F32)
+  +last = F32.min(F32.min(end, Bool.pick(F32, (dy > 0.0 : F32), ((32.0 - oy) * iy : F32), end)),
+    F32.min(((256.0 * px1 + bx - fox) * ix - 0.001 : F32), ((256.0 * pz1 + bz - foz) * iz - 0.001 : F32)))
   +ex = off_grid((fox + dx * t0 : F32))
   +ey = off_grid((oy + dy * t0 : F32))
   +ez = off_grid((foz + dz * t0 : F32))
-  far(fuel, can_meet(oy, dy, t, end) && inside(256.0, (cx - bx : F32), (cz - bz : F32)), bx, bz, fox, foz, dx, dz,
-      (1.0 / Bool.pick(F32, px1, F32.max(dx, 0.00001), F32.min(dx, (0.0 - 0.00001 : F32))) : F32),
-      (1.0 / Bool.pick(F32, pz1, F32.max(dz, 0.00001), F32.min(dz, (0.0 - 0.00001 : F32))) : F32),
-      Bool.pick(F32, px1, 1.0, 0.0), Bool.pick(F32, pz1, 1.0, 0.0), oy, dy, (1.0 / dy : F32), end, t, on, tr,
-      Bool.pick(F32, (ey < F32.min(ex, ez) : F32), 2.0, Bool.pick(F32, (ex < ez : F32), 1.0, 0.0)), 0, 0, cx, cz, far_read(w, cx, cz))
+  far(fuel, (t < last : F32) && inside(256.0, (cx - bx : F32), (cz - bz : F32)), fox, foz, dx, dz, ix, iz, px1, pz1, oy, dy, iy, last, t, on, tr,
+      Bool.pick(U32, (ey < F32.min(ex, ez) : F32), 2, Bool.pick(U32, (ex < ez : F32), 1, 3)), 0, 0, cx, cz, far_read(w, cx, cz))
 
 # ---------- a face ----------
 # The hit point p = o + d t lies on a face of the block h; the cell before
@@ -663,7 +656,7 @@ def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<
 def far_solid(+y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +word) = r
   (w, (y < Util.u2f(World.far_solid_top(word)) : F32)
-    || ((y >= Util.u2f((word / 1024 % 32 : U32)) : F32) && (y < Util.u2f((word / 32768 % 32 : U32)) : F32)))
+    || ((y >= Util.u2f(World.field(word, 10n)) : F32) && (y < Util.u2f(World.field(word, 15n)) : F32)))
 
 def cell_solid(far: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & Bool:
   match far:

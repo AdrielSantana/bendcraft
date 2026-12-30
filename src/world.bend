@@ -613,31 +613,35 @@ def far_corner(+o: U32) -> U32:
   (o - 64 : U32)
 
 def far_at(+x: U32, +z: U32) -> U32:
-  (262144 + x % 256 * 256 + z % 256 : U32)
+  (262144 + (x .&. 255) * 256 + (z .&. 255) : U32)
 
 def far_word(+h: U32, +run: U32, +lb: U32, +lt: U32) -> U32:
   (h + 32 * run + 1024 * lb + 32768 * lt : U32)
 
+# a height of a far column's word, from its bit k on
+def field(+word: U32, +k: Nat) -> U32:
+  (U32.shrn(word, k) .&. 31 : U32)
+
 # the highest solid top of a column: its run's or its canopy's
 def far_top(+word: U32) -> U32:
-  U32.max((word / 32 % 32 : U32), (word / 32768 % 32 : U32))
+  U32.max(field(word, 5n), field(word, 15n))
 
 # a far column the sea is over: its run is the sea's plane over its
 # ground, so a map of zeros, never loaded, holds no sea
 def far_sea(+word: U32) -> Bool:
-  +h = (word % 32 : U32)
-  (h < sea() : U32) && (h < (word / 32 % 32 : U32) : U32)
+  +h = (word .&. 31 : U32)
+  (h < sea() : U32) && (h < field(word, 5n) : U32)
 
 # the top of a far column's solid run: its ground under the sea, whose
 # water is not solid, its run elsewhere
 def far_solid_top(+word: U32) -> U32:
-  Bool.pick(U32, far_sea(word), (word % 32 : U32), (word / 32 % 32 : U32))
+  Bool.pick(U32, far_sea(word), (word .&. 31 : U32), field(word, 5n))
 
 # the type at height y of a far column: leaves in the canopy, the sea or
 # the trunk above the ground, the ground's own under it
 def far_type(+word: U32, +y: U32) -> U32:
-  +h = (word % 32 : U32)
-  Bool.pick(U32, (y >= word / 1024 % 32 : U32) && (y < word / 32768 % 32 : U32), 5,
+  +h = (word .&. 31 : U32)
+  Bool.pick(U32, (y >= field(word, 10n) : U32) && (y < field(word, 15n) : U32), 5,
     Bool.pick(U32, (y >= h : U32), Bool.pick(U32, far_sea(word), 8, 4), tnib(y, h)))
 
 # the lowest set bit of a mask and one past the highest, lo + 64 * hi;

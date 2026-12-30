@@ -187,7 +187,9 @@ slower. A miss's t is then only where the walk let the ray go: the rain
 falls past it (`Render.shade_fin`).
 - A division in a walk's step is dear, even in a pick's unused side: the
 far walk's three a step took 9 of its 31 ms. Multiply by an inverse
-computed once.
+computed once. A U32's `/` and `%` by a power of two are a shift and a mask
+in our compiler; by any other number they are some fifteen operations on
+Metal, which gives wrong quotients past 2^31 unless guarded.
 - An A/B script keeps each run's rounds apart. One that read every round
 file left in /tmp took older fast rounds for new ones and showed a far
 walk free that cost 31 ms; the level view, whose sections were new, told

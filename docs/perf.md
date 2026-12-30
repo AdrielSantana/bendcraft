@@ -136,6 +136,19 @@ grass's three walks of up to 64.
     54.4 → 60.0 ms, the bench's view 44.0 → 47.4, the hill 44.0 → 47.0,
     the picture byte for byte the same. Three copies of the walk and all
     it calls cost more than eight words.
+- **29. The far walk's ends found once a ray** — kept (2026-12-30). Every
+    step asked whether the ray had left the map or climbed over the
+    world's top; both are distances, so the walk's end holds the least of
+    them, and its state loses the map's corner. The same picture byte for
+    byte. On the frame as it was, 17.4 → 16.8 ms at 735×462, the mean of
+    test/limit.bend's eight views, most of it from reading a column's heights
+    by shifts and not by divisions, which the compiler now does (30); with
+    that, 8.35 → 8.31, five alternated rounds, no view slower.
+- **30. A division by a power of two is a shift** — kept (2026-12-30), in
+    the compiler. Apple's GPU gives wrong quotients past 2^31, so Bend spells
+    a U32 division with two of them, some fifteen operations, whatever the
+    divisor (`U32_QUO`); ours shifts where the divisor is a power of two, by
+    a test Metal folds away where the source names the number.
 
 ## Fewer steps
 
