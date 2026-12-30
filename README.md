@@ -82,8 +82,8 @@ placing spends one of the chosen type.
 The game needs our branch of Bend, 2.0.40 with five changes: a loop over a
 Nat checks for errors once, as it enters, `--relaxed-math` lets Metal
 reorder and fuse floats, a division by a constant is Metal's own, the Mac's window smooths an image it enlarges, and
-it lays a second image, the HUD, over the frame. A frame takes about 15%
-less than on stock 2.0.40, and the game stays off 2.0.41 for now
+it lays a second image, the HUD, over the frame. A frame takes about a
+quarter less than on stock 2.0.40, and the game stays off 2.0.41 for now
 ([docs/roadmap.md](docs/roadmap.md)). The Makefile runs it with `bun` from a
 checkout beside this one:
 
@@ -121,8 +121,8 @@ turning (`make bench`, 2026-12-30):
 - **A frame is a value.** `view : Game -> Game & Image`, and an `Image` is
   a quadtree of colours. There is no draw call: the window shows the tree
   the game returns.
-- **One parallel call a frame.** The frame's work forks into a task for
-  each of the GPU's 16384 lanes, and one `!` hands it all to the GPU.
+- **One parallel call a frame.** The frame's work forks into thousands
+  of tasks, one a GPU lane, and one `!` hands it all to the GPU.
   Nobody writes a kernel, a thread or a lock.
 - **A ray a pixel.** It is a ray caster, not a rasteriser: a ray walks the
   voxel grid and the first block it meets is what the pixel shows.

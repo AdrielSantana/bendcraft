@@ -162,7 +162,8 @@ glance's columns, all of them.
     masks or multiplies. Six alternated rounds, the mean of eight views at
     735×462: the game as it was 19.1 → 14.9 ms, the frame of 20 9.7 → 8.1,
     that of 36, whose dear divisions were shifts already, 7.5 → 7.4 and 21.9
-    → 21.5 at 1470×924. The same pictures. A test for a power of two as it
+    → 21.5 at 1470×924, and the frame at the day's end 4.87 → 4.23 and 14.31
+    → 12.33. The same pictures. A test for a power of two as it
     runs cost the other divisors 18% and gave the frame nothing.
 - **31. A shadow a column a step** — kept (2026-12-30). The glance
     towards the sun walked 24 cells, a branch on whether to read its
