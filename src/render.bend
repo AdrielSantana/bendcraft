@@ -799,17 +799,17 @@ def ao(n: Nat, +distant: Bool, +v: U32, +col: U32, +f: F32, +sun: F32, +tint: Sk
 # after the sun: the first neighbour read, or none with the occlusion off;
 # the sun the face takes and the light's colour from it (hue, bit 17)
 def after_sun(+distant: Bool, +v: U32, +col: U32, +f: F32, +base: U32, +fm: U32, +ox: F32, +oy: F32, +oz: F32,
-              +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32, +fu: F32, +fw: F32, +lit: F32,
-              +hue: Bool, +ndl: F32, +ly: F32, +lamp: F32, +unit: F32, aon: Bool, r: Array<U32> & Bool) -> Array<U32> & U32:
+              +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32, +fu: F32, +fw: F32,
+              +hue: Bool, +ndl: F32, +ly: F32, +lamp: F32, +unit: F32, aon: Bool, r: Array<U32> & F32) -> Array<U32> & U32:
   match aon:
     case True{}:
-      (w, +dark) = r
-      +sun = Sky.sunned(hue, dark, lit, ndl)
+      (w, lit) = r
+      +sun = Sky.sunned(hue, lit, ndl)
       ao(7n, distant, v, col, f, sun, Sky.light(hue, sun, ly), lamp, unit, base, fm, 0, 1, 0, ox, oy, oz, ux, uy, uz, ex, ey, ez, fu, fw,
          solid_in(distant, w, base, fm, (ox + ux : F32), (oy + uy : F32), (oz + uz : F32)))
     case False{}:
-      (w, +dark) = r
-      +sun = Sky.sunned(hue, dark, lit, ndl)
+      (w, lit) = r
+      +sun = Sky.sunned(hue, lit, ndl)
       ao_fin(Torch.held(base), v, col, f, sun, Sky.light(hue, sun, ly), lamp, unit, base, 0, fu, fw, ox, oy, oz, ux, uy, uz, ex, ey, ez, (w, False{}))
 
 def tex_if(on: Bool, +u: F32, +wf: F32) -> F32:
@@ -845,10 +845,9 @@ def meadow_top(meadow: Bool, +fm: U32, +x: F32, +z: F32, +t: F32, +c: U32, +tone
 # as there, the fog seen from the eye at height eye; a torch in hand lights
 # them as it lights a face it meets square, and the placed ones' g.
 def rim_lit(+base: U32, +fw: U32, +ck: Clouds.Now, +fl: U32, +eye: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +v: U32,
-            +lx: F32, +ly: F32, +lz: F32, +c: U32, +at: F32, +g: F32, lw: Grass.Meadow, r: Array<U32> & Bool) -> Array<U32> & U32:
-  (w, +dark) = r
+            +lx: F32, +ly: F32, +lz: F32, +c: U32, +at: F32, +g: F32, lw: Grass.Meadow, r: Array<U32> & F32) -> Array<U32> & U32:
+  (w, +sun) = r
   +sg = Sky.side(Sky.moon_on(fl), ly)
-  +sun = Bool.pick(F32, dark, 0.6, Clouds.shade(Util.on(fl, 256), fw, ck, (ox + dx * at : F32), (oy + dy * at : F32), (oz + dz * at : F32), (sg * lx : F32), (sg * ly : F32), (sg * lz : F32)))
   +level = Sky.level(Sky.moon_on(fl), ly)
   (w, Grass.over(c, v, Sky.fog(fl, at, eye, (oy + dy * at : F32)), sun,
     Torch.lamp(Torch.held(base) || (g > 0.0 : F32), Sky.light(Util.on(fl, 131072), sun, ly),
@@ -860,7 +859,8 @@ def rim_shade(+base: U32, +fw: U32, +ck: Clouds.Now, +fl: U32, +eye: F32, +ox: F
   (w, +g) = r
   +sg = Sky.side(Sky.moon_on(fl), ly)
   rim_lit(base, fw, ck, fl, eye, ox, oy, oz, dx, dy, dz, v, lx, ly, lz, c, at, g, lw,
-    shadow_if(Util.on(fl, 1), ((sg * ly : F32) > 0.0 : F32), False{}, w, base, fw, (ox + dx * at : F32), (oy + dy * at : F32), (oz + dz * at : F32), (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), sun_gaps(fl), wind_of(fl, ck)))
+    Clouds.shade(Util.on(fl, 256), fw, ck, (ox + dx * at : F32), (oy + dy * at : F32), (oz + dz * at : F32), (sg * lx : F32), (sg * ly : F32), (sg * lz : F32),
+      shadow_if(Util.on(fl, 1), ((sg * ly : F32) > 0.0 : F32), False{}, w, base, fw, (ox + dx * at : F32), (oy + dy * at : F32), (oz + dz * at : F32), (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), sun_gaps(fl), wind_of(fl, ck))))
 
 def rim_seen(seen: Bool, +base: U32, +fw: U32, +ck: Clouds.Now, +fl: U32, +eye: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +v: U32,
              +lx: F32, +ly: F32, +lz: F32, +c: U32, +at: F32, lw: Grass.Meadow, w: Array<U32>) -> Array<U32> & U32:
@@ -942,7 +942,7 @@ def glance_face(+distant: Bool, +word: U32, +sky: U32, +fl: U32, +base: U32, +fm
   Face{+px, +py, +pz, +ax, +ay, +hx, +hy, +hz, +cx, +cy, +cz, +da, u, wf, +tone} = fc
   +sg = Sky.side(Sky.moon_on(fl), ly)
   +ndl = facing(da, ax, ay, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32))
-  +sun = Sky.sunned(Util.on(fl, 131072), (ndl <= 0.0 : F32), 1.0, ndl)
+  +sun = Sky.sunned(Util.on(fl, 131072), Bool.pick(F32, (ndl <= 0.0 : F32), 0.6, 1.0), ndl)
   +level = Sky.level(Sky.moon_on(fl), ly)
   glance_fin(distant, word, sky, fl, base, fm, hx, hy, hz, py, Bool.not(ay), u, wf, px, pz, t, (tone * level : F32), sun, Sky.light(Util.on(fl, 131072), sun, ly), (Torch.night(ly) / level : F32),
     F32.max(Sky.fog(fl, t, eye, py), Water.reach((t - far : F32), dx, dy, dz)), level_at(w, base, cx, cy, cz))
@@ -1034,23 +1034,23 @@ def framed(bottom: U32, m: Water.Reflection, r: Array<U32> & U32) -> Array<U32> 
 # the world in the mirror is a look of its own (bit 27 of the camera's
 # base); its walk starts a hair over the water, in the air the ray came through
 def mirror_world(world: Bool, +distant: Bool, +fm: U32, +ck: Clouds.Now, +fl: U32, +base: U32, +px: F32, +py: F32, +pz: F32,
-                 +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +m: Water.Reflection, +sky: U32,
+                 +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +m: Water.Reflection, bottom: U32,
                  r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
   match world:
     case False{}:
-      (w, bottom) = r
-      (w, Water.Mirror{bottom, m, sky})
+      framed(bottom, m, r)
     case True{}:
       Water.Reflection{+rx, +ry, +rz, cosine} = m
-      (w, bottom) = r
+      (w, sky) = r
       framed(bottom, m, mirror_walk(distant, sky, fl, base, fm, ck, px, (py + 0.01 : F32), pz, rx, ry, rz, far, eye, lx, ly, lz, w))
 
 # the sky behind the mirror at p, along its ray m
 def behind(world: Bool, +distant: Bool, +fm: U32, +ck: Clouds.Now, +fl: U32, +base: U32, +px: F32, +py: F32, +pz: F32,
            +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, m: Water.Reflection, r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
   Water.Reflection{+rx, +ry, +rz, +cosine} = m
-  mirror_world(world, distant, fm, ck, fl, base, px, py, pz, far, eye, lx, ly, lz, Water.Reflection{rx, ry, rz, cosine},
-    Clouds.mirrored(fl, fm, ck, px, py, pz, rx, ry, rz, lx, ly, lz), r)
+  (w, bottom) = r
+  mirror_world(world, distant, fm, ck, fl, base, px, py, pz, far, eye, lx, ly, lz, Water.Reflection{rx, ry, rz, cosine}, bottom,
+    Clouds.mirrored(w, fl, fm, ck, px, py, pz, rx, ry, rz, lx, ly, lz))
 
 # the water's top at p under the rain, whose rings reach it only where no
 # block of its column (mask) is over its cell, as the wet reaches a face
@@ -1133,8 +1133,8 @@ def typed(+distant: Bool, +v: U32, +fl: U32, +base: U32, +fm: U32, +ck: Clouds.N
   soak((wet > 0.0 : F32), distant, wet, base, fm, ck, cx, cy, cz,
     Bool.not(side) && ((what < 4 : U32) || U32.is_eq(what, 6)) && facing_up(m), u, wf, t, oy, m, v, f, fl, lx, ly, lz,
     after_sun(distant, v, col, f, base, fm, cx, cy, cz, ux, 0.0, uz, 0.0, ey, ez, fu, fw,
-              Clouds.shade(Util.on(fl, 256), fm, ck, sx, sy, sz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32)), Util.on(fl, 131072), ndl, ly, lamp, unit, Util.on(fl, 2),
-              shadow_if(Util.on(fl, 1), (ndl > 0.0 : F32), distant, w, base, fm, sx, sy, sz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), sun_gaps(fl), wind_of(fl, ck))))
+              Util.on(fl, 131072), ndl, ly, lamp, unit, Util.on(fl, 2),
+              Clouds.shade(Util.on(fl, 256), fm, ck, sx, sy, sz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), shadow_if(Util.on(fl, 1), (ndl > 0.0 : F32), distant, w, base, fm, sx, sy, sz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), sun_gaps(fl), wind_of(fl, ck)))))
 
 # the look of the block behind the face: its unit steps of u and w in
 # space, where on the face for the blend of the four vertices, the
@@ -1492,9 +1492,13 @@ def body_rays(n: Nat, +base: U32, +fw: U32, +fl: U32, +ck: Clouds.Now, +ox: F32,
       body_rays(k, base, fw, fl, ck, ox, oy, oz, lx, ly, lz, ax, az, bx, by, bz, (i + 1 : U32),
         added(sum, clear_ray(fw, ox, oy, oz, dx, dy, dz, walk_from(~True{}, ~False{}, 60n, w, base, fl, wind_of(fl, ck), ox, oy, oz, dx, dy, dz, 0.0))))
 
+def seen_fin(+k: F32, r: Array<U32> & F32) -> Array<U32> & F32:
+  (w, s) = r
+  (w, (s * k : F32))
+
 def seen_of(+fl: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +k: F32, r: Array<U32> & F32) -> Array<U32> & F32:
-  (w, +rays) = r
-  (w, (rays / 13.0 * Clouds.unveiled(Util.on(fl, 128), fw, ck, ox, oy, oz, lx, ly, lz) * k : F32))
+  (w, rays) = r
+  seen_fin((rays / 13.0 * k : F32), Clouds.unveiled(Util.on(fl, 128), w, fw, ck, ox, oy, oz, lx, ly, lz))
 
 # the body l, as bright as k
 def sight(on: Bool, w: Array<U32>, +base: U32, +fw: U32, +fl: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +k: F32) -> Array<U32> & F32:
@@ -1611,9 +1615,13 @@ def sunlit(+near: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F
            +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
   in_air(near && (y < 32.0 : F32) && inside(128.0, x, z), base, open, wind, x, y, z, lx, ly, lz, Array.get(U32, w, World.col_at(base, Util.f2u(x), Util.f2u(z))))
 
-def beamed(+q: U32, +bits: U32, +cloud: F32, r: Array<U32> & F32) -> Array<U32> & U32:
-  (w, +sun) = r
+def beamed(+q: U32, +bits: U32, +sun: F32, r: Array<U32> & F32) -> Array<U32> & U32:
+  (w, +cloud) = r
   (w, (bits + q * Util.near((sun * cloud * 15.0 : F32)) : U32))
+
+def clouded(+q: U32, +bits: U32, +fm: U32, +ck: Clouds.Now, on: Bool, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & F32) -> Array<U32> & U32:
+  (w, +sun) = r
+  beamed(q, bits, sun, Clouds.through(on, w, fm, ck, x, y, z, lx, ly, lz))
 
 def beam(n: Nat, +base: U32, +fm: U32, +ck: Clouds.Now, +clouds: Bool, +open: U32, +wind: U32, +ox: F32, +oy: F32, +oz: F32,
          +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32, +i: U32, +q: U32, r: Array<U32> & U32) -> Array<U32> & U32:
@@ -1627,7 +1635,7 @@ def beam(n: Nat, +base: U32, +fm: U32, +ck: Clouds.Now, +clouds: Bool, +open: U3
       +y = (oy + dy * t : F32)
       +z = (oz + dz * t : F32)
       beam(k, base, fm, ck, clouds, open, wind, ox, oy, oz, dx, dy, dz, lx, ly, lz, (i + 1 : U32), (q * 16 : U32),
-        beamed(q, bits, Clouds.through(clouds && (y < Clouds.middle() : F32), fm, ck, x, y, z, lx, ly, lz),
+        clouded(q, bits, fm, ck, clouds && (y < Clouds.middle() : F32), x, y, z, lx, ly, lz,
           sunlit((i < 6 : U32), w, base, open, wind, x, y, z, lx, ly, lz)))
 
 def beam_aim(+base: U32, +fm: U32, +ck: Clouds.Now, +clouds: Bool, +open: U32, +wind: U32, +ox: F32, +oy: F32, +oz: F32,

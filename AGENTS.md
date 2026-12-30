@@ -109,7 +109,7 @@ make bench      # five frames at six sizes on Metal, a checksum a frame
 make profile    # what each look costs, at four sizes
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `4b43c09d43e9168c0d8fc94c5aeedf49` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `c419fb87cd942e55a2986c7fab0c9cb2` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
 digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
@@ -346,8 +346,8 @@ unit) at its corner and at the three after it along x and z, so one
 read is a cell to blend; then 2^16 words of the fine ones.
 `World.load_world` fills it at the world's birth and nothing changes
 it: the wind and the window move the lookup alone.
-The march reads it, three words a step; a single read (the ground's
-shadow, a mirror's glimpse, the rain's) computes the octaves.
+The march reads it, up to three words a step, and the ground's shadow, a
+mirror's glimpse and the rain a word each (`Clouds.cover`).
 - The meadow's map (`Meadow.map_at`): 2^16 words past the clouds' map, a
 word a column mod 256 (`Meadow.pack`: how wild the meadow grows in bits
 0..7, its flower 8..10, the wind's phase 16..23), filled with the

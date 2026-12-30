@@ -120,11 +120,11 @@ def tinted(+c: U32, t: Tint) -> U32:
   Tint{+r, +g, +b} = t
   Util.rgb(Util.scale((c / 65536 : U32), r), Util.scale((c / 256 % 256 : U32), g), Util.scale((c % 256 : U32), b))
 
-# the sun a face takes: the shade's 0.6 in a shadow, the clouds' share
-# (lit) in the open, and with the light's colour on, less where the sun
-# grazes the face (ndl, the cosine of its angle to the face's normal)
-def sunned(on: Bool, +dark: Bool, +lit: F32, +ndl: F32) -> F32:
-  Bool.pick(F32, dark, 0.6, Bool.pick(F32, on, (0.6 + (lit - 0.6) * F32.clamp((0.4 + ndl * 1.5 : F32), 0.0, 1.0) : F32), lit))
+# the sun a face takes: of what reaches it (lit, a shadow's 0.6 or the
+# clouds' share), with the light's colour on, less where the sun grazes
+# the face (ndl, the cosine of its angle to the face's normal)
+def sunned(on: Bool, +lit: F32, +ndl: F32) -> F32:
+  Bool.pick(F32, on, (0.6 + (lit - 0.6) * F32.clamp((0.4 + ndl * 1.5 : F32), 0.0, 1.0) : F32), lit)
 
 def sun(on: Bool, +c: U32, +dot: F32, +dy: F32, +sy: F32) -> U32:
   match on:

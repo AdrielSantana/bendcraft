@@ -236,6 +236,15 @@ grass's three walks of up to 64.
     mean of eight views reads 6.20 → 5.94, the night's sky 3.69 → 3.06. Out
     of the march once nothing shows through the cloud, or the two words a
     step reads side by side in memory: nothing.
+- **43. A single read of the clouds is a word of their map** — kept
+    (2026-12-30). The ground's shadow, a mirror's glimpse, a shaft's point
+    and the rain's cloud each hashed eight lattice corners, which the map the
+    march reads holds in a word (`Clouds.cover`). Six and four alternated
+    rounds, the mean of eight views: 6.22 → 6.16 ms at 735×462, 18.4 → 18.1
+    at 1470×924, the lake in the rain 9.00 → 8.88 and 28.3 → 27.7. 1 to 11%
+    of the pixels move by a level or two, four at most; in the rain a drop in
+    some hundreds comes or goes, since the cloud over the eye, which says how
+    many fall, is rounded to the map's byte.
 
 ## Fewer steps
 

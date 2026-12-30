@@ -80,6 +80,23 @@ def rained(+c: U32, +ly: F32, r: Array<U32> & F32) -> Array<U32> & U32:
   (w, wt) = r
   (w, Util.mix(c, Util.mix(Util.rgb(52, 58, 70), Util.rgb(190, 198, 210), Sky.daylight(ly)), (0.45 * wt : F32)))
 
+def fallen(+rain: F32, +ck: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+           +reach: F32, +front: F32, +seen: F32, +ly: F32, +c: U32, r: Array<U32> & F32) -> Array<U32> & U32:
+  (w, +cloud) = r
+  +fx = F32.floor(ox)
+  +fz = F32.floor(oz)
+  +ux = (1.0 / F32.max(Util.absf(dx), 0.0001) : F32)
+  +uz = (1.0 / F32.max(Util.absf(dz), 0.0001) : F32)
+  +cx = Util.f2u(fx)
+  +cz = Util.f2u(fz)
+  rained(c, ly, walk(10n, cx, cz,
+    (Bool.pick(F32, (dx > 0.0 : F32), (fx + 1.0 - ox : F32), (ox - fx : F32)) * ux : F32),
+    (Bool.pick(F32, (dz > 0.0 : F32), (fz + 1.0 - oz : F32), (oz - fz : F32)) * uz : F32),
+    ux, uz, Bool.pick(U32, (dx > 0.0 : F32), 1, 4294967295), Bool.pick(U32, (dz > 0.0 : F32), 1, 4294967295), base,
+    ox, oy, oz, dx, dy, dz, (1.0 / F32.max((dx * dx + dz * dz : F32), 0.0025) : F32),
+    (U32.to_f32((ck % 2500 : U32)) * 0.012 : F32), (rain * F32.clamp((cloud * 2.5 : F32), 0.0, 1.0) : F32), reach, front, seen, 0.0,
+    Array.get(U32, w, World.col_at(base, cx, cz))))
+
 # the rain over what the ray met, reach blocks out: grey streaks, lighter
 # by day, as many as the cloud over the eye holds of how hard it rains, in
 # the 11 columns the ray crosses first; past front, what stands there
@@ -91,17 +108,4 @@ def fall(on: Bool, +rain: F32, +ck: Clouds.Now, +fm: U32, +base: U32, +ox: F32, 
       r
     case True{}:
       (w, c) = r
-      +much = (rain * F32.clamp((Clouds.cover(fm, ck, ox, oz, 0.0, 0.0) * 2.5 : F32), 0.0, 1.0) : F32)
-      +fx = F32.floor(ox)
-      +fz = F32.floor(oz)
-      +ux = (1.0 / F32.max(Util.absf(dx), 0.0001) : F32)
-      +uz = (1.0 / F32.max(Util.absf(dz), 0.0001) : F32)
-      +cx = Util.f2u(fx)
-      +cz = Util.f2u(fz)
-      rained(c, ly, walk(10n, cx, cz,
-        (Bool.pick(F32, (dx > 0.0 : F32), (fx + 1.0 - ox : F32), (ox - fx : F32)) * ux : F32),
-        (Bool.pick(F32, (dz > 0.0 : F32), (fz + 1.0 - oz : F32), (oz - fz : F32)) * uz : F32),
-        ux, uz, Bool.pick(U32, (dx > 0.0 : F32), 1, 4294967295), Bool.pick(U32, (dz > 0.0 : F32), 1, 4294967295), base,
-        ox, oy, oz, dx, dy, dz, (1.0 / F32.max((dx * dx + dz * dz : F32), 0.0025) : F32),
-        (U32.to_f32((Clouds.clock(ck) % 2500 : U32)) * 0.012 : F32), much, reach, front, seen, 0.0,
-        Array.get(U32, w, World.col_at(base, cx, cz))))
+      fallen(rain, Clouds.clock(ck), base, ox, oy, oz, dx, dy, dz, reach, front, seen, ly, c, Clouds.cover(w, fm, ck, ox, oz, 0.0, 0.0))

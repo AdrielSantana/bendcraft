@@ -121,11 +121,6 @@ def fine(+a: F32, +b: F32) -> F32:
 def height(+n: F32, +b: F32) -> F32:
   F32.clamp(((n - b) * 3.5 : F32), 0.0, 1.0)
 
-# how high the cloud over the column at (x, z), or a way (ax, az) from it,
-# reaches in the slab, 0 in the open, from the broad octaves alone
-def cover(+fm: U32, +ck: Now, +x: F32, +z: F32, +ax: F32, +az: F32) -> F32:
-  height(broad(wrap((x + blown(fm, clock(ck)) + ax : F32)), wrap((z + corner_z(fm) + az : F32))), bias(heavy(ck)))
-
 # The map: the march's reads, filled at the world's birth, above the ring
 # and the far map: a word a column of the clouds' columns (mod 256) holds
 # the broad octaves' byte at its corner and at the three after it along x
@@ -190,6 +185,17 @@ def ramp(+e: F32) -> F32:
 
 def span(+a: F32, +b: F32) -> F32:
   Bool.pick(F32, (Util.absf((b - a : F32)) < 0.001 : F32), F32.clamp((0.5 * (a + b) : F32), 0.0, 1.0), ((ramp(b) - ramp(a)) / (b - a) : F32))
+
+def cover_fin(+u: F32, +v: F32, +b: F32, r: Array<U32> & U32) -> Array<U32> & F32:
+  (w, +word) = r
+  (w, height(blend(word, u, v), b))
+
+# how high the cloud over the column at (x, z), or a way (ax, az) from it,
+# reaches in the slab, 0 in the open, from the broad octaves alone
+def cover(w: Array<U32>, +fm: U32, +ck: Now, +x: F32, +z: F32, +ax: F32, +az: F32) -> Array<U32> & F32:
+  +u = wrap((x + blown(fm, clock(ck)) + ax : F32))
+  +v = wrap((z + corner_z(fm) + az : F32))
+  cover_fin(u, v, bias(heavy(ck)), Array.get(U32, w, map_at(F32.to_u32(u), F32.to_u32(v))))
 
 # A march step's cloud at the clouds' (x, z), h up the slab: how far under
 # its top the step ends (e, 1 a twelfth of the slab), and where the step
@@ -292,36 +298,44 @@ def over(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F3
         march(17n, x, 0.0, z, (dx * dt : F32), (dz * dt : F32), ax, az, k, detail, bias(wx), 1.0, 0.0, 0.0,
           coverage(w, x, z, ax, az, 0.0, k, detail, bias(wx), (0.0 - 1000000.0 : F32))))
 
+def through_fin(+k: F32, r: Array<U32> & F32) -> Array<U32> & F32:
+  (w, c) = r
+  (w, F32.exp((0.0 - k * c : F32)))
+
 # the share of the sun's light the cloud over (x, y, z) lets through along
 # the sun's line, through its whole height
-def through(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
+def through(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
   match on:
     case False{}:
-      1.0
+      (w, 1.0)
     case True{}:
-      +wx = heavy(ck)
-      +slant = F32.max(ly, 0.3)
       +t = ((middle() - y) / F32.max(ly, 0.05) : F32)
-      +c = cover(fm, ck, x, z, (lx * t : F32), (lz * t : F32))
-      F32.exp((0.0 - sigma(wx) * c * (top() - bottom()) * 0.25 / slant : F32))
+      through_fin((sigma(heavy(ck)) * (top() - bottom()) * 0.25 / F32.max(ly, 0.3) : F32), cover(w, fm, ck, x, z, (lx * t : F32), (lz * t : F32)))
 
-# the sun's light on the ground under the clouds, over the light a block's
-# shadow leaves: a thin cloud dims it a little, a heavy one more than a
-# block does
-def shade(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
-  (0.55 + 0.45 * through(on, fm, ck, x, y, z, lx, ly, lz) : F32)
+def shade_fin(dark: Bool, r: Array<U32> & F32) -> Array<U32> & F32:
+  (w, s) = r
+  (w, Bool.pick(F32, dark, 0.6, (0.55 + 0.45 * s : F32)))
+
+# the sun's light on a point under the clouds: 0.6 in a shadow (dark),
+# else over the light a block's shadow leaves: a thin cloud dims it a
+# little, a heavy one more than a block does
+def shade(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & Bool) -> Array<U32> & F32:
+  (w, +dark) = r
+  shade_fin(dark, through(on && Bool.not(dark), w, fm, ck, x, y, z, lx, ly, lz))
+
+def unveiled_fin(+wx: F32, +t: F32, r: Array<U32> & F32) -> Array<U32> & F32:
+  (w, s) = r
+  (w, ((1.0 - (1.0 - s) * (1.0 - Util.smooth(F32.clamp(((t - 180.0) * 0.004 : F32), 0.0, 1.0)))) * (1.0 - gloom(wx)) : F32))
 
 # the share of the sun the clouds leave an eye at (x, y, z): what the
 # cloud on its line lets through, as much as the sky shows that cloud (it
 # fades into the haze from 180 blocks), under a heavy sky's veil
-def unveiled(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
+def unveiled(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
   match on:
     case False{}:
-      1.0
+      (w, 1.0)
     case True{}:
-      +t = ((middle() - y) / F32.max(ly, 0.02) : F32)
-      +fade = (1.0 - Util.smooth(F32.clamp(((t - 180.0) * 0.004 : F32), 0.0, 1.0)) : F32)
-      ((1.0 - (1.0 - through(True{}, fm, ck, x, y, z, lx, ly, lz)) * fade) * (1.0 - gloom(heavy(ck))) : F32)
+      unveiled_fin(heavy(ck), ((middle() - y) / F32.max(ly, 0.02) : F32), through(True{}, w, fm, ck, x, y, z, lx, ly, lz))
 
 # the sky and its fog under the weather: a heavy one greys them, by day
 # and by night
@@ -354,20 +368,24 @@ def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F
 # sky it shows: one read of their broad coverage where the ray crosses
 # the slab's middle, through the cloud's height along the ray and lit
 # halfway, in place of the sixteen steps a sky pixel marches
-def glimpsed(on: Bool, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-             +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> U32:
+def glimpse_fin(+wx: F32, +v: U32, +up: F32, +t0: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32,
+                r: Array<U32> & F32) -> Array<U32> & U32:
+  (w, c) = r
+  +tr = F32.exp((0.0 - sigma(wx) * c * (top() - bottom()) / up : F32))
+  (w, puffed(v, sky, t0, wx, dx, dy, dz, lx, ly, lz, sg, Puff{tr, (1.0 - tr : F32), (0.6 * (1.0 - tr) : F32)}))
+
+def glimpsed(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+             +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> Array<U32> & U32:
   match on:
     case False{}:
-      sky
+      (w, sky)
     case True{}:
-      +wx = heavy(ck)
       +up = F32.max(dy, 0.02)
       +t0 = ((middle() - oy) / up : F32)
-      +tr = F32.exp((0.0 - sigma(wx) * cover(fm, ck, ox, oz, (dx * t0 : F32), (dz * t0 : F32)) * (top() - bottom()) / up : F32))
-      puffed(v, sky, t0, wx, dx, dy, dz, lx, ly, lz, sg, Puff{tr, (1.0 - tr : F32), (0.6 * (1.0 - tr) : F32)})
+      glimpse_fin(heavy(ck), v, up, t0, dx, dy, dz, lx, ly, lz, sg, sky, cover(w, fm, ck, ox, oz, (dx * t0 : F32), (dz * t0 : F32)))
 
 # what a mirror at (ox, oy, oz) shows of the sky along (dx, dy, dz): the
 # sky, its heavens and a glimpse of the clouds
-def mirrored(+fl: U32, +fm: U32, +ck: Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
+def mirrored(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
   +s = sky(fl, ck, dx, dy, dz, lx, ly, lz)
-  glimpsed(Util.on(fl, 128), fm, ck, s, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, 128), fl, ck, s, dx, dy, dz, lx, ly, lz))
+  glimpsed(Util.on(fl, 128), w, fm, ck, s, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, 128), fl, ck, s, dx, dy, dz, lx, ly, lz))

@@ -328,9 +328,8 @@ step's two ends: a flat ray's step spans many columns, and read at one
 point the slab showed in layers. The octaves are written into the world's
 array at its birth (`Clouds.map_at`), a word a column holding the broad
 ones' byte at its corner and at the three after it along x and z, and
-another word the fine ones', so a step's three reads blend a cell each in
-place of the 24 hashes that computing them takes; a single read, the
-ground's or a mirror's, computes them. The fine octaves fade as a step
+another word the fine ones', so a read blends a cell in place of the
+eight hashes that computing it takes. The fine octaves fade as a step
 grows, at a flat ray, where they would alias into stripes. Their colour
 follows the sun: white by day, rose and gold at its rising and setting,
 grey-blue under the moon; from 180 blocks they fade into the horizon's
