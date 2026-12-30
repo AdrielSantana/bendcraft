@@ -85,14 +85,14 @@ def air(+mu: F32, +tr: F32, +d: F32, +blades: F32) -> U32:
 type Haze is Data:
   Haze{glow: F32, colour: U32}
 
-def haze(on: Bool, +ck: U32, +ly: F32) -> Haze:
+def haze(on: Bool, wx: F32, +ly: F32) -> Haze:
   match on:
     case False{}:
       Haze{0.0, 0}
     case True{}:
       +up = Sky.up(True{}, ly)
       Haze{(0.008 * most() * F32.clamp((up * 10.0 : F32), 0.0, 1.0) * (2.5 - 1.5 * F32.clamp((up * 2.5 : F32), 0.0, 1.0))
-        * (1.0 - Clouds.gloom(Clouds.weather(ck))) * Sky.strength(True{}, ly) * Bool.pick(F32, Sky.moonlit(ly), 2.0, 1.0) : F32), Sky.body_colour(ly)}
+        * (1.0 - Clouds.gloom(wx)) * Sky.strength(True{}, ly) * Bool.pick(F32, Sky.moonlit(ly), 2.0, 1.0) : F32), Sky.body_colour(ly)}
 
 # the light of a layer
 def of_layer(+prof: U32, +l: U32) -> F32:

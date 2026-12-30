@@ -13,16 +13,20 @@ import ./day.bend as Day
 # of a quarter and of half a day ago left, the puddles shrinking as it
 # dries.
 
-# how wet the world is, with the look on: the rain now, or what the
-# earlier rain left
-def wetness(on: Bool, +ck: U32) -> F32:
-  match on:
-    case False{}:
-      0.0
-    case True{}:
-      F32.max(Rain.amount(Clouds.weather(ck)),
-        F32.max((0.7 * Rain.amount(Clouds.weather((ck - U32.min(ck, 262144) : U32))) : F32),
-          (0.4 * Rain.amount(Clouds.weather((ck - U32.min(ck, 524288) : U32))) : F32)))
+# how wet the world is at the clock ck: the rain now, or what the earlier
+# rain left
+def left(+ck: U32) -> F32:
+  F32.max(Rain.amount(Clouds.weather(ck)),
+    F32.max((0.7 * Rain.amount(Clouds.weather((ck - U32.min(ck, 262144) : U32))) : F32),
+      (0.4 * Rain.amount(Clouds.weather((ck - U32.min(ck, 524288) : U32))) : F32)))
+
+def now(+ck: U32) -> Clouds.Now:
+  Clouds.Now{ck, Clouds.weather(ck), left(ck)}
+
+# how wet the frame's world is, with the look on
+def wetness(on: Bool, ck: Clouds.Now) -> F32:
+  Clouds.Now{clock, wx, wet} = ck
+  Bool.pick(F32, on, wet, 0.0)
 
 def pool_fin(+wet: F32, p: Clouds.Slope, q: Clouds.Slope) -> Clouds.Slope:
   Clouds.Slope{+v, +gx, +gz} = p
@@ -33,7 +37,7 @@ def pool_fin(+wet: F32, p: Clouds.Slope, q: Clouds.Slope) -> Clouds.Slope:
 # one, the rain gone with what it left, or from a dry one to rain of at
 # least half of all there is
 def turned(+was: Bool, +t: U32) -> Bool:
-  (was && F32.is_eq(wetness(True{}, t), 0.0)) || (Bool.not(was) && (Rain.amount(Clouds.weather(t)) >= 0.5 : F32))
+  (was && F32.is_eq(left(t), 0.0)) || (Bool.not(was) && (Rain.amount(Clouds.weather(t)) >= 0.5 : F32))
 
 # the clock whole days on from t0 at which the weather has turned (found),
 # at the same time of day; t0 if it does not within n days
@@ -55,7 +59,7 @@ def turn_key(on: Bool, +t: U32) -> U32:
     case False{}:
       t
     case True{}:
-      turn(64n, False{}, (wetness(True{}, t) > 0.0 : F32), t, t)
+      turn(64n, False{}, (left(t) > 0.0 : F32), t, t)
 
 # how deep into a puddle a top of the ground at (x, z), in the window's
 # columns, lies, 0 at its edge and 1 where it covers the top whole, with

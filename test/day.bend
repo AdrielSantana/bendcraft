@@ -38,7 +38,7 @@ def warmth(t: Sky.Tint) -> F32:
 
 def seen_in(r: Array<U32> & Render.Cam) -> F32:
   (w, cam) = r
-  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = cam
   seen
 
 # how much of the fixed sun (0.48, 0.8, 0.36) an eye at (64.5, 10.5, 64.5)
@@ -57,7 +57,7 @@ def shafts_fin(r: Array<U32> & U32) -> U32:
 # a pixel towards the body in the morning's haze, tr of it showing what its
 # ray met at d, the rest blades
 def hazed(+ly: F32, +prof: U32, +tr: F32, +d: F32, +blades: F32) -> U32:
-  Shafts.over(Shafts.haze(True{}, Day.morning(), ly), prof, Shafts.air(1.0, tr, d, blades), 123456)
+  Shafts.over(Shafts.haze(True{}, Clouds.weather(Day.morning()), ly), prof, Shafts.air(1.0, tr, d, blades), 123456)
 
 def shafts_in(w: Array<U32>) -> U32:
   shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
@@ -110,7 +110,7 @@ def clouds_map() -> Array<U32>:
 # a ray from the eye at (64.5, 30, 64.5) of a window whose corner is 0
 # mod 256, and the same ray from a window 10 columns further along x
 def cloud_at(+fm: U32, +ox: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  shown(Clouds.over(True{}, clouds_map(), fm, 154747, 12345, ox, 30.0, 64.5, dx, dy, dz, 0.48, 0.8, 0.36, 1.0, 6789))
+  shown(Clouds.over(True{}, clouds_map(), fm, Wet.now(154747), 12345, ox, 30.0, 64.5, dx, dy, dz, 0.48, 0.8, 0.36, 1.0, 6789))
 
 # the march's reads along a line of the clouds' columns against the
 # octaves they hold: the broad within a byte's step, the fine within
@@ -129,7 +129,7 @@ def agrees(n: Nat, +x: F32, +ok: Bool, r: Array<U32> & Clouds.Cover) -> Bool:
 
 # the clouds the same eye's mirror, on the water at 12, shows
 def glimpse_at(+fm: U32, +ox: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  Clouds.glimpsed(True{}, fm, 154747, 12345, ox, 12.0, 64.5, dx, dy, dz, 0.48, 0.8, 0.36, 1.0, 6789)
+  Clouds.glimpsed(True{}, fm, Wet.now(154747), 12345, ox, 12.0, 64.5, dx, dy, dz, 0.48, 0.8, 0.36, 1.0, 6789)
 
 def fixed(+dx: F32, +dy: F32, +dz: F32) -> Bool:
   U32.is_eq(cloud_at(0, 64.5, dx, dy, dz), cloud_at(2560, 54.5, dx, dy, dz))
@@ -137,7 +137,7 @@ def fixed(+dx: F32, +dy: F32, +dz: F32) -> Bool:
 
 # the sun's disc, looked at on the day t, with the clouds' looks or not
 def sun_seen(on: Bool, +t: U32) -> U32:
-  Clouds.heavens(on, 134217728, t, 12345, 0.48, 0.8, 0.36, 0.48, 0.8, 0.36)
+  Clouds.heavens(on, 134217728, Wet.now(t), 12345, 0.48, 0.8, 0.36, 0.48, 0.8, 0.36)
 
 # the sun's light on the ground along a row of columns: the least of it,
 # and whether every column's lies between a heavy cloud's and the open's
@@ -146,7 +146,7 @@ def shaded(n: Nat, +x: F32, +least: F32, +ok: Bool) -> F32 & Bool:
     case 0n:
       (least, ok)
     case 1n+k:
-      +s = Clouds.shade(True{}, 0, 154747, x, 20.0, 64.5, 0.0, 1.0, 0.0)
+      +s = Clouds.shade(True{}, 0, Wet.now(154747), x, 20.0, 64.5, 0.0, 1.0, 0.0)
       shaded(k, (x + 3.0 : F32), F32.min(least, s), ok && (s >= 0.55 : F32) && (s <= 1.0 : F32))
 
 def row(r: F32 & Bool) -> Bool:
@@ -160,7 +160,7 @@ def carried(n: Nat, +x: F32) -> Bool:
     case 0n:
       True{}
     case 1n+k:
-      Lib.near(Clouds.shade(True{}, 0, 0, x, 20.0, 64.5, 0.0, 1.0, 0.0), Clouds.shade(True{}, 0, 20480, (x + 10.0 : F32), 20.0, 64.5, 0.0, 1.0, 0.0), 0.005)
+      Lib.near(Clouds.shade(True{}, 0, Wet.now(0), x, 20.0, 64.5, 0.0, 1.0, 0.0), Clouds.shade(True{}, 0, Wet.now(20480), (x + 10.0 : F32), 20.0, 64.5, 0.0, 1.0, 0.0), 0.005)
         && carried(k, (x + 3.0 : F32))
 
 # the least and the most weather over n quarter days
@@ -189,7 +189,7 @@ def rays(n: Nat, +i: U32, +fm: U32, +base: U32, +ox: F32, +t: U32, +reach: F32, 
       (w, c) = r
       +a = (U32.to_f32(i) * 0.049087385 : F32)
       rays(k, (i + 1 : U32), fm, base, ox, t, reach, front, seen, (sum + c : U32),
-        Rain.fall(True{}, Rain.falling(True{}, t), t, fm, base, ox, 20.5, 64.5, F32.sin(a), 0.0, F32.cos(a), reach, front, seen, 0.8, (w, 6789)))
+        Rain.fall(True{}, Rain.falling(True{}, Wet.now(t)), Wet.now(t), fm, base, ox, 20.5, 64.5, F32.sin(a), 0.0, F32.cos(a), reach, front, seen, 0.8, (w, 6789)))
 
 def dry(+sum: U32) -> Bool:
   U32.is_eq(sum, 868992)
@@ -198,14 +198,14 @@ def dry(+sum: U32) -> Bool:
 # (x, 20, 64.5) of a world whose every word is `word`, seen at a slant at
 # the clock t
 def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
-  shown(Render.soak((Wet.wetness(True{}, t) > 0.0 : F32), False{}, Wet.wetness(True{}, t), 0, 0, t, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
+  shown(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), 0, 0, Wet.now(t), x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Render.looks(), 0.48, 0.8, 0.36, ([word : U32^20n], 6789)))
 
 # the same face, a puddle's, in the second morning's rain, beside a pillar
 # standing a column along x from it (over z 64 and 65), with the looks in
 # the camera's base: what it shows
 def by_pillar(+more: U32, +x: F32) -> U32:
-  shown(Render.soak(True{}, False{}, Wet.wetness(True{}, 1203323), Water.with_looks(0, more), 0, 1203323, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
+  shown(Render.soak(True{}, False{}, Wet.left(1203323), Water.with_looks(0, more), 0, Wet.now(1203323), x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Render.looks(), 0.48, 0.8, 0.36,
     (Array.set(U32, Array.set(U32, [0 : U32^20n], World.col_at(0, (Util.f2u(x) + 1 : U32), 64), 4294967295),
       World.col_at(0, (Util.f2u(x) + 1 : U32), 65), 4294967295), 6789)))
@@ -225,8 +225,8 @@ def ringed(n: Nat, +x: F32, +word: U32, +count: U32) -> U32:
       count
     case 1n+k:
       ringed(k, (x + 0.07 : F32), word, (count + Bool.pick(U32,
-        F32.is_eq(bent(Render.mirrored(True{}, False{}, 0, 1203323, 1.0, Render.looks(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0))),
-          bent(Render.mirrored(True{}, False{}, 0, 1203323, 0.0, Render.looks(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0)))), 0, 1) : U32))
+        F32.is_eq(bent(Render.mirrored(True{}, False{}, 0, Wet.now(1203323), 1.0, Render.looks(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0))),
+          bent(Render.mirrored(True{}, False{}, 0, Wet.now(1203323), 0.0, Render.looks(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0)))), 0, 1) : U32))
 
 # the first x along z = 64.5 from x where a puddle of the wettest ground
 # covers the whole top
@@ -251,7 +251,7 @@ def gap(n: Nat, +t: U32, +x: F32) -> F32:
     case 0n:
       x
     case 1n+k:
-      Bool.pick(F32, F32.is_eq(Clouds.cover(0, t, x, 64.5, 0.0, 0.0), 0.0), x, gap(k, t, (x + 1.0 : F32)))
+      Bool.pick(F32, F32.is_eq(Clouds.cover(0, Wet.now(t), x, 64.5, 0.0, 0.0), 0.0), x, gap(k, t, (x + 1.0 : F32)))
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -264,21 +264,21 @@ def main() -> IO(Unit):
       "a cloud, and its glimpse in a mirror, stays over its column when the window moves under it")
     Lib.expect(agrees(186n, 0.5, True{}, Clouds.coverage(clouds_map(), 0.5, 0.305, 2.0, (0.0 - 1.5 : F32))),
       "the clouds' map holds their coverage: the march reads it as the octaves give it")
-    Lib.expect(U32.is_eq(shown(Clouds.over(False{}, clouds_map(), 0, 154747, 12345, 64.5, 30.0, 64.5, 0.3, 0.6, 0.2, 0.48, 0.8, 0.36, 1.0, 6789)), 6789)
-      && U32.is_eq(shown(Clouds.over(True{}, clouds_map(), 0, 3145728, 12345, 64.5, 30.0, 64.5, 0.3, (0.0 - 0.4 : F32), 0.2, 0.48, 0.8, 0.36, 1.0, 6789)), 6789),
+    Lib.expect(U32.is_eq(shown(Clouds.over(False{}, clouds_map(), 0, Wet.now(154747), 12345, 64.5, 30.0, 64.5, 0.3, 0.6, 0.2, 0.48, 0.8, 0.36, 1.0, 6789)), 6789)
+      && U32.is_eq(shown(Clouds.over(True{}, clouds_map(), 0, Wet.now(3145728), 12345, 64.5, 30.0, 64.5, 0.3, (0.0 - 0.4 : F32), 0.2, 0.48, 0.8, 0.36, 1.0, 6789)), 6789),
       "with the clouds off, or under the horizon on a fair day, the sky shows as it was")
-    Lib.expect(row(shaded(86n, 0.0, 1.0, True{})) && F32.is_eq(Clouds.shade(False{}, 0, 154747, 10.0, 20.0, 10.0, 0.0, 1.0, 0.0), 1.0),
+    Lib.expect(row(shaded(86n, 0.0, 1.0, True{})) && F32.is_eq(Clouds.shade(False{}, 0, Wet.now(154747), 10.0, 20.0, 10.0, 0.0, 1.0, 0.0), 1.0),
       "a cloud dims the sun on the ground under it, never below a heavy cloud's 0.55, and none with its look off")
     Lib.expect(carried(86n, 0.0), "the wind carries the clouds along x, 10 columns in 20.48 seconds")
     Lib.expect(spans(weathers(64n, 0, 1.0, 0.0)) && Lib.near(Clouds.weather(4294967295), Clouds.weather(0), 0.001)
       && (Clouds.weather(Day.morning()) > 0.3 : F32) && (Clouds.weather(Day.morning()) < 0.6 : F32),
       "the weather goes from clear to overcast within sixteen days, with no jump at the clock's wrap, and the first morning is fair")
-    Lib.expect(U32.is_ne(Clouds.overcast(True{}, 1048576, 0.8, 6789), 6789) && U32.is_eq(Clouds.overcast(True{}, 3145728, 0.8, 6789), 6789)
-      && U32.is_eq(Clouds.overcast(False{}, 1048576, 0.8, 6789), 6789)
+    Lib.expect(U32.is_ne(Clouds.overcast(True{}, Wet.now(1048576), 0.8, 6789), 6789) && U32.is_eq(Clouds.overcast(True{}, Wet.now(3145728), 0.8, 6789), 6789)
+      && U32.is_eq(Clouds.overcast(False{}, Wet.now(1048576), 0.8, 6789), 6789)
       && U32.is_ne(sun_seen(True{}, 1048576), sun_seen(False{}, 1048576)) && U32.is_eq(sun_seen(True{}, 3145728), sun_seen(False{}, 3145728)),
       "a heavy sky greys the sky and its fog and veils its sun, moon and stars, a fair one leaves them, and none with the clouds off")
-    Lib.expect((Rain.falling(True{}, 1203323) > 0.0 : F32) && F32.is_eq(Rain.falling(True{}, 3145728), 0.0) && F32.is_eq(Rain.falling(True{}, Day.morning()), 0.0)
-      && F32.is_eq(Rain.falling(False{}, 1203323), 0.0),
+    Lib.expect((Rain.falling(True{}, Wet.now(1203323)) > 0.0 : F32) && F32.is_eq(Rain.falling(True{}, Wet.now(3145728)), 0.0) && F32.is_eq(Rain.falling(True{}, Wet.now(Day.morning())), 0.0)
+      && F32.is_eq(Rain.falling(False{}, Wet.now(1203323)), 0.0),
       "it rains on the second morning, overcast, and not on a fair day nor on the first morning")
     Lib.expect(Bool.not(dry(rays(128n, 0, 0, 0, 64.5, 1203323, 100.0, 100.0, 1.0, 0, ([0 : U32^20n], 0))))
       && dry(rays(128n, 0, 0, 0, 64.5, 1203323, 100.0, 100.0, 1.0, 0, ([33554432 : U32^20n], 0)))
@@ -291,9 +291,9 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(rays(128n, 0, 0, 0, 64.5, 1203323, 100.0, 100.0, 1.0, 0, ([0 : U32^20n], 0)), rays(128n, 0, 256, 128, 63.5, 1203323, 100.0, 100.0, 1.0, 0, ([0 : U32^20n], 0)))
       && U32.is_ne(rays(128n, 0, 0, 0, 64.5, 1203323, 100.0, 100.0, 1.0, 0, ([0 : U32^20n], 0)), rays(128n, 0, 0, 0, 64.87, 1203323, 100.0, 100.0, 1.0, 0, ([0 : U32^20n], 0))),
       "the drops are the world's: the same when the window moves a column under the eye, others when the eye moves through them")
-    Lib.expect((Wet.wetness(True{}, 1203323) > 0.5 : F32) && F32.is_eq(Rain.amount(Clouds.weather(1769472)), 0.0) && (Wet.wetness(True{}, 1769472) > 0.0 : F32)
-      && F32.is_eq(Wet.wetness(True{}, 2293760), 0.0) && F32.is_eq(Wet.wetness(True{}, 3145728), 0.0) && F32.is_eq(Wet.wetness(True{}, Day.morning()), 0.0)
-      && F32.is_eq(Wet.wetness(False{}, 1203323), 0.0),
+    Lib.expect((Wet.left(1203323) > 0.5 : F32) && F32.is_eq(Rain.amount(Clouds.weather(1769472)), 0.0) && (Wet.left(1769472) > 0.0 : F32)
+      && F32.is_eq(Wet.left(2293760), 0.0) && F32.is_eq(Wet.left(3145728), 0.0) && F32.is_eq(Wet.left(Day.morning()), 0.0)
+      && F32.is_eq(Wet.wetness(False{}, Wet.now(1203323)), 0.0),
       "the ground is wet in the rain and a while after it, dry on a fair day and on the first morning, and never with its look off")
     Lib.expect(U32.is_ne(wet_face(1203323, False{}, 64.5, 0), 6789)
       && U32.is_ne(wet_face(1203323, True{}, puddled(512n, 0.5), 0), wet_face(1203323, False{}, puddled(512n, 0.5), 0))
@@ -306,7 +306,7 @@ def main() -> IO(Unit):
       "a puddle mirrors a pillar standing by it with the world in the mirror, the sky alone without")
     Lib.expect((ringed(64n, 64.0, 0, 0) > 0 : U32) && U32.is_eq(ringed(64n, 64.0, 33554432, 0), 0),
       "the rain rings water under the open sky, and none under a roof")
-    Lib.expect(F32.is_eq(Clouds.cover(0, 1203323, gap(120n, 1203323, 0.5), 64.5, 0.0, 0.0), 0.0)
+    Lib.expect(F32.is_eq(Clouds.cover(0, Wet.now(1203323), gap(120n, 1203323, 0.5), 64.5, 0.0, 0.0), 0.0)
       && dry(rays(128n, 0, 0, 0, gap(120n, 1203323, 0.5), 1203323, 100.0, 100.0, 1.0, 0, ([0 : U32^20n], 0))),
       "on the same morning, an eye under a gap in the clouds stays dry")
     Lib.expect((Sky.gradient(True{}, 0.5, (0.0 - 1.0 : F32)) < Sky.gradient(True{}, 0.5, 1.0) : U32), "night sky is darker")
@@ -362,7 +362,7 @@ def main() -> IO(Unit):
       && Lib.near(Shafts.lit(4026531840, Shafts.left(200.0)), (24.0 * (Shafts.left(Shafts.edge(7)) - Shafts.left(Shafts.edge(8))) : F32), 0.001)
       && (Shafts.lit(4294967295, Shafts.left(10.0)) < Shafts.lit(4294967295, Shafts.left(50.0)) : F32),
       "the shafts' light grows with the haze the eye looks through, and none shines where the sun reaches none of it")
-    Lib.expect(U32.is_eq(Shafts.over(Shafts.haze(False{}, Day.morning(), 0.8), 4294967295, Shafts.air(1.0, 1.0, 50.0, 50.0), 123456), 123456)
+    Lib.expect(U32.is_eq(Shafts.over(Shafts.haze(False{}, 0.0, 0.8), 4294967295, Shafts.air(1.0, 1.0, 50.0, 50.0), 123456), 123456)
       && U32.is_eq(hazed(0.8, 0, 1.0, 50.0, 50.0), 123456) && (hazed(0.8, 4294967295, 1.0, 50.0, 50.0) > 123456 : U32),
       "the shafts leave a pixel as it was when off or when the haze before it is in the shade, and brighten it towards the sun")
     Lib.expect(U32.is_eq(hazed(0.8, 4294967295, 0.0, 50.0, 10.0), hazed(0.8, 4294967295, 1.0, 10.0, 50.0))

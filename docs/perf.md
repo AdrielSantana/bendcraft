@@ -123,10 +123,11 @@ grass's three walks of up to 64.
     yaw and the pitch. Taken once a frame on the host instead (four camera
     words for two), worth nothing (2026-09-28): the rays alone 10.2 →
     10.2 ms at 1470×796, the meadow 54.2 → 53.8, within the noise; a sine
-    is not dear here. Still a function of the clock alone, per pixel: the
-    weather (`Clouds.weather`, two hashes, five calls a sky pixel), the
-    wet (three weathers a wet pixel), the clouds' drift; cheap by the same
-    token, untried.
+    is not dear here. The weather and the wet, functions of the clock
+    alone that a pixel hashed up to a dozen times, are found on the host
+    since 2026-12-30 (`Clouds.Now`): the mean of `test/limit.bend`'s eight
+    views 17.2 → 16.6 ms at 735×462 on the frame before 20, 6.32 → 6.25 on
+    this one, in every view, the same picture.
 - **16. A narrower walk** — the level as a template, worth nothing
     (2026-09-28). The shaders guide: a wide record round-trips the stack,
     and a constant passed as a `~` template rides in no task. The walk

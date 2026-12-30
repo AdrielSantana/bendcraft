@@ -124,11 +124,11 @@ def depth(+rw: U32, +rh: U32) -> Nat:
 # is shared as Data, the array by the lanes, which write words of their own.
 @unsafe
 def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
-  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, +clock, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, clock, weather, wet, seen} = cam
   +on = Shafts.on(fl, base, ly)
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), Shafts.haze(on, clock, ly), lanes(~draw, 14n, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), Shafts.haze(on, weather, ly), lanes(~draw, 14n, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
 
 @unsafe
 def cast(~draw: Screen.Draw(), cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:

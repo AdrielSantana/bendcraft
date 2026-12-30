@@ -18,12 +18,12 @@ def amount(+wx: F32) -> F32:
   F32.clamp(((wx - 0.62) * 3.5 : F32), 0.0, 1.0)
 
 # how hard it rains, with the look on
-def falling(on: Bool, +ck: U32) -> F32:
+def falling(on: Bool, +ck: Clouds.Now) -> F32:
   match on:
     case False{}:
       0.0
     case True{}:
-      amount(Clouds.weather(ck))
+      amount(Clouds.heavy(ck))
 
 # a drop of the column (cx, cz), by its hash h: where the ray passes
 # nearest to its line (s along the ray), a streak 0.04 of a block wide
@@ -84,7 +84,7 @@ def rained(+c: U32, +ly: F32, r: Array<U32> & F32) -> Array<U32> & U32:
 # by day, as many as the cloud over the eye holds of how hard it rains, in
 # the 11 columns the ray crosses first; past front, what stands there
 # (the meadow's blades) leaves seen of it
-def fall(on: Bool, +rain: F32, +ck: U32, +fm: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+def fall(on: Bool, +rain: F32, +ck: Clouds.Now, +fm: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
          +reach: F32, +front: F32, +seen: F32, +ly: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   match on:
     case False{}:
@@ -103,5 +103,5 @@ def fall(on: Bool, +rain: F32, +ck: U32, +fm: U32, +base: U32, +ox: F32, +oy: F3
         (Bool.pick(F32, (dz > 0.0 : F32), (fz + 1.0 - oz : F32), (oz - fz : F32)) * uz : F32),
         ux, uz, Bool.pick(U32, (dx > 0.0 : F32), 1, 4294967295), Bool.pick(U32, (dz > 0.0 : F32), 1, 4294967295), base,
         ox, oy, oz, dx, dy, dz, (1.0 / F32.max((dx * dx + dz * dz : F32), 0.0025) : F32),
-        (U32.to_f32((ck % 2500 : U32)) * 0.012 : F32), much, reach, front, seen, 0.0,
+        (U32.to_f32((Clouds.clock(ck) % 2500 : U32)) * 0.012 : F32), much, reach, front, seen, 0.0,
         Array.get(U32, w, World.col_at(base, cx, cz))))

@@ -50,6 +50,19 @@ def weather(+t: U32) -> F32:
   +v = (at((t / 524288 : U32), 45) * (1.0 - f) + at(((t / 524288 + 1) % 8192 : U32), 45) * f : F32)
   (v * v : F32)
 
+# a frame's moment: the game's clock and what it says, found on the host
+# once a frame (Wet.now): the weather, and how wet the world is
+type Now is Data:
+  Now{clock: U32, weather: F32, wet: F32}
+
+def clock(n: Now) -> U32:
+  Now{ck, wx, wet} = n
+  ck
+
+def heavy(n: Now) -> F32:
+  Now{ck, wx, wet} = n
+  wx
+
 # the window's corner in the world's columns, mod 256
 def corner_x(+fm: U32) -> F32: U32.to_f32(((fm / 256 + 64) % 256 : U32))
 
@@ -110,8 +123,8 @@ def height(+n: F32, +b: F32) -> F32:
 
 # how high the cloud over the column at (x, z), or a way (ax, az) from it,
 # reaches in the slab, 0 in the open, from the broad octaves alone
-def cover(+fm: U32, +ck: U32, +x: F32, +z: F32, +ax: F32, +az: F32) -> F32:
-  height(broad(wrap((x + blown(fm, ck) + ax : F32)), wrap((z + corner_z(fm) + az : F32))), bias(weather(ck)))
+def cover(+fm: U32, +ck: Now, +x: F32, +z: F32, +ax: F32, +az: F32) -> F32:
+  height(broad(wrap((x + blown(fm, clock(ck)) + ax : F32)), wrap((z + corner_z(fm) + az : F32))), bias(heavy(ck)))
 
 # The map: the march's reads, filled at the world's birth, above the ring
 # and the far map: a word a column of the clouds' columns (mod 256) holds
@@ -251,17 +264,17 @@ def marched(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32
 # a sky pixel's clouds, over the sky it shows with its heavens, marched
 # from the slab's bottom, whose first read ends no step (e0 far under the
 # ramp); a ray too flat to reach the slab near enough has faded before it
-def over(on: Bool, w: Array<U32>, +fm: U32, +ck: U32, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+def over(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
          +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> Array<U32> & U32:
   match on:
     case False{}:
       (w, sky)
     case True{}:
-      +wx = weather(ck)
+      +wx = heavy(ck)
       +up = F32.max(dy, 0.02)
       +t0 = ((bottom() - oy) / up : F32)
       +dt = (1.0 / up : F32)
-      +x = (ox + blown(fm, ck) + dx * t0 : F32)
+      +x = (ox + blown(fm, clock(ck)) + dx * t0 : F32)
       +z = (oz + corner_z(fm) + dz * t0 : F32)
       +ax = (sg * lx * 5.0 : F32)
       +az = (sg * lz * 5.0 : F32)
@@ -271,12 +284,12 @@ def over(on: Bool, w: Array<U32>, +fm: U32, +ck: U32, +v: U32, +ox: F32, +oy: F3
 
 # the share of the sun's light the cloud over (x, y, z) lets through along
 # the sun's line, through its whole height
-def through(on: Bool, +fm: U32, +ck: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
+def through(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
   match on:
     case False{}:
       1.0
     case True{}:
-      +wx = weather(ck)
+      +wx = heavy(ck)
       +slant = F32.max(ly, 0.3)
       +t = ((middle() - y) / F32.max(ly, 0.05) : F32)
       +c = cover(fm, ck, x, z, (lx * t : F32), (lz * t : F32))
@@ -285,45 +298,45 @@ def through(on: Bool, +fm: U32, +ck: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +
 # the sun's light on the ground under the clouds, over the light a block's
 # shadow leaves: a thin cloud dims it a little, a heavy one more than a
 # block does
-def shade(on: Bool, +fm: U32, +ck: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
+def shade(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
   (0.55 + 0.45 * through(on, fm, ck, x, y, z, lx, ly, lz) : F32)
 
 # the share of the sun the clouds leave an eye at (x, y, z): what the
 # cloud on its line lets through, as much as the sky shows that cloud (it
 # fades into the haze from 180 blocks), under a heavy sky's veil
-def unveiled(on: Bool, +fm: U32, +ck: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
+def unveiled(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32) -> F32:
   match on:
     case False{}:
       1.0
     case True{}:
       +t = ((middle() - y) / F32.max(ly, 0.02) : F32)
       +fade = (1.0 - Util.smooth(F32.clamp(((t - 180.0) * 0.004 : F32), 0.0, 1.0)) : F32)
-      ((1.0 - (1.0 - through(True{}, fm, ck, x, y, z, lx, ly, lz)) * fade) * (1.0 - gloom(weather(ck))) : F32)
+      ((1.0 - (1.0 - through(True{}, fm, ck, x, y, z, lx, ly, lz)) * fade) * (1.0 - gloom(heavy(ck))) : F32)
 
 # the sky and its fog under the weather: a heavy one greys them, by day
 # and by night
-def overcast(on: Bool, +ck: U32, +ly: F32, +c: U32) -> U32:
+def overcast(on: Bool, +ck: Now, +ly: F32, +c: U32) -> U32:
   match on:
     case False{}:
       c
     case True{}:
-      Util.mix(c, Util.mix(Util.rgb(24, 26, 32), Util.rgb(158, 164, 172), Sky.daylight(ly)), gloom(weather(ck)))
+      Util.mix(c, Util.mix(Util.rgb(24, 26, 32), Util.rgb(158, 164, 172), Sky.daylight(ly)), gloom(heavy(ck)))
 
 # the sky seen along (dx, dy, dz), and the fog's colour that way
-def sky(+fl: U32, +ck: U32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
+def sky(+fl: U32, +ck: Now, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
   overcast(Util.on(fl, 128), ck, ly, Sky.atmosphere(fl, dx, dy, dz, lx, ly, lz))
 
 # the sun, the moon and the stars on the sky s along (dx, dy, dz), which
 # a heavy sky veils
-def heavens(on: Bool, +fl: U32, +ck: U32, +s: U32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
+def heavens(on: Bool, +fl: U32, +ck: Now, +s: U32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
   match on:
     case False{}:
       Sky.bodies(fl, s, dx, dy, dz, lx, ly, lz)
     case True{}:
-      Util.mix(Sky.bodies(fl, s, dx, dy, dz, lx, ly, lz), s, gloom(weather(ck)))
+      Util.mix(Sky.bodies(fl, s, dx, dy, dz, lx, ly, lz), s, gloom(heavy(ck)))
 
 # what a sky pixel shows: v, the sky that way, with its heavens and clouds
-def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: U32, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
           +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
   over(Util.on(fl, 128), w, fm, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, 128), fl, ck, v, dx, dy, dz, lx, ly, lz))
 
@@ -331,13 +344,13 @@ def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: U32, +v: U32, +ox: F32, +oy: F
 # sky it shows: one read of their broad coverage where the ray crosses
 # the slab's middle, through the cloud's height along the ray and lit
 # halfway, in place of the sixteen steps a sky pixel marches
-def glimpsed(on: Bool, +fm: U32, +ck: U32, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+def glimpsed(on: Bool, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
              +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> U32:
   match on:
     case False{}:
       sky
     case True{}:
-      +wx = weather(ck)
+      +wx = heavy(ck)
       +up = F32.max(dy, 0.02)
       +t0 = ((middle() - oy) / up : F32)
       +tr = F32.exp((0.0 - sigma(wx) * cover(fm, ck, ox, oz, (dx * t0 : F32), (dz * t0 : F32)) * (top() - bottom()) / up : F32))
@@ -345,6 +358,6 @@ def glimpsed(on: Bool, +fm: U32, +ck: U32, +v: U32, +ox: F32, +oy: F32, +oz: F32
 
 # what a mirror at (ox, oy, oz) shows of the sky along (dx, dy, dz): the
 # sky, its heavens and a glimpse of the clouds
-def mirrored(+fl: U32, +fm: U32, +ck: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
+def mirrored(+fl: U32, +fm: U32, +ck: Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
   +s = sky(fl, ck, dx, dy, dz, lx, ly, lz)
   glimpsed(Util.on(fl, 128), fm, ck, s, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, 128), fl, ck, s, dx, dy, dz, lx, ly, lz))

@@ -250,8 +250,11 @@ horizon glow, stars, moon and height fog (`Render.looks()`); the moon's bit is i
 plus 64, plus those remainders, plus 256 (`Render.run_far`).
 - `Cam.clock`: the game's clock, milliseconds across the days
 (`Day.advance` no longer wraps a day; its word wraps after 4096); the
-weather (`Clouds.weather`), the wind (`Clouds.blown`) and the
-ripples' 8192-ms loop (`Water.phase`) read it.
+wind (`Clouds.blown`) and the ripples' 8192-ms loop (`Water.phase`)
+read it. `Cam.weather` and `Cam.wet` are what it says of the weather and
+of the wet (`Clouds.weather`, `Wet.left`), found on the host once a frame;
+the render hands the three about as one record, `Clouds.Now`, which
+`Wet.now` makes of a clock.
 - `Cam.base`: low 14 bits address the ring, and the camera keeps only
 those of the corner's word (`Water.with_looks`). Bits 27..31 are the
 looks `Cam.fl` has no room for: `Render.looks_base()` holds the ones on

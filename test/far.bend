@@ -5,6 +5,7 @@ import ../src/render.bend as Render
 import ../src/util.bend as Util
 import ../src/sky.bend as Sky
 import ../src/water.bend as Water
+import ../src/wet.bend as Wet
 
 # The far walk, windowless: a map of columns written by hand, rays from
 # the window over it, and the look of what they meet. `bend test/far.bend`.
@@ -80,7 +81,7 @@ def holds(r: Array<U32> & Bool) -> Bool:
 
 # the look of what a walk over the map met
 def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Render.Met) -> U32:
-  shown(Render.met_look(True{}, 0, 123456, fl, 0.5, 0.8, 0.0, base, 0, 0, ox, oy, oz, dx, dy, dz, r))
+  shown(Render.met_look(True{}, 0, 123456, fl, 0.5, 0.8, 0.0, base, 0, Wet.now(0), ox, oy, oz, dx, dy, dz, r))
 
 def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
   met_far(base, fl, ox, oy, oz, dx, dy, dz, Render.far_met((map(), Render.Far{(axis + 1 : U32), word, t, dry()})))
