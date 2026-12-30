@@ -412,7 +412,7 @@ and thick its blades, how often they flower and in what, and the wind's
 phase, is a word of the meadow's map (`Meadow.map_at`), written at the
 world's birth as the clouds' is and read once a block a walk.
 
-**The leaves** have holes (`Render.pierced`). A leaf block's face is an
+**The leaves** have holes (`Render.through`). A leaf block's face is an
 8×8 tile of texels, as its texture is, and 30 in a hundred of them are
 open, the same ones on every block; a ray that enters a leaf block through
 an open texel goes on through the block, so a canopy shows the sky and the

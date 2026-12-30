@@ -13,12 +13,12 @@ import ./meadow.bend as Meadow
 # 32 blocks, four bits each, then a non-solid water mask at slot + 5, at
 # slots 6..13 the amount of water in each cell, 0 to 255 units in a
 # byte, at slot + 14 the leaves and the torches, at + 15 the cells
-# holding less than 255 units. Every primary ray with water enabled reads
-# both masks through its handle, once per column it crosses, the type
-# once, at the hit, and the amount once, where it first enters water; an
-# edit is a few `Array.set` on the host; a built world costs what an
-# untouched one does. 32 heights in one word is what makes this cheap:
-# the ray reads a column as a machine word, and break/place is one bit.
+# holding less than 255 units. A ray reads the masks through its handle at
+# every step, the type once, at the hit, and the amount where it is in a
+# cell not full of water; an edit is a few `Array.set` on the host; a
+# built world costs what an untouched one does. 32 heights in one word is
+# what makes this cheap: the ray reads a column as a machine word, and
+# break/place is one bit.
 
 # The terrain's noise. Its hash mixes its bits: a product is a ramp along
 # each axis at any distance (the texture's hash, in render.bend, is a

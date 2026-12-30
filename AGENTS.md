@@ -20,7 +20,7 @@ from Bend 1. Read before you write:
 - `bend guide` (the language), `bend guide shaders` (what makes a `!` fast
 or slow, written by AIs for AIs from a 120 FPS demo) and `bend base` (the
 Base library's source). All ship with the compiler, which here is the
-Makefile's `BEND`: 2.0.40 with four changes of ours
+Makefile's `BEND`: 2.0.40 with five changes of ours
 (`docs/roadmap.md`), not released, from a checkout at `../bend` (README, "Build and run"), so `bend guide` reads
 `bun ../bend/bend2/main.ts guide`. An older installed `bend` lacks what
 the game uses.
@@ -98,7 +98,11 @@ in `PROOF.bend`. That is the other half of why this is written in Bend.
 
 If you catch yourself designing a pipeline of passes, a buffer to fill and
 read back, or a cache keyed by frame, stop: ask what pure function of the
-ray, or of the game's state, gives the same thing.
+ray, or of the game's state, gives the same thing. The one buffer that
+stands, `src/screen.bend`, changes which lane finds a pixel and not what a
+pixel is, still a function of its ray, and it was kept for 40% of the frame,
+measured. It opens no door to a second: a turn more costs 0.6 ms before any
+work, and no try since has paid for one (`docs/perf.md`, 18, 38 and 52).
 
 ## The gate: every change passes all of it
 
@@ -180,8 +184,8 @@ reads it anyway, the image's.
 its slowest lane at every loop, and takes every branch any lane takes. So
 deal the work to the lanes, not to the tree: the pixels of a block of 8x4 to
 one group (`Screen.lane`). All 32 lanes on one same
-pixel is 1.3 ms faster than that, the most that any sorting of the rays
-could buy.
+pixel read 9.4 ms where that read 10.7, the most that any sorting of the
+rays could buy.
 - Work of uneven cost is taken, not dealt: a group done with a block adds to
 a count in the array and gets the next (`Screen.take`), which gave 0.6 ms of
 5.0 (`docs/perf.md`, 21). What is written must not know who wrote it.
@@ -193,9 +197,10 @@ falls past it (`Render.shade`). The glance towards the sun takes all its
 steps: they are few, a column each, and an exit cost it 0.1 ms.
 - A division in a walk's step is dear, even in a pick's unused side: the
 far walk's three a step took 9 of its 31 ms. Multiply by an inverse
-computed once. A U32's `/` and `%` by a power of two are a shift and a mask
-in our compiler; by any other number they are some fifteen operations on
-Metal, which gives wrong quotients past 2^31 unless guarded.
+computed once. A U32's `/` and `%` by a power of two the source names are a
+shift and a mask in our compiler, by another constant some six times that,
+and by a number known only as it runs 26 times, guarded, since Metal's own
+quotient of a constant near 2^32 is wrong (`docs/perf.md`, 30).
 - An A/B script keeps each run's rounds apart. One that read every round
 file left in /tmp took older fast rounds for new ones and showed a far
 walk free that cost 31 ms; the level view, whose sections were new, told
@@ -296,7 +301,7 @@ back and fast, `Day.run`), 65536 T; F's and T's bits are also main.bend's
 switches (`Run.on`: the readout, full screen); C turns the weather on its press
 (`Wet.turn_key`).
 - The world: a ring of 128x128 columns in the low 2^18 words of one
-`Array<U32>` of 2^20, sixteen words a column (solid mask, four type words, water mask, eight
+`Array<U32>` (2^20 words, more with the screen's, `Screen.room`), sixteen words a column (solid mask, four type words, water mask, eight
 words of water amounts 0..255 in bytes, the leaf plane at slot 14,
 `World.leaf_at`, the partial mask at 15, none spare, so the flow's marks
 and the light lie apart, `World.mark_at`, `World.light_at`); a local cell as one word is
@@ -366,7 +371,7 @@ is throughput-bound, not tail-bound: cutting its skimming rays' work
 gave a millisecond at most (`docs/perf.md`, 5, 17 and 22). In a wet world a
 copy of the walks (`~rain`) thins the blades over the puddles, each by
 the puddle's depth at its root (`Grass.thin`, `Wet.pool`).
-- The leaves' holes (`Render.pierced`): a walk that enters a leaf block
+- The leaves' holes (`Render.through`): a walk that enters a leaf block
 through an open texel of its face (8x8, `Render.hole`, the same on every
 block) goes through it. The eye's walk and the mirror see
 `Render.gaps()`, 30 in a hundred; the sun's glance `sun_gaps`, 40, since

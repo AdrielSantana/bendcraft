@@ -52,13 +52,13 @@ def shafts_fin(r: Array<U32> & U32) -> U32:
   (w, bits) = r
   bits
 
-# the shafts along the ray from an eye at y 20 of the world w straight
-# ahead, level, under the fixed sun, the clouds' shadows off
 # a pixel towards the body in the morning's haze, tr of it showing what its
 # ray met at d, the rest blades
 def hazed(+ly: F32, +prof: U32, +tr: F32, +d: F32, +blades: F32) -> U32:
   Shafts.over(Shafts.haze(True{}, Clouds.weather(Day.morning()), ly), prof, Shafts.air(1.0, tr, d, blades), 123456)
 
+# the shafts along the ray from an eye at y 20 of the world w straight
+# ahead, level, under the fixed sun, the clouds' shadows off
 def shafts_in(w: Array<U32>) -> U32:
   shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
 

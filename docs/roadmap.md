@@ -58,8 +58,7 @@ and the page in the browser, which waits to run on WebGPU.
   a lake is its plane.
 - **The mirror**, when the budget asks: walk the far map instead (a step a
   column and a word a step, where the window's walk steps every block's
-  face), or ride the primary walk's idle steps, since a ray that met the
-  lake's bed walks the rest of its 60 with its state frozen.
+  face).
 - **The bucket** scoops from the bottom, the cell before the solid the
   crosshair meets; a scoop at the surface waits for the next change to the
   water.
@@ -214,7 +213,7 @@ caster can do to cost less, and what was tried, in [perf.md](perf.md).
 
 ## Bend: waiting on a decision
 
-The game builds with 2.0.40 and the four changes below, from the
+The game builds with 2.0.40 and the five changes below, from the
 `bendcraft` branch of AdrielSantana/bend (the Makefile's `BEND`); once
 they are released it goes back to the stock `bend`.
 
@@ -224,6 +223,7 @@ they are released it goes back to the stock `bend`.
 | ef10ac88, our branch's | `--relaxed-math`: Metal may reorder and fuse floats; 5 to 13% a frame, nearly every pixel within two levels ([perf.md](perf.md), 25) | not yet proposed: Bend computes floats as written on purpose | the stock `bend`, the flag kept | our branch |
 | f29082d8, our branch's | the Mac's window smooths an image it enlarges, where 2.0.40 repeats its pixels, and a grabbed mouse moves in the screen's points, whatever the image's size: 735×462 rays fill a 1470×924 screen without squares, at the same 0.54 ms of GPU | not yet proposed: a filter asked of `Window.fullscreen`, say | the stock `bend`, the filter asked for | our branch |
 | f5e20210, our branch's | `Window.overlay` shows a second image over the frames, its own size and never smoothed, a colour's top byte its opacity: the HUD is sharp over 367×231 rays on a 2940×1848 screen, on the Mac alone | not yet proposed | the stock `bend`, an image over the frame | our branch |
+| 8ee07314, our branch's | Metal divides a U32 by a constant itself, a shift, a mask or a multiplication, and only a divisor known as it runs pays for the guard of #824: 19.1 to 14.9 ms for the game before 2026-12-30, 0.1 at 735×462 and 0.4 at 1470×924 since ([perf.md](perf.md), 30) | not yet proposed; tested over every dividend by some 800 constants, on an M5 | the stock `bend` | our branch |
 | 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
 
 The page's compiler is a fork of its own (`BEND_WEB`, the web target of

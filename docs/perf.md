@@ -193,11 +193,16 @@ grass's three walks of up to 64.
     test/limit.bend's eight views, most of it from reading a column's heights
     by shifts and not by divisions, which the compiler now does (30); with
     that, 8.35 → 8.31, five alternated rounds, no view slower.
-- **30. A division by a power of two is a shift** — kept (2026-12-30), in
-    the compiler. Apple's GPU gives wrong quotients past 2^31, so Bend spells
-    a U32 division with two of them, some fifteen operations, whatever the
-    divisor (`U32_QUO`); ours shifts where the divisor is a power of two, by
-    a test Metal folds away where the source names the number.
+- **30. A division by a constant is Metal's own** — kept (2026-12-30), in
+    the compiler. Metal takes a constant within 128 of 2^32 through an f32
+    and divides it wrong by a divisor known only as it runs, so Bend spelt
+    every U32 division with two of them, some fifteen operations
+    (`U32_QUO`); ours leaves a constant divisor to Metal, which shifts,
+    masks or multiplies. Six alternated rounds, the mean of eight views at
+    735×462: the game as it was 19.1 → 14.9 ms, the frame of 20 9.7 → 8.1,
+    that of 36, whose dear divisions were shifts already, 7.5 → 7.4 and 21.9
+    → 21.5 at 1470×924. The same pictures. A test for a power of two as it
+    runs cost the other divisors 18% and gave the frame nothing.
 - **31. A shadow a column a step** — kept (2026-12-30). The glance
     towards the sun walked 24 cells, a branch on whether to read its
     column again at each. The light never goes down, so the heights a ray

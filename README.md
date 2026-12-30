@@ -79,17 +79,13 @@ placing spends one of the chosen type.
 
 ## Build and run
 
-The game needs our branch of Bend, 2.0.40 with four changes: a loop over a
+The game needs our branch of Bend, 2.0.40 with five changes: a loop over a
 Nat checks for errors once, as it enters, `--relaxed-math` lets Metal
-reorder and fuse floats, the Mac's window smooths an image it enlarges, and
+reorder and fuse floats, a division by a constant is Metal's own, the Mac's window smooths an image it enlarges, and
 it lays a second image, the HUD, over the frame. A frame takes about 15%
 less than on stock 2.0.40, and the game stays off 2.0.41 for now
 ([docs/roadmap.md](docs/roadmap.md)). The Makefile runs it with `bun` from a
 checkout beside this one:
-
-```sh
-git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
-```
 
 ```sh
 git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend

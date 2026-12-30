@@ -1,5 +1,5 @@
 # Bendcraft. `make` builds the native game; `make run` starts it on the GPU.
-# Bend 2.0.40 with two changes of ours, until they are released
+# Bend 2.0.40 with five changes of ours, until they are released
 # (docs/roadmap.md, "Bend: waiting on a decision"); one is --relaxed-math,
 # Metal's floats reordered and fused:
 # git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
@@ -25,7 +25,7 @@ full: build/bendcraft
 	./build/bendcraft +RTS --gpu 2GB -RTS $$(swift -e 'import AppKit; let s = NSScreen.main!; print(Int(s.frame.width / $(SCALE)), Int((s.frame.height - s.safeAreaInsets.top) / $(SCALE)), 1, Int(s.frame.width))')
 
 # the checker: the modules, the tests and the laws. A program relies on
-# @unsafe (Render.frame shares the ring with the GPU), so its verdict is
+# @unsafe (src/frame.bend shares the ring with the GPU), so its verdict is
 # SOME PROOFS FAIL by design and a type error is anything else; the laws'
 # verdict must be ALL PROOFS CHECK
 check:

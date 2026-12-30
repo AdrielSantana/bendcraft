@@ -63,7 +63,7 @@ def slot_of(+q: U32) -> U32: ((q .&. 16383) * 16 : U32)
 
 # The leaves' holes: a leaf block's face is an 8x8 tile of texels, as its
 # texture is, and `open` in a hundred of them are open; a walk that enters
-# a leaf block through an open one goes on through the block (pierced),
+# a leaf block through an open one goes on through the block (through),
 # so a canopy shows the sky and what stands behind it through its gaps.
 # The texel is where the walk came into the cell, whose coordinates along
 # the face come from the distances to the cell's next sides (m) and the
