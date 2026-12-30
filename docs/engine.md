@@ -555,12 +555,12 @@ fastest of the five (2026-12-30):
 
 | render | a frame |
 |---|---|
-| 512×512 | 7 ms |
-| 512×512, 300 blocks placed | 7 ms |
-| 735×398, a 14" MacBook at scale 2 | 8 ms |
-| 960×540, a 1920×1080 window at scale 2 | 12 ms |
-| 1470×796, a 14" MacBook at every pixel | 23 ms |
-| 1920×1080 | 37 ms |
+| 512×512 | 6 ms |
+| 512×512, 300 blocks placed | 6 ms |
+| 735×398, a 14" MacBook at scale 2 | 6 ms |
+| 960×540, a 1920×1080 window at scale 2 | 8 ms |
+| 1470×796, a 14" MacBook at every pixel | 15 ms |
+| 1920×1080 | 24 ms |
 
 **The profile.** `make profile` renders a view five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
@@ -576,51 +576,43 @@ a frame, a few tenths over the game's own, whose looks the compiler knows
 
 | | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
 |---|---|---|---|---|---|---|
-| all on | 8.0 | 24.0 | 27.6 | 30.2 | 26.8 | 13.6 |
-| shadow off | 7.6 | 22.6 | 25.2 | 27.6 | 26.0 | 13.0 |
-| occlusion off | 7.8 | 22.8 | 26.6 | 29.0 | 26.0 | 13.2 |
-| texture off | 8.2 | 23.6 | 27.2 | 30.4 | 26.6 | 13.6 |
-| water off | 7.8 | 22.4 | 27.0 | 25.4 | 21.4 | 13.8 |
-| sky reflection off | 7.8 | 23.4 | 27.6 | 25.6 | 21.0 | 14.0 |
-| world mirror off | 8.2 | 23.8 | 27.4 | 27.0 | 23.2 | 13.8 |
-| caustic off | 8.0 | 24.0 | 27.4 | 30.0 | 27.0 | 14.0 |
-| clouds off | 7.4 | 21.8 | 25.6 | 28.4 | 24.6 | 11.4 |
-| cloud shadows off | 8.0 | 23.4 | 26.4 | 29.4 | 26.6 | 13.4 |
-| meadow off | 6.8 | 19.6 | 15.8 | 21.4 | 20.2 | 13.4 |
-| shafts off | 7.0 | 22.2 | 25.6 | 28.4 | 24.8 | 12.4 |
-| rays alone | 3.8 | 10.2 | 8.2 | 9.4 | 8.6 | 7.8 |
+| all on | 5.2 | 15.6 | 18.6 | 19.0 | 17.8 | 8.8 |
+| shadow off | 5.2 | 15.0 | 16.8 | 18.0 | 16.6 | 9.0 |
+| occlusion off | 5.0 | 15.4 | 18.4 | 18.2 | 17.2 | 9.4 |
+| texture off | 5.0 | 15.6 | 18.2 | 19.2 | 17.6 | 8.6 |
+| water off | 5.2 | 15.2 | 18.4 | 16.2 | 14.4 | 9.0 |
+| sky reflection off | 5.0 | 16.0 | 18.8 | 16.4 | 14.0 | 9.2 |
+| world mirror off | 5.6 | 16.2 | 18.4 | 17.2 | 16.0 | 8.8 |
+| caustic off | 6.0 | 16.6 | 18.4 | 19.0 | 17.8 | 9.2 |
+| clouds off | 5.0 | 14.8 | 17.6 | 18.0 | 16.2 | 6.6 |
+| cloud shadows off | 5.0 | 16.4 | 17.8 | 18.8 | 17.6 | 8.8 |
+| meadow off | 4.2 | 12.8 | 10.6 | 13.8 | 13.8 | 8.8 |
+| shafts off | 5.6 | 16.2 | 17.8 | 18.8 | 17.6 | 8.8 |
+| rays alone | 3.2 | 8.4 | 7.0 | 7.2 | 6.6 | 6.0 |
 
-The rays alone are a third of a frame. After them come the walks a look
-adds, since a DDA step costs about the same wherever it happens: the
-shadow's glance, the mirror's 32 steps, the clouds' 16. In the bench's view
-49% of the rays reach a block, and at the lake 77%. Each later
-look was measured alone, against the build before it or with its bit off,
-at 1470×796 and, after it, at scale 2 (735×398); since the lanes were dealt
-by neighbours ([perf.md](perf.md), 20) most cost half of that or less:
+Differences under half a millisecond are the clock's noise. A frame that
+traces no ray but the shafts' is 1.9 ms at 735×462 and 3.0 at 1470×924, and
+the eye's two walks 0.7 and 2.6 more; the rest is the look. In the bench's
+view 49% of the rays reach a block, and at the lake 77%. At 1470×796:
 
-- **The meadow** is the dearest look: 18 ms of the bench's view and 4 at
-  scale 2, 36 where the view is all meadow, nothing where it is sky; its
-  fine walk is most of it, and [perf.md](perf.md) splits it.
-- **The leaves' holes** about 6, and 1 at scale 2; **the wind in them** 1
-  to 3, and none.
-- **The meadow in the water's mirrors** 8 where the lake shows its banks,
-  and 2.
-- **The clouds** 3 in the bench's view, whose top is sky, and 7 where the
-  whole frame is; **their shadow** 1.
-- **The rain** about 5 where it rains, and nothing where it does not; **the
-  wet** about 3.5 more. **The puddles in the meadow** 5 to 15 more where it
-  grows in the rain, and nothing on a dry day ([perf.md](perf.md), 23).
-- **Partial water** a sixth more on the lake (34 → 41 ms), three tenths on
-  a lake partial everywhere.
-- **The lens** up to 3, and none; **the shafts** 8, and 2; **the moon's
-  light** costs the night what the sun's costs the day, its shadows and
-  its haze: 13 at midnight over the meadow, and 2.
-- **The torches**, in the hand, as blocks and their light: within the
-  noise. On the host an edit takes 0.18 ms more for its relighting, a
-  shift of the window 0.06.
-- **The rest** (the fogs, the day, the sky's gradient, sun, glow,
-  stars and moon, the water's fog, Fresnel, the ripples, the light's
-  colour and the halo) are arithmetic on a pixel, within the noise.
+- **The meadow** is the dearest look: 3 ms of the bench's view, 8 where the
+  view is all meadow, 10 in the rain, nothing where it is sky; its fine
+  walk is most of it, and [perf.md](perf.md) splits it.
+- **The water** 3 to 4 at a lake, nearly all of it its mirror; of that the
+  world in the mirror about 2, 5 in the rain, where the puddles mirror too,
+  and the meadow in the mirror under 1, 3 in the rain.
+- **The clouds** 1, and 2 where the whole frame is sky.
+- **The rain** 2 to 3 where it rains, **the wet** 1.5, and 5 at the lake.
+- **The shadow** 1 to 2.
+- **The rest** (the occlusion, the texture, the leaves' holes, light and
+  wind, the clouds' shadows, the shafts, the lens, the torches, the fogs,
+  the day, the sky's gradient, sun, glow, stars and moon, the caustic, the
+  water's fog, Fresnel, the ripples, the light's colour and the halo) read
+  within the noise each, or a little over it where they fill the view.
+- **Partial water** in the window 1 at a lake.
+
+On the host an edit takes 0.18 ms more for its torches' relighting, a shift
+of the window 0.06.
 
 `test/trace.py` goes one level down: it patches the emitted C so the
 frame's dispatch runs as one command buffer a kernel, and prints each

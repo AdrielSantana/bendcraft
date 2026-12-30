@@ -259,11 +259,15 @@ by default and `Water.with_looks` puts them in; 27 is the world in the
 water's mirror, 28 the caustic on its bed, 29 says the window holds
 partial water (`Render.with_partial`, from `World.partials`; the DDA is
 specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from the choice, with bit 31 on). Bits 14..25 are spare.
-- A walk is the unit of cost: a DDA step is about 0.1 ms a frame at
-1470×796 (0.16 on 2.0.25) wherever it happens (primary 60, shadow 24, mirror 32, the shafts'
-six glances of 16 at a tile's corner; the two glances towards the sun step
-a column, not a cell, `Render.glance`). Count the steps a new look adds before
-writing it.
+- A walk's fuel is a bound, not a cost: it ends at its answer, and only the
+SIMD groups with a ray that goes on pay (the eye's 60 steps and the far
+walk's, 0.7 ms at 735x462; the last 16 of the mirror's 32, 0.25 where there
+is water; the glance towards the
+sun steps a column, not a cell, and takes all its steps, `Render.glance`).
+What a hit reads and computes after it is most of a frame.
+- A copy of a walk for a case the frame knows (`~partial`, `~rain`) pays
+where it runs and is free where it does not: one copy for both cases cost
+0.2 ms each (`docs/perf.md`, 40).
 - The HUD (`src/hud.bend`) is an image of its own over the frame's, sharp
 at any scale; no ray draws it, and the bench does not hold it. It is
 drawn again only when a word of `Hud` changes (`Hud.same`): `sel` the

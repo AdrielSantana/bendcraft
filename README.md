@@ -116,9 +116,9 @@ turning (`make bench`, 2026-12-30):
 
 | render | a frame |
 |---|---|
-| 735×398, a 14" MacBook at half the rays a side | 8 ms |
-| 960×540, a 1920×1080 window at half the rays a side | 12 ms |
-| 1470×796, a 14" MacBook at a ray every pixel | 23 ms |
+| 735×398, a 14" MacBook at half the rays a side | 6 ms |
+| 960×540, a 1920×1080 window at half the rays a side | 8 ms |
+| 1470×796, a 14" MacBook at a ray every pixel | 15 ms |
 
 ## How it works, briefly
 

@@ -218,6 +218,12 @@ grass's three walks of up to 64.
     lit face, blade and water top reads the placed torches' levels, whose
     light the day has faded out; asking the sun's height first took 0.2 ms
     of the old frame and nothing of this one, seven alternated rounds.
+- **40. Fewer copies of the walks, and more** — neither (2026-12-30). One
+    eye's walk for full and partial water cost 0.23 ms at 735×462, one
+    grass walk for dry and wet 0.19, both 0.44, so the copies stay. A
+    grass walk a level (16, tried again on this frame) and a walk that does
+    not ask whether leaves have holes gave nothing, at either size. Five
+    and three alternated rounds.
 
 ## Fewer steps
 
@@ -247,6 +253,14 @@ grass's three walks of up to 64.
    nothing (2026-12-30): 45 steps in place of 60 gained 0.1 ms and moved 8%
    of the start's pixels, some by a hundred levels, since the far map knows
    no edit, no grass and no hole in the leaves.
+- **41. More steps, now that only the rays that take them pay** — not taken
+   (2026-12-30). The eye's walk to the window's side whatever it crosses,
+   160 steps at most, costs 0.1 ms at 735×462, 0.3 in the start's view, and
+   shows edits, grass and holes past the sixtieth cell: 1% of the start's
+   pixels by more than 8 levels. That is a look to choose, not time. The
+   mirror's 64 for 32 costs 0.25 where there is water and moves 0.2% of
+   the night lake's pixels; 16 saves as much and moves 3 to 5% of a lake's
+   view, most of them by more than 8 levels.
 
 ## Fewer rays
 
