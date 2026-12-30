@@ -58,7 +58,7 @@ def press(code: U32, g: Player.Game) -> Player.Game:
   Player.step(Player.feed([Key{code, True{}}], g))
 
 def wheel(dx: F32, dy: F32, g: Player.Game) -> Player.Game:
-  Player.step(Player.feed([Scroll{256, 256, dx, dy}], g))
+  Player.step(Player.feed([Scroll{256.0, 256.0, dx, dy}], g))
 
 def cell_type(ok: Bool, expected: U32, r: World.World & U32) -> Bool:
   (w, actual) = r

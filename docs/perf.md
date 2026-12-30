@@ -256,12 +256,13 @@ means revisiting that rule first. What the runtime allows, from
     combined compiler at ../bend), not the game's, and the meadow says it
     would buy little: its frame is throughput-bound (above), and the work
     taken from its slowest rays came back as a millisecond at most.
-- **23. No call at every step** — kept (2026-09-30), in the compiler.
-    Bend emits a def whose C passes 256 lines (`SPIN_FAR` in comp.ts) as
+- **23. No call at every step** — kept (2026-09-30), in Bend since 2.0.37.
+    Bend emitted a def whose C passed 256 lines (`SPIN_FAR` in comp.ts) as
     a real call, and the grass walk called a cell's blades (434 lines) at
     every step; on Metal the call spills the walk's state around it and
-    passes the blades' outputs through memory. Our branch inlines what a
-    loop calls, whatever its size (AdrielSantana/bend d84f292c). Eight
+    passes the blades' outputs through memory. Our branch inlined what a
+    loop calls, whatever its size, until Bend's cap became 8192 characters,
+    under which the blades come. Eight
     alternated rounds at 1470×796, the same checksums: the meadow 68.8 →
     59.4 ms, the bench's view 58.2 → 54.4, the rain 66.4 → 64.2, the lake
     70.8 → 67.2; the bench 54 → 51 and 95 → 93 at 1920×1080. The puddles'
@@ -288,7 +289,8 @@ means revisiting that rule first. What the runtime allows, from
     loops, every one of the render's. Ten alternated rounds at 1470×796,
     the same checksums: the meadow 61.2 → 58.0 ms, the bench's view 54.6 →
     53.2, the rain 63.8 → 60.6, the lake 67.4 → 64.8, as fast as no check
-    at all.
+    at all. On 2.0.40, the medians of ten rounds: the meadow 60 → 57, the
+    rain 62 → 57.5, the lake 64 → 60.5, the start's view the same.
 - **25. Metal's relaxed floats** — kept (2026-10-01), in the compiler.
     Bend asks Metal to compute every float as written
     (`MTLMathModeSafe`); our branch's `--relaxed-math`, in the Makefile's

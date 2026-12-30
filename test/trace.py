@@ -94,7 +94,7 @@ def main():
           out + '.c', '-lpthread', '-lm', '-o', out]
     print(' '.join(cc))
     subprocess.run(cc, check=True, stderr=subprocess.DEVNULL)
-    subprocess.run([out, '--gpu-build'], check=True)
+    subprocess.run([out, '+RTS', '--gpu-build'], check=True)
     print('built', out)
 
 main()

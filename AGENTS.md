@@ -20,8 +20,8 @@ from Bend 1. Read before you write:
 - `bend guide` (the language), `bend guide shaders` (what makes a `!` fast
 or slow, written by AIs for AIs from a 120 FPS demo) and `bend base` (the
 Base library's source). All ship with the compiler, which here is the
-Makefile's `BEND`: 2.0.34 with #1132 and three changes of ours
-(`docs/roadmap.md`), none yet released, from a checkout at `../bend` (README, "Build and run"), so `bend guide` reads
+Makefile's `BEND`: 2.0.40 with two changes of ours
+(`docs/roadmap.md`), not released, from a checkout at `../bend` (README, "Build and run"), so `bend guide` reads
 `bun ../bend/bend2/main.ts guide`. An older installed `bend` lacks what
 the game uses.
 - `docs/engine.md` (how the game works, the numbers, what costs what, the
@@ -85,8 +85,8 @@ pure. That is why the whole game runs in tests with no window. A loop is
 a recursion with fuel (a `Nat`), and a tail call compiles to a real loop.
 - **No new effects to get around the language.** `bend guide effects`
 shows how a C or JS effect is written; here that is a last resort, never
-a way to draw, and the user decides. What the platform lacks (true full
-screen) is reported upstream, not patched around.
+a way to draw, and the user decides. What the platform
+lacks is reported upstream, not patched around.
 - **Rules are proved.** A rule of the game is a law in `LAWS.bend`, closed
 in `PROOF.bend`. That is the other half of why this is written in Bend.
 
@@ -201,9 +201,9 @@ through U32 (the far look west and north of the window, 2026-09-25).
 four `t2`, straight-line). A long walk is never unrolled into a row of
 non-recursive defs: the emitted program explodes. The DDA's 60 steps are
 one recursive def with fuel.
-- A def whose emitted C passes 256 lines is a real call, unless a loop
-calls it (our branch's rule, 2026-09-30): the grass walk's call to a
-cell's blades at every step cost the meadow 14%. A call into a long walk
+- A def whose emitted C passes 8192 characters is a real call, wherever it
+is called: the grass walk's call to a cell's blades at every step cost the
+meadow 14% when the cap was lower, so keep what a walk calls under it. A call into a long walk
 is free or better, since the walk gets the registers to itself: inlining
 every call was slower (`docs/perf.md`, 23). The spilled bytes Metal
 reports do not follow the frame's time.
@@ -217,11 +217,6 @@ is no longer the CPU's bit for bit. A float becomes a colour's level by
 `Util.near`, never cut off: `Util.lerp` cutting off left the sky's blue a
 last bit under 236, and 11% of the lake's pixels a level apart between
 Metal's two modes.
-- A `Bool.pick` of a Data record, or any generic def at a record type,
-builds the record on the device heap and inlines the heap's drop at every
-site: a pick of two `Sky.Tint`s kept Metal's compiler past 11 minutes
-([#1195](https://github.com/bendlang/bend/issues/1195)). Pick scalars, or
-match in a def of its own.
 - The shaders guide's "Do not" list applies, with one note measured here:
 its typed picks in place of the generic `Bool.pick` changed nothing in
 this game (`docs/perf.md`).

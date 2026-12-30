@@ -207,30 +207,29 @@ done. Next:
 ## The budget
 
 At 1470×796 a frame is 45 ms with a ray for every pixel and 12 at scale 2,
-which suits the pixel art (the bench's fastest frames, 2026-10-01). At 60
+which suits the pixel art (the bench's fastest frames, 2026-12-29). At 60
 frames a second that leaves under 5 ms at scale 2 for the looks still to
 come, and none at 120. What each look took is in engine.md; what a ray
 caster can do to cost less, and what was tried, in [perf.md](perf.md).
 
 ## Bend: waiting on a decision
 
-The game builds with 2.0.34 and the four changes below, from the
+The game builds with 2.0.40 and the two changes below, from the
 `bendcraft` branch of AdrielSantana/bend (the Makefile's `BEND`); once
 they are released it goes back to the stock `bend`.
 
 | | what it is | state | if yes | if no |
 |---|---|---|---|---|
-| [PR #1132](https://github.com/bendlang/bend/pull/1132) | Metal: the work pass after a grow runs each lane's own ring, [#925](https://github.com/bendlang/bend/issues/925)'s answer; 2.5-2.8 times faster frames on 2.0.34 | open | the stock `bend` | our branch, rebased at every release |
-| d84f292c, our branch's | a def that a loop calls is inlined whatever its size; the meadow 14% faster ([perf.md](perf.md), 23) | not yet proposed: an issue or a PR to weigh | the stock `bend` | our branch |
-| 9c4be1a1, our branch's | a loop over a Nat checks the error word as it enters, not every turn; 2 to 5% of every view ([perf.md](perf.md), 24) | not yet proposed, with the one above; comp.ts passes its 64k ttok cap | the stock `bend` | our branch |
-| df0b066e, our branch's | `--relaxed-math`: Metal may reorder and fuse floats; 5 to 13% a frame, nearly every pixel within two levels ([perf.md](perf.md), 25) | not yet proposed: Bend computes floats as written on purpose | the stock `bend`, the flag kept | our branch |
-| [#1143](https://github.com/bendlang/bend/issues/1143) | Metal: `heap_free`'s error check, 7-12% of the allocating benches; numbers and risks, no PR | open | nothing here: the frame does not allocate | — |
-| [#1195](https://github.com/bendlang/bend/issues/1195) | a generic def at a Data record builds it on the device heap: a `Bool.pick` of two records kept Metal's compiler past 11 minutes | open | records may be picked | pick scalars, or match in a def of its own |
-| [#923](https://github.com/bendlang/bend/issues/923) | Window: full screen | open | a key for it | `make full` sizes the window to the screen |
+| 8010e3ab, our branch's | a loop over a Nat checks the error word as it enters, not every turn; 5 to 7% of the meadow, the rain and the lake ([perf.md](perf.md), 24) | not yet proposed | the stock `bend` | our branch |
+| ef10ac88, our branch's | `--relaxed-math`: Metal may reorder and fuse floats; 5 to 13% a frame, nearly every pixel within two levels ([perf.md](perf.md), 25) | not yet proposed: Bend computes floats as written on purpose | the stock `bend`, the flag kept | our branch |
+| 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
+
+`Window.fullscreen` is in Base now: a key for it, and `make full` goes.
 
 The frame's tree is binary because of how Metal's scheduler filled its
-lanes (#925); on #1132, measure the four-way tree again, and go back to it
-if it ties, since it reads better.
+lanes ([#925](https://github.com/bendlang/bend/issues/925)); our #1132, in
+Bend since 2.0.36, changed that: measure the four-way tree again, and go
+back to it if it ties, since it reads better.
 
 The page's compiler is a fork of its own (`BEND_WEB`, the web target of
 [#866](https://github.com/bendlang/bend/pull/866), which was closed). The
@@ -239,8 +238,5 @@ page is not ready until it runs on WebGPU.
 **The routine, for every `bend update`:** `make check test test-native bench profile`;
 the thirty checksums and the physics hash stay the same, or the update
 says why; `test/trace.py` once, whose snippets match the runtime's text
-and may need an update.
-
-```sh
-for n in 923 925 1132 1143 1195; do gh issue view $n -R bendlang/bend --json state,comments; done
-```
+and may need an update. A build whose Metal compile passes a minute is
+stopped before it fills the memory.

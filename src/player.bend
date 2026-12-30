@@ -107,7 +107,7 @@ def feed(evs: List<Event>, g: Game) -> Game:
       g
     case Con{Key{code, down}, rest}:
       feed(rest, on_key(g, code, down))
-    case Con{Mouse{x, y, b, down}, rest}:
+    case Con{Press{id, tool, x, y, time, b, down}, rest}:
       feed(rest, on_button(g, b, down))
     case Con{Look{dx, dy}, rest}:
       feed(rest, on_look(g, dx, dy))

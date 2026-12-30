@@ -506,19 +506,19 @@ basin over ticks.
 **The bench.** `make bench` times the `!` alone, five frames a size with
 the camera turning, on an Apple M5 with the game closed; its thirty
 checksums are the same on every build that changes nothing visible. The
-fastest frames of eight alternated rounds on a busy machine (2026-10-01):
+fastest frames of eight alternated rounds on a busy machine (2026-12-29):
 
-| render | a frame | stock 2.0.34 |
+| render | a frame | stock 2.0.40 |
 |---|---|---|
-| 512×512 | 9 ms | 20 ms |
-| 512×512, 300 blocks placed | 8 ms | 19 ms |
-| 735×398, a 14" MacBook at scale 2 | 12 ms | 38 ms |
-| 960×540, a 1920×1080 window at scale 2 | 22 ms | 72 ms |
-| 1470×796, a 14" MacBook at every pixel | 45 ms | 146 ms |
-| 1920×1080 | 80 ms | 280 ms |
+| 512×512 | 9 ms | 9 ms |
+| 512×512, 300 blocks placed | 8 ms | 9 ms |
+| 735×398, a 14" MacBook at scale 2 | 12 ms | 15 ms |
+| 960×540, a 1920×1080 window at scale 2 | 24 ms | 28 ms |
+| 1470×796, a 14" MacBook at every pixel | 45 ms | 53 ms |
+| 1920×1080 | 88 ms | 107 ms |
 
-The difference is [#1132](https://github.com/bendlang/bend/pull/1132) and
-our three changes to the compiler ([perf.md](perf.md), 23 to 25).
+The difference is our two changes to the compiler ([perf.md](perf.md), 24
+and 25).
 
 **The profile.** `make profile` renders a view five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
@@ -581,7 +581,7 @@ was measured alone, against the build before it or with its bit off, at
 `test/trace.py` goes one level down: it patches the emitted C so the
 frame's dispatch runs as one command buffer a kernel, and prints each
 kernel's time. It reaches into the runtime's text as 2.0.25 wrote it and
-does not find 2.0.34's yet.
+does not find a later one's yet.
 
 ## Layout
 

@@ -79,12 +79,10 @@ placing spends one of the chosen type.
 
 ## Build and run
 
-Bend 2.0.34 with four changes not released yet:
-[bendlang/bend#1132](https://github.com/bendlang/bend/pull/1132) (the lanes
-after a grow), and three of ours: a def that a loop calls is inlined
-whatever its size, a loop over a Nat checks for errors once, as it enters,
-and `--relaxed-math` lets Metal reorder and fuse floats. A frame takes 3.2
-times less than on stock 2.0.34.
+Bend 2.0.40 with two changes of ours: a loop over a Nat checks for errors
+once, as it enters, and `--relaxed-math` lets Metal reorder and fuse floats.
+A frame takes about 15% less than on stock 2.0.40. The game stays off 2.0.41
+for now ([docs/roadmap.md](docs/roadmap.md)).
 The Makefile runs it with `bun` from a checkout beside this one;
 `make BEND=bend` builds with the installed Bend.
 
@@ -98,7 +96,7 @@ On a Mac with Metal:
 make            # bend main.bend -o build/bendcraft
 make run        # a 512 x 512 window
 make full       # the screen's visible size, half as many rays a side
-./build/bendcraft --gpu 2GB 1470 796 2    # by hand: a 14" MacBook, half the rays a side
+./build/bendcraft +RTS --gpu 2GB -RTS 1470 796 2    # by hand: a 14" MacBook, half the rays a side
 ```
 
 The first two numbers are the window in points, the third how many times
@@ -108,12 +106,12 @@ pixel art. A version in the browser is not ready yet: it waits to run on
 WebGPU.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
-turning (`make bench`, 2026-10-01):
+turning (`make bench`, 2026-12-29):
 
 | render | a frame |
 |---|---|
 | 735×398, a 14" MacBook at half the rays a side | 12 ms |
-| 960×540, a 1920×1080 window at half the rays a side | 22 ms |
+| 960×540, a 1920×1080 window at half the rays a side | 24 ms |
 | 1470×796, a 14" MacBook at a ray every pixel | 45 ms |
 
 ## How it works, briefly

@@ -1,7 +1,7 @@
 # Bendcraft. `make` builds the native game; `make run` starts it on the GPU.
-# Bend 2.0.34 with bendlang/bend#1132 and three changes of ours, until they
-# are released (docs/roadmap.md, "Bend: waiting on a decision"); the third is
-# --relaxed-math, Metal's floats reordered and fused:
+# Bend 2.0.40 with two changes of ours, until they are released
+# (docs/roadmap.md, "Bend: waiting on a decision"); one is --relaxed-math,
+# Metal's floats reordered and fused:
 # git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
 BEND ?= bun ../bend/bend2/main.ts --relaxed-math
 PYTHON ?= python3
@@ -17,11 +17,11 @@ build/bendcraft: main.bend src/*.bend
 # points: a Retina screen has twice the pixels) and takes the title bar off
 SIZE ?=
 run: build/bendcraft
-	./build/bendcraft --gpu 2GB $(SIZE)
+	./build/bendcraft +RTS --gpu 2GB -RTS $(SIZE)
 
 SCALE ?= 2
 full: build/bendcraft
-	./build/bendcraft --gpu 2GB $$(swift -e 'import AppKit; let f = NSScreen.main!.visibleFrame; print(Int(f.width), Int(f.height) - 28)') $(SCALE)
+	./build/bendcraft +RTS --gpu 2GB -RTS $$(swift -e 'import AppKit; let f = NSScreen.main!.visibleFrame; print(Int(f.width), Int(f.height) - 28)') $(SCALE)
 
 # the checker: the modules, the tests and the laws. A program relies on
 # @unsafe (Render.frame shares the ring with the GPU), so its verdict is
@@ -49,8 +49,8 @@ test-native:
 	@mkdir -p build/native
 	@for t in $(TESTS); do \
 	  $(BEND) test/$$t.bend -o build/native/$$t || exit 1; \
-	  ./build/native/$$t --gpu off > build/native/$$t.out 2>&1; \
-	  $(BEND) test/$$t.bend 2>&1 | cmp -s - build/native/$$t.out \
+	  ./build/native/$$t +RTS --gpu off -RTS > build/native/$$t.out 2>&1; \
+	  $(BEND) test/$$t.bend 2>/dev/null | cmp -s - build/native/$$t.out \
 	    || { echo "test/$$t.bend: the native build prints other lines"; exit 1; }; \
 	  echo "ok test/$$t.bend, native"; \
 	done
