@@ -160,10 +160,10 @@ grass's three walks of up to 64.
    is smooth, so a 2×2 of sky can share one march.
 - **10. Dynamic resolution.** The host reads the frame's time and picks the
     next frame's scale to hold the budget, as most AAA games do. Host
-    state, no pass. Scale 2, nearest neighbour, is already there, with a
-    floor of about 3 ms of growing and packing a dispatch; the window's
-    shader scales by a power of two (main.bend), so the steps between are
-    the question.
+    state, no pass. Scale 2 is already there, with a floor of about 3 ms
+    of growing and packing a dispatch; a window scales by a power of two,
+    but full screen smooths any size up to the screen (`make full
+    SCALE=1.5`), so the steps between are open.
 
 ## Level of detail
 

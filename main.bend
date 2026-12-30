@@ -13,7 +13,7 @@ import ./src/util.bend as Util
 # `bendcraft [W H [S [full]]]`: a window of W x H, the render S times smaller
 # on each side (a power of two: the window's shader scales it up); 512 512 1
 # when nothing is said. A fourth word opens it in full screen, where the
-# window's shader scales W x H to the screen: `1920 1080 2 full` fills one of
+# system smooths W x H up to the screen: `960 540 1 full` fills one of
 # 1920 x 1080 with 960 x 540 rays. The arguments start after the program's
 # name; `on` is the switches on at the start, Stat's.
 type Opening is Data:

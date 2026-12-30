@@ -13,15 +13,16 @@ build/bendcraft: main.bend src/*.bend
 	$(BEND) main.bend -o build/bendcraft
 
 # make run SIZE="1470 796 2" for a window of that size in points, half as
-# many rays a side; make full is full screen, at the screen's size in points
-# (a Retina screen has twice the pixels) less the camera's notch
+# many rays a side; make full is full screen, a ray for every SCALE points a
+# side of the screen less the camera's notch (a Retina screen has two pixels a
+# point), which the window smooths up to it
 SIZE ?=
 run: build/bendcraft
 	./build/bendcraft +RTS --gpu 2GB -RTS $(SIZE)
 
 SCALE ?= 2
 full: build/bendcraft
-	./build/bendcraft +RTS --gpu 2GB -RTS $$(swift -e 'import AppKit; let s = NSScreen.main!; print(Int(s.frame.width), Int(s.frame.height - s.safeAreaInsets.top))') $(SCALE) full
+	./build/bendcraft +RTS --gpu 2GB -RTS $$(swift -e 'import AppKit; let s = NSScreen.main!; print(Int(s.frame.width / $(SCALE)), Int((s.frame.height - s.safeAreaInsets.top) / $(SCALE)))') 1 full
 
 # the checker: the modules, the tests and the laws. A program relies on
 # @unsafe (Render.frame shares the ring with the GPU), so its verdict is

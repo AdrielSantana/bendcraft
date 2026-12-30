@@ -79,9 +79,9 @@ placing spends one of the chosen type.
 
 ## Build and run
 
-Bend 2.0.40 with two changes of ours: a loop over a Nat checks for errors
-once, as it enters, and `--relaxed-math` lets Metal reorder and fuse floats.
-A frame takes about 15% less than on stock 2.0.40. The game stays off 2.0.41
+Bend 2.0.40 with three changes of ours: a loop over a Nat checks for errors
+once, as it enters, `--relaxed-math` lets Metal reorder and fuse floats, and
+the Mac's window smooths an image it enlarges. A frame takes about 15% less than on stock 2.0.40. The game stays off 2.0.41
 for now ([docs/roadmap.md](docs/roadmap.md)).
 The Makefile runs it with `bun` from a checkout beside this one;
 `make BEND=bend` builds with the installed Bend.
@@ -101,8 +101,8 @@ make full       # full screen, half as many rays a side
 
 The first two numbers are the window in points, the third how many times
 fewer pixels a side the render has (a power of two, 1 when left out). The
-window scales a coarser render up, nearest neighbour, which suits the
-pixel art. A version in the browser is not ready yet: it waits to run on
+window scales a coarser render up in squares; full screen smooths it, at the
+same cost, so `make full` gives the window the render's own size. A version in the browser is not ready yet: it waits to run on
 WebGPU.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
