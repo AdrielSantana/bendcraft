@@ -47,6 +47,14 @@ takes about twice its pixels' mean (1.7 to 2.1 in three views, walks
 merged into one loop or not). Every blade near the eye is set up again
 for each of the some 500 rays that cross its cell.
 
+Split again on the frame of 20 (2026-12-30, 735×462, the mean of eight views
+8.36 ms): the whole meadow 2.24, 2.75 where the view is all meadow and 3.87
+at the lake in the rain; of it the fine walk 0.91, the coarse 0.34, the
+broad 0.25, the mirrors' 0.40, the rain's own copy 0.07 (0.62 at the lake in
+the rain); by work, the blades' tests 1.24, the shading 0.42 with its glance
+at the sun 0.20, the flowers 0.21. After 50 and 51 the meadow is 1.6 of 6.0,
+2.1 where it fills the view, the mirrors' 0.28 of that.
+
 ## Bend against Metal by hand
 
 The bare walk of 60 steps, no look but a count of its steps, at the start's
@@ -108,8 +116,10 @@ grass's three walks of up to 64.
    patch's two, taken out, read the meadow 58.6 → 56.4 and the hill the
    same, within the noise. The far walk's three a step took 9 of its 31
    ms; these run once a block, not once a step.
-- **3. Uniform steps.** Once the patch is a load, read it every step and
-   drop `refetch`'s match: lanes of a group then stop parting ways.
+- **3. Uniform steps** — worth nothing (2026-12-30). The patch read at every
+   step, `refetch`'s match gone: the mean of eight views 8.63 → 8.68 ms at
+   735×462, the meadow 0.25 more, and a pixel's width, no longer found once a
+   block, moves up to 7% of the pixels. No patch read at all gains 0.1.
 - **4. Fewer hashes** — kept (2026-09-28), within the noise. The cell's
    hash was an argument, so every step paid it, the ray near the cell or
    not; `blades` now hashes it in its branch. Six rotated rounds against
@@ -269,6 +279,30 @@ grass's three walks of up to 64.
     the rain 0.35 to 0.6 less, the dry ones the same. The rain now falls
     over the haze's light, not under it: 1 to 8% of the pixels move by a
     level, and one in 5000, where a drop ends at a surface, by more than 8.
+- **50. The grass's step does what every step needs** — kept (2026-12-30).
+    A cell the ray passes over, or that grows nothing, was summed into what
+    it saw all the same; the shade at the blades' feet was asked at every
+    cell, and is found once, where the ray ends; the walk stops at the cell
+    that hides the rest, not the one after; a cell is met if the ray's lowest
+    point in it is under the grass's top, not by a circle round it; and its
+    place in the hash is a mask. Six alternated rounds, the mean of eight
+    views 6.09 → 5.94 ms at 735×462, the lake in the rain 8.75 → 8.31. Up to
+    0.28% of the pixels move, 0.01% by over 8 levels: the shade no longer
+    bleeds past a ledge.
+- **51. The flower goes into the walk** — kept (2026-12-30). Its C passed
+    the 8192 characters of 23, so the walk made a real call at every cell it
+    met, for the four in a hundred that flower. Four small defs in its place:
+    5.94 → 5.79, the meadow 6.00 → 5.75, 0.02% of the pixels off by a
+    rounding. With 50, 18.0 → 17.0 at 1470×924, the lake in the rain
+    27.6 → 25.4.
+- **52. A cell's blades for less** — worth nothing (2026-12-30), the mean of
+    eight views at 735×462. A table of blades in place of the hashes: with the
+    set-up nearly free the mean falls 0.28, before the table's loads and the
+    0.8 of a turn to fill it, so it was not built. Blades set up only where the
+    ray passes under their tips, or the flower's reach kept out of the cell's
+    bound: 6.03 → 6.00. The later blades skipped once the first three hide the
+    pixel: 5.95 → 5.99, and up to 5% of the pixels move. Roots and tips counted
+    from the cell's corner: 0.02.
 
 ## Fewer steps
 
@@ -288,6 +322,17 @@ grass's three walks of up to 64.
     stops once the ray sees 5% through the blades; at 20%: the meadow 54.8
     → 53.4 ms at 1470×796 and 16.4 → 15.6 at 735×398, the others within
     the noise, and a meadow a little more see-through.
+- **53. The grass's walk by hand's way** — worth nothing (2026-12-30). A
+    walk that hops to the next cell with blades and only then tests them, so
+    that a group's lanes test together: 8.35 → 8.44 ms at 735×462, the mean of
+    eight views, at best, 8.47 → 8.66 as a call, the meadow 0.25 to 0.6 more.
+    The lanes are neighbours since 20 and meet their cells at the same steps
+    already: a pixel tests 2.58 cells in the meadow's fine walk, a block of 32
+    waits for 3.08. A walk's fuel at 24, 32, 48 or 64 reads the same, and 24
+    changes the picture.
+- **54. The grass before the ground** — worth nothing (2026-12-30). A pixel
+    whose blades hide the ground shaded none: 8.61 → 8.67 ms at 735×462, 8.62
+    where they leave 5% of it.
 - **6. A column's top for the near DDA, and 7. a tile's beam** (Laine and
    Karras) — not built: there is too little left to win (2026-12-30).
    The eye's whole walk (32) is 0.9 ms of a frame at 735×462: the rays
@@ -385,13 +430,17 @@ means revisiting that rule first. What the runtime allows:
 
 ## Passes and primitives
 
-- **18. A beam through the grass.** The tile's sixteen rays cross nearly
-    the same cells; a walk of the tile's beam could read each cell's patch
-    and hash once and set up its blades once for the sixteen (packet ray
-    tracing, and Laine and Karras's beams). Untried, for its shape: rays
-    a pixel apart part cells at the cells' sides, and a walk that tests
-    the cell across a side for the rays that crossed it pays that test in
-    every lane of the SIMD group whenever one of them does.
+- **18. A beam through the grass** — worth nothing at scale 2 (2026-12-30).
+    A turn before the pixels' walked the beam of each block of 8×4 pixels,
+    set up once each blade it could meet and left a list of up to 32, six
+    words each, front to back; a pixel met its list and walked on alone from
+    where that ended. The lists take 0.64 ms off the mean of eight views at
+    735×462, 1.1 off the meadow, and cost 1.31: 0.8 the turn, the one 38
+    took away, and 0.5 the beams. At 1470×924 they take 2.2 and cost 2.1:
+    23.1 → 23.0, the meadow and the torch 2 less, the start's view and the
+    night's sky 1 more. The try was not finished, 3% of the meadow's pixels
+    wrong where a list filled up. No blade walk by the eye at all would gain
+    0.9, so nothing that needs a turn of its own can pay here.
 - **19. Rasterised grass,** the industry's way: blades as triangles, binned
     into the screen's tiles (the lists and flat loops of the shaders
     guide's 120 FPS demo), each tile drawing its own over the ray's depth.

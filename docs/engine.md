@@ -397,7 +397,8 @@ petals on a stem (dandelion, daisy, poppy, cornflower and clover, one kind
 to 8×8 blocks). A blade stays inside its cell and under the grass's top,
 so a ray that crosses a cell meets all of it; it meets a blade where it
 passes it nearest, its edge as soft as the pixel is wide, and the walk
-stops once it sees no more than 5% through. The blades are lit where the
+stops once it sees no more than 5% through; the shade at the blades' feet
+is found once, where the ray ends (`Grass.feet`). The blades are lit where the
 ray met them, in the sun or a block's shadow, yellower at their tips, the
 sun shining through them when it is ahead; past them, and past 40 blocks,
 a grass top is the meadow seen from afar, its colour by how wild the
