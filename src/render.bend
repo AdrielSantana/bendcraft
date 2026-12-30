@@ -437,7 +437,8 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
 # sea over a column is not solid: with the water on, the walk adds the
 # ray's path under its plane to the window's trace, as the window's walk
 # does (Water.crossed), and stops where the water's fog is whole.
-# end is where the ray leaves the map or climbs over the world's top too.
+# end is where the ray leaves the map, climbs over the world's top or falls
+# under its floor too: a hole dug through the last block shows the sky.
 # The walk starts where the window's walk stopped, so the window's blocks
 # show to there and the map's columns from there. It runs in the map's
 # coordinates, the window's plus 64 and the corner's remainders plus
@@ -542,8 +543,8 @@ def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +d
   +pz1 = Bool.pick(F32, (dz > 0.0 : F32), 1.0, 0.0)
   +ix = (1.0 / Bool.pick(F32, (dx > 0.0 : F32), F32.max(dx, 0.00001), F32.min(dx, (0.0 - 0.00001 : F32))) : F32)
   +iz = (1.0 / Bool.pick(F32, (dz > 0.0 : F32), F32.max(dz, 0.00001), F32.min(dz, (0.0 - 0.00001 : F32))) : F32)
-  +iy = (1.0 / dy : F32)
-  +last = F32.min(F32.min(end, Bool.pick(F32, (dy > 0.0 : F32), ((32.0 - oy) * iy : F32), end)),
+  +iy = (1.0 / Bool.pick(F32, (dy > 0.0 : F32), F32.max(dy, 0.00001), F32.min(dy, (0.0 - 0.00001 : F32))) : F32)
+  +last = F32.min(F32.min(end, ((Bool.pick(F32, (dy > 0.0 : F32), 32.0, 0.0) - oy) * iy : F32)),
     F32.min(((256.0 * px1 + bx - fox) * ix - 0.001 : F32), ((256.0 * pz1 + bz - foz) * iz - 0.001 : F32)))
   +ex = off_grid((fox + dx * t0 : F32))
   +ey = off_grid((oy + dy * t0 : F32))

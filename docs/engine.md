@@ -43,7 +43,7 @@ of a group lay up to sixty pixels apart, every tile found its own four
 corners, and the frame took 1.7 times as long. [perf.md](perf.md), 20 and 21,
 has the parts.
 
-A ray's walk stops at its hit, over the world's top or at the window's side.
+A ray's walk stops at its hit, over the world's top, under its floor or at the window's side.
 Its state is small, since the loop carries it at every step: the column's
 slot and what is left to the window's sides in one word a step adds to
 (`Render.place`), the height as the one bit of a mask, and the distances to
@@ -98,7 +98,7 @@ floor (its ground, a trunk or the sea over it), the canopy over that, and
 the highest top of the column's 4×4 cell. This walk (`Render.run_far`)
 takes 128 steps at most: a step crosses a cell where the ray stays over
 the cell's highest top, a column elsewhere, and it stops at its hit, at
-the map's edge, over the world's top and where the fog is whole, 120
+the map's edge, over the world's top, under its floor and where the fog is whole, 120
 blocks out. What it meets is shaded by the window's own look with the far
 map in place of the window's columns: its type from the column's word,
 the corners' occlusion from the eight cells around it, the shadow by the

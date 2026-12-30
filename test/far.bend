@@ -141,6 +141,7 @@ def main() -> IO(Unit):
       && walk(56.5, 18.0, 64.5, 0.0, (0.0 - 0.0263 : F32), (0.0 - 1.0 : F32), 0.0, 2, leaves(), 38.02281), "a canopy's underside where a ray climbs into it, its top where one drops into it")
     Lib.expect(walk(64.5, 16.5, 64.5, (0.0 - 1.0 : F32), 0.0, 0.0, 0.0, 0, 0, 0.0), "nothing to the west over low ground")
     Lib.expect(walk(64.5, 16.5, 64.5, 0.0, 1.0, 0.0, 0.0, 0, 0, 0.0), "a ray to the sky meets nothing")
+    Lib.expect(walk(64.5, 4.5, 64.5, 0.0, (0.0 - 1.0 : F32), 0.0, 4.5, 0, 0, 0.0), "nor does one the window let go on through a hole in the world's floor")
     Lib.expect(walk(64.0, 10.3, 64.5, 1.0, 0.0, 0.0, 0.0, 1, flat(), 0.001) && walk(64.3, 10.0, 64.5, 0.6, (0.0 - 0.8 : F32), 0.0, 0.0, 2, flat(), 0.001),
       "a walk that starts inside a block meets it at once, on the face whose plane it starts on: the window's walk ends on the plane it last crossed")
     Lib.expect(walk(64.5, 16.5, 64.5, 1.0, 0.0, 0.0, 10.0, 1, tall(), 31.5), "the walk picks up at the distance the window's walk stopped at, and the hit's distance is the same")
