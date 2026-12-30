@@ -565,12 +565,12 @@ fastest of the five (2026-12-30):
 
 | render | a frame |
 |---|---|
-| 512×512 | 4 ms |
-| 512×512, 300 blocks placed | 4 ms |
-| 735×398, a 14" MacBook at scale 2 | 5 ms |
-| 960×540, a 1920×1080 window at scale 2 | 7 ms |
-| 1470×796, a 14" MacBook at every pixel | 13 ms |
-| 1920×1080 | 21 ms |
+| 512×512 | 3 ms |
+| 512×512, 300 blocks placed | 3 ms |
+| 735×398, a 14" MacBook at scale 2 | 4 ms |
+| 960×540, a 1920×1080 window at scale 2 | 5 ms |
+| 1470×796, a 14" MacBook at every pixel | 10 ms |
+| 1920×1080 | 16 ms |
 
 **The profile.** `make profile` renders a view five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
@@ -586,35 +586,35 @@ a frame, a few tenths over the game's own, whose looks the compiler knows
 
 | | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
 |---|---|---|---|---|---|---|
-| all on | 4.8 | 13.8 | 16.2 | 17.4 | 16.0 | 8.0 |
-| shadow off | 4.6 | 12.8 | 15.0 | 16.2 | 15.2 | 8.0 |
-| occlusion off | 4.8 | 13.2 | 15.4 | 16.6 | 15.6 | 8.0 |
-| texture off | 4.8 | 14.0 | 16.2 | 17.0 | 16.0 | 7.8 |
-| water off | 4.6 | 13.4 | 15.8 | 14.6 | 13.2 | 8.0 |
-| sky reflection off | 4.6 | 13.6 | 16.2 | 15.0 | 13.0 | 8.2 |
-| world mirror off | 4.8 | 13.8 | 16.0 | 15.4 | 14.0 | 8.0 |
-| caustic off | 5.0 | 13.8 | 16.4 | 17.0 | 16.0 | 8.0 |
-| clouds off | 4.6 | 13.8 | 15.4 | 16.6 | 15.6 | 6.0 |
-| cloud shadows off | 4.8 | 13.8 | 16.0 | 16.8 | 16.0 | 8.0 |
-| meadow off | 4.2 | 11.4 | 9.2 | 12.2 | 12.2 | 8.0 |
-| shafts off | 4.6 | 13.8 | 15.8 | 17.0 | 15.6 | 8.0 |
-| rays alone | 3.2 | 8.0 | 6.4 | 7.0 | 6.8 | 5.2 |
+| all on | 3.8 | 11.0 | 12.0 | 13.0 | 12.6 | 6.8 |
+| shadow off | 3.4 | 10.4 | 11.0 | 12.4 | 12.0 | 7.0 |
+| occlusion off | 3.4 | 10.4 | 11.6 | 12.6 | 12.0 | 7.0 |
+| texture off | 3.8 | 11.0 | 11.8 | 12.8 | 12.4 | 7.0 |
+| water off | 3.6 | 10.6 | 11.8 | 11.2 | 10.0 | 6.8 |
+| sky reflection off | 3.6 | 10.8 | 12.0 | 11.6 | 10.0 | 7.0 |
+| world mirror off | 3.6 | 10.8 | 12.0 | 11.8 | 10.6 | 7.0 |
+| caustic off | 3.8 | 11.0 | 12.2 | 13.0 | 12.6 | 7.0 |
+| clouds off | 3.8 | 11.0 | 11.6 | 12.6 | 12.0 | 5.4 |
+| cloud shadows off | 3.4 | 11.0 | 11.8 | 13.0 | 12.6 | 6.8 |
+| meadow off | 3.0 | 9.4 | 8.0 | 10.0 | 10.0 | 7.0 |
+| shafts off | 3.8 | 10.8 | 11.8 | 12.8 | 12.2 | 6.8 |
+| rays alone | 2.0 | 7.0 | 5.8 | 6.2 | 5.8 | 4.6 |
 
 Differences under half a millisecond are the clock's noise. A frame that
-traces no ray but the shafts' is 1.9 ms at 735×462 and 3.0 at 1470×924, and
+traces nothing is 1.5 ms at 735×462 and 2.7 at 1470×924, and
 the eye's two walks 0.7 and 2.6 more; the rest is the look. In the bench's
 view 49% of the rays reach a block, and at the lake 77%. At 1470×796:
 
-- **The meadow** is the dearest look: 2 ms of the bench's view, 7 where the
-  view is all meadow, 9 at the lake in the rain, nothing where it is sky; its fine
-  walk is most of it, and [perf.md](perf.md) splits it.
-- **The water** 3 at a lake, nearly all of it its mirror; of that the
-  world in the mirror about 2, 4 in the rain, where the puddles mirror too,
-  and the meadow in the mirror under 1, 3 in the rain.
-- **The clouds** up to 1, and 2 where the whole frame is sky.
+- **The meadow** is the dearest look: 1.6 ms of the bench's view, 4 where
+  the view is all meadow, 5 at the lake in the rain, nothing where it is
+  sky; its fine walk is most of it, and [perf.md](perf.md) splits it.
+- **The water** 2 to 3 at a lake, nearly all of it its mirror; of that the
+  world in the mirror 1 to 2, 3 in the rain, where the puddles mirror too,
+  and the meadow in the mirror under 1, 1.6 in the rain.
+- **The clouds** up to 1, and 1.4 where the whole frame is sky.
 - **The rain** 0.2 to 0.3 at 735×462 where it rains
-  ([perf.md](perf.md), 45), **the wet** 1, and 4 at the lake.
-- **The shadow** 1 to 2.
+  ([perf.md](perf.md), 45), **the wet** 0.6, and 2 at the lake.
+- **The shadow** 0.6 to 1.
 - **The rest** (the occlusion, the texture, the leaves' holes, light and
   wind, the clouds' shadows, the shafts, the lens, the torches, the fogs,
   the day, the sky's gradient, sun, glow, stars and moon, the caustic, the
