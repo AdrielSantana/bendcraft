@@ -547,7 +547,7 @@ the game uses.
 | water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
-| the screen | the frame's camera, its pixels, their air and their corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place | 3 |
+| the screen | the frame's camera, its pixels, their air and their corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place; a drop of rain reads back from its word | 4 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
 | the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere; an unknown key sets no bit; the wheel goes around the ten slots | 7 |
 

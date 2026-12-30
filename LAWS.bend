@@ -19,6 +19,7 @@ import ./src/meadow.bend as Meadow
 import ./src/hud.bend as Hud
 import ./src/screen.bend as Screen
 import ./src/shafts.bend as Shafts
+import ./src/rain.bend as Rain
 
 # --- a cell as one word: (lx * 32 + y) * 128 + lz, and back ---------------
 # The pick's and the light's rounds'. The checker computes integers, not
@@ -623,6 +624,12 @@ def like_corners(n: Nat, +i: U32, +c: U32) -> Bool:
 
 law a_pixel_weighs_its_tile_s_corners:
   {(like_corners(16n, 0, 4294967295), like_corners(16n, 0, 19088743), Shafts.profile(Util.Four{0, 4294967295, 0, 0}, 1, 0)) == (True{}, True{}, 1145324612) : Bool & Bool & U32}
+
+# --- the rain: a drop as a word --------------------------------------------
+
+law a_drop_s_word_reads_back:
+  {(Rain.nth(Rain.word(2, 127, 5, 31)), Rain.col(Rain.word(2, 127, 5, 31)), Rain.row(Rain.word(2, 5, 127, 31)), Rain.roof(Rain.word(2, 127, 127, 31)))
+    == (2, 127, 127, 31) : U32 & U32 & U32 & U32}
 
 # --- the HUD's image: solid where it draws, clear where the scene shows ----
 

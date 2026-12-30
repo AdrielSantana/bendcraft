@@ -19,7 +19,7 @@ every decision with its measurements.
 
 What makes that safe is the other half of Bend. The rules the game
 promises are laws in [`LAWS.bend`](LAWS.bend), and `bend PROOF.bend`
-proves all 143 of them before every commit. Ten hold for every input;
+proves all 144 of them before every commit. Ten hold for every input;
 the rest are checked on the exact values the game uses. For example:
 
 - every cell of the window reads back from the one word that names it;

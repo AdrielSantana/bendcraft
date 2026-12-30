@@ -25,11 +25,23 @@ def falling(on: Bool, +ck: Clouds.Now) -> F32:
     case True{}:
       amount(Clouds.heavy(ck))
 
+# A drop as a word, 0 for none, else bit 0, its place i among its column's
+# three (bits 1..2), the column in the window (3..9 its z, 10..16 its x)
+# and the height of the column's highest block, which keeps dry what is
+# under it (17..21, 0 in a column with none).
+def word(+i: U32, +cx: U32, +cz: U32, +top: U32) -> U32:
+  (1 + i * 2 + cz * 8 + cx * 1024 + top * 131072 : U32)
+
+def nth(+drop: U32) -> U32: (drop / 2 % 4 : U32)
+
+def row(+drop: U32) -> U32: (drop / 8 % 128 : U32)
+
+def col(+drop: U32) -> U32: (drop / 1024 % 128 : U32)
+
+def roof(+drop: U32) -> U32: (drop / 131072 : U32)
+
 # The drops a ray may meet, or a tile's rays, the six nearest, the last
-# met first: a word each, 0 for none, else 1, the drop's place among
-# the column's three (bits 1..2), the column in the window (3..9 its z,
-# 10..16 its x) and the height of the column's highest block, over 1 for
-# the ground's (17..22), which keeps dry what is under it.
+# met first.
 type Drops is Data:
   Drops{a: U32, b: U32, c: U32, d: U32, e: U32, f: U32}
 
@@ -53,7 +65,7 @@ def turn(+y: F32, +h: U32) -> F32:
 # whether the rays about one, `spread` of a block apart a block along it,
 # can show the drop hashed h of the column (cx, cz): there if h's top byte
 # falls under `much`, on its line under the open sky (top the highest
-# block's height, less than 0 when the column has none)
+# block's height)
 def close(+h: U32, +cx: U32, +cz: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
           +inv: F32, +fall: F32, +much: F32, +top: F32, +spread: F32) -> Bool:
   +qx = place(cx, h)
@@ -71,11 +83,11 @@ def close(+h: U32, +cx: U32, +cz: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +
 # the column's three drops, those close to the ray kept
 def column(+key: U32, +cx: U32, +cz: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
            +inv: F32, +fall: F32, +much: F32, +spread: F32, d: Drops, +mask: U32) -> Drops:
-  +top = F32.floor(F32.log2(U32.to_f32(mask)))
-  +word = (1 + cz * 8 + cx * 1024 + F32.to_u32(F32.max((top + 1.0 : F32), 0.0)) * 131072 : U32)
+  +high = U32.from_nat(U32.log2(mask))
+  +top = U32.to_f32(high)
   push(close(Sky.star_hash(key, 103), cx, cz, ox, oy, oz, dx, dy, dz, inv, fall, much, top, spread),
     push(close(Sky.star_hash(key, 102), cx, cz, ox, oy, oz, dx, dy, dz, inv, fall, much, top, spread),
-      push(close(Sky.star_hash(key, 101), cx, cz, ox, oy, oz, dx, dy, dz, inv, fall, much, top, spread), d, word), (word + 2 : U32)), (word + 4 : U32))
+      push(close(Sky.star_hash(key, 101), cx, cz, ox, oy, oz, dx, dy, dz, inv, fall, much, top, spread), d, word(0, cx, cz, high)), word(1, cx, cz, high)), word(2, cx, cz, high))
 
 # the columns the ray crosses from the eye's, as the render's walk does in
 # three: tx and tz the ray's distance to the next side along x and along
@@ -129,15 +141,15 @@ def about(on: Bool, w: Array<U32>, +rain: F32, +ck: Clouds.Now, +fm: U32, +base:
     case True{}:
       about_fin(rain, Clouds.clock(ck), base, ox, oy, oz, dx, dy, dz, spread, Clouds.cover(w, fm, ck, ox, oz, 0.0, 0.0))
 
-# how much of a drop (its word) the ray shows: a streak 0.04 of a block
+# how much of a drop the ray shows: a streak 0.04 of a block
 # wide where the ray passes nearest to its line, s along it, if that is in
 # front of the ray's end; past front, as much of it as the ray sees through
 # what stands there (seen)
-def drop(+word: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+def drop(+w: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
          +inv: F32, +fall: F32, +reach: F32, +front: F32, +seen: F32) -> F32:
-  +cz = (word / 8 % 128 : U32)
-  +cx = (word / 1024 % 128 : U32)
-  +h = Sky.star_hash(Water.lattice(base, cx, cz), (101 + word / 2 % 4 : U32))
+  +cz = row(w)
+  +cx = col(w)
+  +h = Sky.star_hash(Water.lattice(base, cx, cz), (101 + nth(w) : U32))
   +qx = place(cx, h)
   +qz = place(cz, (h / 256 : U32))
   +s = (((qx - ox) * dx + (qz - oz) * dz) * inv : F32)
@@ -147,7 +159,7 @@ def drop(+word: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F3
   +across = F32.clamp((1.0 - (ex * ex + ez * ez) * 2500.0 : F32), 0.0, 1.0)
   +along = F32.clamp(((0.3 - turn((y + fall : F32), h)) * 12.0 : F32), 0.0, 1.0)
   +near = (F32.clamp(((s - 0.8) * 2.0 : F32), 0.0, 1.0) * F32.clamp((1.0 - s * 0.085 : F32), 0.0, 1.0) : F32)
-  +open = (s < reach : F32) && (U32.to_f32((word / 131072 : U32)) < (F32.floor(y) + 2.0 : F32) : F32)
+  +open = (s < reach : F32) && (U32.to_f32(roof(w)) < (F32.floor(y) + 1.0 : F32) : F32)
   Bool.pick(F32, open, (across * along * near * Bool.pick(F32, (s < front : F32), 1.0, seen) : F32), 0.0)
 
 # the drop the ray shows most of
