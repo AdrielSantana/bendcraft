@@ -35,7 +35,7 @@ check:
 	done
 	$(BEND) PROOF.bend
 
-TESTS = physics save day inventory water flow ripples mirror terrain readout far meadow leaves torch light
+TESTS = physics save day inventory water flow ripples mirror terrain readout far meadow leaves torch light screen
 
 # the game without a window: events through feed and step
 test:

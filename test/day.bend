@@ -4,7 +4,6 @@ import ../src/day.bend as Day
 import ../src/inventory.bend as Inventory
 import ../src/sky.bend as Sky
 import ../src/render.bend as Render
-import ../src/screen.bend as Screen
 import ../src/world.bend as World
 import ../src/player.bend as Player
 import ../src/save.bend as Save
@@ -367,34 +366,6 @@ def same_cam(a: Render.Cam, r: Array<U32> & Render.Cam) -> Bool:
 def cam_reads_back(+cam: Render.Cam) -> Bool:
   same_cam(cam, Render.cam_get(Render.cam_put([0 : U32^20n], cam)))
 
-# a pixel that counts how often it was drawn
-def counted(r: Array<U32> & U32) -> Array<U32> & U32:
-  (w, c) = r
-  (w, (c + 1 : U32))
-
-def count_px(+cam: Render.Cam, +g: Screen.Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
-  counted(Array.get(U32, w, Screen.place(g, x, y)))
-
-def draw_lanes(n: Nat, +cam: Render.Cam, +g: Screen.Grid, +i: U32, w: Array<U32>) -> Array<U32>:
-  match n:
-    case 0n: w
-    case 1n+m: draw_lanes(m, cam, g, (i + 128 : U32), Screen.lane(~count_px, cam, g, w, i))
-
-def all_once(n: Nat, +at: U32, ok: Bool, r: Array<U32> & U32) -> Bool:
-  match n:
-    case 0n:
-      (w, c) = r
-      ok
-    case 1n+m:
-      (w, c) = r
-      all_once(m, (at + 1 : U32), ok && U32.is_eq(c, 8), Array.get(U32, w, (at + 1 : U32)))
-
-# two SIMD groups draw every word of 13 blocks by 7 once, over sevens
-def drawn_once(+cam: Render.Cam) -> Bool:
-  +g = Screen.pixels(99, 26)
-  +at = Screen.place(g, 0, 0)
-  all_once(2912n, at, True{}, Array.get(U32, draw_lanes(64n, cam, g, 5, Screen.fresh(99, 26, [7 : U32^20n])), at))
-
 def main() -> IO(Unit):
   do IO<Unit>:
     Lib.expect(U32.is_ne(Sky.packed(Sky.gradient(True{}, 0.0, 0.8)), Sky.packed(Sky.gradient(True{}, 1.0, 0.8))), "sky has a vertical gradient")
@@ -531,7 +502,6 @@ def main() -> IO(Unit):
     Lib.expect(probe(69, 10, 64, 1.0, 0.0, 0.0), "shadow +x")
     Lib.expect(probe(59, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0), "shadow -x")
     Lib.expect(cam_reads_back(Render.camera(64.43, 20.71, 0.5, (0.0 - 0.7 : F32), (0.0 - 0.55 : F32), 12345, 678, Render.looks_base(), 9, Render.looks(), 735, 462, (1048576 + 300000 : U32))), "the camera reads back from the world's array")
-    Lib.expect(drawn_once(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, 0, 99, 26, 0)), "the lanes draw every pixel once")
     Lib.expect(probe(64, 15, 64, 0.0, 1.0, 0.0), "shadow +y")
     Lib.expect(probe(64, 10, 69, 0.0, 0.0, 1.0), "shadow +z")
     Lib.expect(probe(64, 10, 59, 0.0, 0.0, (0.0 - 1.0 : F32)), "shadow -z")
