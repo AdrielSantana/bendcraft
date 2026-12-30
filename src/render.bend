@@ -535,8 +535,8 @@ def off_grid(+q: F32) -> F32:
 # (ax: 2 y, 1 x, 0 z), a top where the ray came down onto it
 def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +end: F32, +on: Bool, tr: Water.Trace) -> Array<U32> & Far:
   +t = (t0 + 0.001 : F32)
-  +bx = Util.u2f((U32.shrn(fw, 8n) + 256 : U32))
-  +bz = Util.u2f(((fw .&. 255) + 256 : U32))
+  +bx = Util.u2f((fw / 256 + 256 : U32))
+  +bz = Util.u2f((fw % 256 + 256 : U32))
   +fox = (ox + 64.0 + bx : F32)
   +foz = (oz + 64.0 + bz : F32)
   +cx = F32.floor((fox + dx * (t + 0.002) : F32))

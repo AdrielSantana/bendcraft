@@ -274,7 +274,7 @@ partial water (`Render.with_partial`, from `World.partials`; the DDA is
 specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from the choice, with bit 31 on). Bits 14..25 are spare.
 - A walk's fuel is a bound, not a cost: it ends at its answer, and only the
 SIMD groups with a ray that goes on pay (the eye's 60 steps and the far
-walk's, 0.7 ms at 735x462; the last 16 of the mirror's 32, 0.25 where there
+walk's, under 1 ms at 735x462; the last 16 of the mirror's 32, 0.25 where there
 is water; the glance towards the
 sun steps a column, not a cell, and takes all its steps, `Render.glance`).
 What a hit reads and computes after it is most of a frame.

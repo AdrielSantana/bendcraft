@@ -6,10 +6,10 @@ import ./sky.bend as Sky
 # plane, a value noise of four octaves that repeats every 256 columns,
 # raises each cloud's top from its flat base: a cloud is
 # where the height in the slab is under the coverage. A sky pixel's ray
-# marches the slab in 16 steps, each a coverage read and one more a few
-# blocks towards the sun, which lights the side the sun sees, from the
-# world's map of the coverage (map_at); the ground reads the coverage
-# once, where the sun's line from it crosses the slab's middle. The
+# marches the slab in 16 steps, each a read of the coverage from the
+# world's map of it (map_at) and, where there is cloud, one more a few
+# blocks towards the sun, which lights the side the sun sees; the ground
+# reads it once, where the sun's line from it crosses the slab's middle. The
 # clouds sit on the world's columns, not the window's: Cam.far holds the
 # window's corner mod 256. The weather, 0 clear to 1
 # overcast, from the clock's days, sets how much of the sky they cover and
@@ -51,7 +51,7 @@ def weather(+t: U32) -> F32:
   (v * v : F32)
 
 # a frame's moment: the game's clock and what it says, found on the host
-# once a frame (Wet.now): the weather, and how wet the world is
+# once a frame (Render.camera): the weather, and how wet the world is
 type Now is Data:
   Now{clock: U32, weather: F32, wet: F32}
 

@@ -13,9 +13,8 @@ import ../src/torch.bend as Torch
 # many DDA steps a ray walks to its hit, summed over the image by the same
 # walk as the bench's checksum. `make profile`.
 
-# the pixels summed, a Pix weighed by the square it stands for (a 2x2 of
-# one value is one Pix in the image); k is the image's levels, the fork's
-# depth and the tile's two
+# the pixels summed, a Pix weighed by the square it stands for; k is the
+# image's levels, the fork's depth and the tile's three
 def area_sum(+k: Nat, img: Image) -> U32:
   match k:
     case 0n:
