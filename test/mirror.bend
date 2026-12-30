@@ -25,15 +25,15 @@ def lawned(g: Player.Game) -> World.World:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
   lawn(10n, w, 58)
 
-# a miss keeps walking, so its distance says nothing: only a hit's is held
-def met(r: Array<U32> & Render.Glance, +col: U32, t: F32) -> Bool:
-  (w, g) = r
-  Render.Glance{c, at} = g
-  U32.is_eq(c, col) && ((col < 1 : U32) || Lib.near(at, t, 0.001))
+# a miss's distance is where the walk ended: only a hit's is held
+def met(r: Array<U32> & Render.Ray, +col: U32, t: F32) -> Bool:
+  (w, ray) = r
+  Render.Ray{code, at, rim, rim_end, tr} = ray
+  U32.is_eq((code .&. 3 : U32), col) && ((col < 1 : U32) || Lib.near(at, t, 0.001))
 
 def walk(w: World.World, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +col: U32, t: F32) -> Bool:
   World.W{ring, +meta} = w
-  met(Render.run_glance(32n, ring, World.base(meta), ox, oy, oz, dx, dy, dz, 0, 0), col, t)
+  met(Render.walk_from(~False{}, ~False{}, 32n, ring, World.base(meta), 0, 0, ox, oy, oz, dx, dy, dz, 0.0), col, t)
 
 def colour(r: Array<U32> & U32) -> U32:
   (w, c) = r

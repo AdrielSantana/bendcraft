@@ -12,7 +12,7 @@ import ./meadow.bend as Meadow
 # y says "there is a solid at height y", the next four the types of the
 # 32 blocks, four bits each, then a non-solid water mask at slot + 5, at
 # slots 6..13 the amount of water in each cell, 0 to 255 units in a
-# byte, at slot + 14 the cells the flow steps next, at + 15 the cells
+# byte, at slot + 14 the leaves and the torches, at + 15 the cells
 # holding less than 255 units. Every primary ray with water enabled reads
 # both masks through its handle, once per column it crosses, the type
 # once, at the hit, and the amount once, where it first enters water; an
@@ -55,8 +55,9 @@ def tnoise(+u: F32, +v: F32) -> F32:
 # carries. Slot + 0 is the mask, + 1 + y / 8 the word with the type of
 # height y, in its nibble y % 8. Slot + 5 holds water occupancy, and
 # + 6 + y / 4 the amount of water at height y, in its byte. Slot + 14
-# is the flow's mark: bit y says cell y is due a step, and the column's
-# slot is then in the world's queue, once, until the flow pops it. Slot
+# is the leaf plane (leaf_at). The flow's mark, which no ray reads, lies
+# apart (mark_at): bit y says cell y is due a step, and the column's slot
+# is then in the world's queue, once, until the flow pops it. Slot
 # + 15 is the partial mask, bit y set when 0 < amount < 255, written with
 # the amounts; the world counts these cells over the window (partials),
 # and a frame with none walks the ray as if every wet cell were full.
@@ -73,10 +74,15 @@ def ix_x(+i: U32) -> U32: (i / 4096 : U32)
 def ix_y(+i: U32) -> U32: (i / 128 % 32 : U32)
 def ix_z(+i: U32) -> U32: (i % 128 : U32)
 
-# the leaf plane of the column at a slot, apart since its sixteen words
-# are taken: bit y where its block is leaves, or a torch where it is not
-# solid, a word a column from 2^19 on, past the meadow's map
+# the leaf plane of the column at a slot: bit y where its block is leaves,
+# or a torch where it is not solid; a ray reads it from the line of
+# memory the solid mask came in
 def leaf_at(+slot: U32) -> U32:
+  (slot + 14 : U32)
+
+# the flow's mark of the column at a slot: a word a column from 2^19 on,
+# past the meadow's map
+def mark_at(+slot: U32) -> U32:
   (524288 + slot / 16 : U32)
 
 # the block types: 0 grass, 1 dirt, 2 stone, 3 sand, 4 wood, 5 leaves,
@@ -382,7 +388,7 @@ def queue_if(first: Bool, +slot: U32, q: List<&2, U32>) -> List<&2, U32>:
 def mark_fin(meta: Meta, +slot: U32, +bits: U32, r: Array<U32> & U32) -> World:
   Meta{m, ox, oz, q, np, gone} = meta
   (ring, +had) = r
-  W{Array.set(U32, ring, (slot + 14 : U32), (had .|. bits : U32)), Meta{m, ox, oz, queue_if(U32.is_eq(had, 0), slot, q), np, gone}}
+  W{Array.set(U32, ring, mark_at(slot), (had .|. bits : U32)), Meta{m, ox, oz, queue_if(U32.is_eq(had, 0), slot, q), np, gone}}
 
 def mark_in(ok: Bool, w: World, +lx: U32, +lz: U32, +bits: U32) -> World:
   match ok:
@@ -391,7 +397,7 @@ def mark_in(ok: Bool, w: World, +lx: U32, +lz: U32, +bits: U32) -> World:
     case True{}:
       W{ring, +meta} = w
       +slot = col_at(base(meta), lx, lz)
-      mark_fin(meta, slot, bits, Array.get(U32, ring, (slot + 14 : U32)))
+      mark_fin(meta, slot, bits, Array.get(U32, ring, mark_at(slot)))
 
 # the cells `bits` of a local column; outside the window, nothing
 def mark(w: World, +lx: U32, +lz: U32, +bits: U32) -> World:
@@ -409,7 +415,7 @@ def mark_around(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
 # torch's cell holds 14, and the light spreads through the cells that are
 # not solid, one less a step; a cell holds the most any path brings it.
 # A nibble a height, as the types are, four words a column from 540672
-# on, past the leaf plane.
+# on, past the flow's marks.
 def light_at(+slot: U32) -> U32:
   (540672 + slot / 4 : U32)
 
@@ -912,7 +918,8 @@ def voxel(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
   voxel_solid(meta, y, slot, Array.get(U32, ring, slot))
 
 # a word of a local column: 0 the solid mask, 5 the water mask, 6 + y / 4
-# the amounts, 14 the marks, 15 the partial mask (for the tests and the flow)
+# the amounts, 14 the leaf plane, 15 the partial mask (for the tests and
+# the flow)
 def word_fin(meta: Meta, r: Array<U32> & U32) -> World & U32:
   (ring, word) = r
   (W{ring, meta}, word)

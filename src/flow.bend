@@ -161,11 +161,11 @@ def slot_fin(+meta: World.Meta, +slot: U32, +odd: Bool, r: Array<U32> & U32) -> 
   World.Meta{m, +ox, +oz, q, np, gone} = meta
   (ring, +bits) = r
   +lz = lz_of(slot, oz)
-  column(32n, U32.is_eq(bits, 0), 0, bits, lx_of(slot, ox, oz, lz), lz, odd, World.W{Array.set(U32, ring, (slot + 14 : U32), 0), meta})
+  column(32n, U32.is_eq(bits, 0), 0, bits, lx_of(slot, ox, oz, lz), lz, odd, World.W{Array.set(U32, ring, World.mark_at(slot), 0), meta})
 
 def step_slot(w: World.World, +slot: U32, +odd: Bool) -> World.World:
   World.W{ring, meta} = w
-  slot_fin(meta, slot, odd, Array.get(U32, ring, (slot + 14 : U32)))
+  slot_fin(meta, slot, odd, Array.get(U32, ring, World.mark_at(slot)))
 
 # ---------- one tick ----------
 

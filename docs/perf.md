@@ -149,6 +149,22 @@ grass's three walks of up to 64.
     a U32 division with two of them, some fifteen operations, whatever the
     divisor (`U32_QUO`); ours shifts where the divisor is a power of two, by
     a test Metal folds away where the source names the number.
+- **31. A shadow a column a step** — kept (2026-12-30). The glance
+    towards the sun walked 24 cells, a branch on whether to read its
+    column again at each. The light never goes down, so the heights a ray
+    passes in a column are a run of bits, and one AND says whether a block
+    stands in it (`Render.glance`). The leaves' and torches' plane took the
+    flow's marks' place among the column's sixteen words, so it comes in the
+    line of memory the solid mask came in. Five alternated rounds, the mean
+    of eight views at 735×462: 8.31 → 7.93 ms. The columns in reach are one
+    count for the whole frame, and the walk takes them all: out at the
+    block, or at the world's top too, or at the window's side, it read 0.1
+    slower at 735×462 and the same at 1470×924, since its steps are few and
+    each then asks. With the leaves' word read only where the run holds a
+    block, the night's lake, whose moon is low, read 0.6 ms over the old
+    walk on the old frame, and 1.4 under it with both words read every step.
+    Points of the shafts inside a leaf block may read the other way: up to
+    0.5% of the pixels move by a level.
 
 ## Fewer steps
 

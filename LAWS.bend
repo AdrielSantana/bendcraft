@@ -549,13 +549,32 @@ law the_meadows_map_wraps_in_its_words:
 law a_meadow_word_reads_back:
   {((Meadow.pack(255, 4, 255) % 256 : U32), Meadow.flower(Meadow.pack(255, 4, 255)), Meadow.phase(Meadow.pack(255, 4, 255))) == (255, 4, 255) : U32 & (U32 & U32)}
 
-# --- the leaf plane: a column's leaves and torches, past the meadow's map --
-# The walks read a word a column of the ring beside its sixteen: bit y
+# --- the leaf plane: a column's leaves and torches -------------------------
+# The walks read one of a column's sixteen words for them: bit y
 # where the column's block y is leaves and solid, or a torch in a cell
 # neither solid nor wet.
 
-law the_leaf_plane_follows_the_meadows_map:
-  {(World.leaf_at(0), World.leaf_at(262128)) == ((Meadow.map_at(255, 255) + 1 : U32), 540671) : U32 & U32}
+law the_flow_s_marks_follow_the_meadows_map:
+  {(World.mark_at(0), World.mark_at(262128)) == ((Meadow.map_at(255, 255) + 1 : U32), 540671) : U32 & U32}
+
+# A walk's place, moved by one sum a step, against the column (x, z) that
+# the steps (sx, sz) reach: its slot, and whether it is in the window.
+def place_checks(n: Nat, +q: U32, +go: U32, +base: U32, +x: U32, +z: U32, +sx: U32, +sz: U32) -> Bool:
+  match n:
+    case 0n: True{}
+    case 1n+k:
+      +in = (x < 128 : U32) && (z < 128 : U32)
+      Bool.not(Bool.xor(Render.within(q), in)) && (Bool.not(in) || U32.is_eq(Render.slot_of(q), World.col_at(base, x, z)))
+        && place_checks(k, (q + go : U32), go, base, (x + sx : U32), (z + sz : U32), sx, sz)
+
+def place_check(+up: Bool, +along_x: Bool, +base: U32, +x: U32, +z: U32) -> Bool:
+  +s = Bool.pick(U32, up, 1, (0 - 1 : U32))
+  place_checks(60n, Render.place(True{}, up, up, base, x, z), Bool.pick(U32, along_x, Render.go_x(up), Render.go_z(up)), base, x, z,
+    Bool.pick(U32, along_x, s, 0), Bool.pick(U32, along_x, 0, s))
+
+law a_walk_s_place_is_its_column_s_slot_to_the_window_s_side:
+  {(place_check(True{}, True{}, 16300, 97, 3), place_check(False{}, True{}, 5, 40, 127), place_check(True{}, False{}, 16300, 97, 90), place_check(False{}, False{}, 5, 0, 31))
+    == (True{}, True{}, True{}, True{}) : Bool & Bool & Bool & Bool}
 
 law a_leaf_mask_marks_the_solid_leaves:
   {World.plane(World.col6(270, 349264, 5, 0, 0, 0)) == 266 : U32}
@@ -581,8 +600,8 @@ law water_puts_a_torch_out:
 # rounds spread it one less a step from there, which test/light.bend
 # checks on worlds the checker cannot hold.
 
-law the_light_follows_the_leaf_plane:
-  {(World.light_at(0), (World.light_at(262128) + 3 : U32)) == ((World.leaf_at(262128) + 1 : U32), 606207) : U32 & U32}
+law the_light_follows_the_flow_s_marks:
+  {(World.light_at(0), (World.light_at(262128) + 3 : U32)) == ((World.mark_at(262128) + 1 : U32), 606207) : U32 & U32}
 
 # The frame's pixels lie past the light's plane, the corners of their tiles
 # past them and a row of blocks of zeros, and the array has room for all:

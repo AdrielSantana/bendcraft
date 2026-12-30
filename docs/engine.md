@@ -10,7 +10,7 @@ rules of working here and every word's layout, bit by bit.
 The render is a DDA through the world's window, one ray per pixel, 60
 steps. The loop returns the solid hit and its distance, plus the first
 wet entry and the total wet distance. The look is a `match` after the
-walk: a second DDA toward the sun for shadows, a pixel-art tile of four
+walk: a glance toward the sun for shadows, a pixel-art tile of four
 shades per face, ambient occlusion per vertex from the eight cells around
 the hit, distance haze and a height fog into the sky along the ray. Every
 look is a bit, of `Cam.fl` or of the high bits of `Cam.base`, and with a
@@ -37,6 +37,12 @@ group lay up to sixty pixels apart, every tile found its own four corners,
 and the same picture took 17.5 ms where this takes 10.3 (735×462, the mean of
 eight views). [perf.md](perf.md), 20, has the parts.
 
+The glance toward the sun, or the moon, steps a column and not a cell
+(`Render.glance`): the light never goes down, so the heights a ray passes
+in a column are a run of bits, and a block stands in its way where the
+column's mask meets that run. Every ray of a frame climbs at one rate, so
+all take one count of steps, whatever they meet.
+
 ## The world
 
 **One array, shared by every pixel.** `Array` in Bend has one owner. Since
@@ -47,11 +53,11 @@ two handles to one block that `Array.join` gives back, so the world is one
 Its low 2^18 words are the columns around the player, sixteen words a
 column: the first a mask whose bit `y` says "there is a block at height
 `y`", the next four the types of its 32 blocks, four bits each, then the
-water's mask, eight words of its amounts, a byte a cell, the flow's marks
-and the mask of partial cells. Thirty-two heights in one word is what
+water's mask, eight words of its amounts, a byte a cell, the leaves and
+torches and the mask of partial cells. Thirty-two heights in one word is what
 makes it cheap: the ray sees a column as a machine word, and break or
 place is one bit. Above the columns lie the far map, the clouds', the
-meadow's, the leaf plane, the light's and the frame's pixels. An edit is a few `Array.set` on
+meadow's, the flow's marks, the light's and the frame's pixels. An edit is a few `Array.set` on
 the host; a built world costs what an untouched one does.
 
 **It is endless.** The terrain is seeded value noise, three octaves, a pure
@@ -285,7 +291,7 @@ every corner of the pixels' 4×4 tiles, once for the four tiles around it,
 eight points along the ray through it, out to 96
 blocks and denser near the eye, are tested against the sun
 (`Render.corner`): the clouds' shadow at each, and within the window a
-glance of 16 steps towards it, through the leaves' gaps in the wind. A
+glance over 15 cells towards it, through the leaves' gaps in the wind. A
 pixel weighs its tile's corners by its place and sums the haze it looks
 through to what it met, the far dimmed by the near (`Shafts.depth`), where
 the sun reaches it. That light is laid on in the sun's colour, most
@@ -517,7 +523,7 @@ the game uses.
 
 | the laws of | what they say | how many |
 |---|---|---|
-| the world's words | a cell's word packs and unpacks; a 128×128 window spans the ring's 16384 slots exactly; a break or a place is one bit; a type's nibble reads back without touching its neighbours, the device's read agreeing with the host's; the terrain's layers, trees and lake floors are what they should be; the far map's addresses, columns and sea; the meadow's map and the leaf plane read back | 42 |
+| the world's words | a cell's word packs and unpacks; a 128×128 window spans the ring's 16384 slots exactly; a break or a place is one bit; a type's nibble reads back without touching its neighbours, the device's read agreeing with the host's; the terrain's layers, trees and lake floors are what they should be; the far map's addresses, columns and sea; the meadow's map reads back; a walk's place is its column's slot, to the window's side | 43 |
 | water | generation, displacement and banks; a cell's amount is a byte whose writes read back and whose mask follows; one transfer of the flow; the bucket moves water and never makes it; a solid placed in water shoves it up | 50 |
 | water's looks | the surface's packed bits for every step count and face; the ripples' period; each look has its own bit and is on by default | 16 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
@@ -577,7 +583,7 @@ a frame, a few tenths over the game's own, whose looks the compiler knows
 
 The rays alone are a third of a frame. After them come the walks a look
 adds, since a DDA step costs about the same wherever it happens: the
-shadow's 24 steps, the mirror's 32, the clouds' 16. In the bench's view
+shadow's glance, the mirror's 32 steps, the clouds' 16. In the bench's view
 49% of the rays reach a block, and a ray walks 38 steps on the mean, to
 its block or over the world's top; at the lake 77%, and 31. Each later
 look was measured alone, against the build before it or with its bit off,

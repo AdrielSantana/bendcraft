@@ -109,7 +109,7 @@ make bench      # five frames at six sizes on Metal, a checksum a frame
 make profile    # what each look costs, at four sizes
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `400e3fbfebdb96053ad50fab7792b00e` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `cd3003ec1166337f3252836e709966cd` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
 digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
@@ -184,7 +184,8 @@ could buy.
 the world's top. The lanes of a SIMD group leave together because their
 pixels are neighbours; while they were not, the same exits made the frame
 slower. A miss's t is then only where the walk let the ray go: the rain
-falls past it (`Render.shade_fin`).
+falls past it (`Render.shade_fin`). The glance towards the sun takes all its
+steps: they are few, a column each, and an exit cost it 0.1 ms.
 - A division in a walk's step is dear, even in a pick's unused side: the
 far walk's three a step took 9 of its 31 ms. Multiply by an inverse
 computed once. A U32's `/` and `%` by a power of two are a shift and a mask
@@ -259,7 +260,8 @@ partial water (`Render.with_partial`, from `World.partials`; the DDA is
 specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from the choice, with bit 31 on). Bits 14..25 are spare.
 - A walk is the unit of cost: a DDA step is about 0.1 ms a frame at
 1470×796 (0.16 on 2.0.25) wherever it happens (primary 60, shadow 24, mirror 32, the shafts'
-six glances of 16 at a tile's corner). Count the steps a new look adds before
+six glances of 16 at a tile's corner; the two glances towards the sun step
+a column, not a cell, `Render.glance`). Count the steps a new look adds before
 writing it.
 - The HUD (`src/hud.bend`) is an image of its own over the frame's, sharp
 at any scale; no ray draws it, and the bench does not hold it. It is
@@ -280,9 +282,9 @@ switches (`Run.on`: the readout, full screen); C turns the weather on its press
 (`Wet.turn_key`).
 - The world: a ring of 128x128 columns in the low 2^18 words of one
 `Array<U32>` of 2^20, sixteen words a column (solid mask, four type words, water mask, eight
-words of water amounts 0..255 in bytes, the flow's marks at slot 14,
-the partial mask at 15, none spare, so the leaf mask and the light lie
-apart, `World.leaf_at`, `World.light_at`); a local cell as one word is
+words of water amounts 0..255 in bytes, the leaf plane at slot 14,
+`World.leaf_at`, the partial mask at 15, none spare, so the flow's marks
+and the light lie apart, `World.mark_at`, `World.light_at`); a local cell as one word is
 `World.pk_u`, the pick's and the light's rounds'; the water mask's bit is set
 exactly when the amount is over zero (`World.pour` keeps both), the
 partial mask's exactly when it is 1..254 (`put_col` derives it and
@@ -354,14 +356,15 @@ through an open texel of its face (8x8, `Render.hole`, the same on every
 block) goes through it. The eye's walk and the mirror see
 `Render.gaps()`, 30 in a hundred; the sun's glance `sun_gaps`, 40, since
 it crosses three or four leaf blocks under a canopy; picking and the far
-walk none. The glance takes that count (0 reads no leaf mask), the DDA a
+walk none. The glance takes that count (0 opens none), the DDA a
 Bool; both take the clock as `wind` (0 for still leaves), and
 `Render.swayed` slides the texels by the grass's gust and quiver
 (`Grass.gusting`, `Grass.quiver`) over the column's slot, which a world
 column keeps whatever the window. The leaf plane (`World.leaf_at`): a
-word a column past the meadow's map, bit y a leaf block or, where the
-cell is not solid, a torch (`World.plane`), written by `put_col`; the eye's
-walk reads it with every column, the glance only when it pierces. The
+word of the column's sixteen, bit y a leaf block or, where the
+cell is not solid, a torch (`World.plane`), written by `put_col`; every
+walk of the window reads it with the solid mask. The flow's marks
+(`World.mark_at`): a word a column past the meadow's map. The
 light plane (`World.light_at`): four words a column from 540672, a
 nibble a height, the torches' levels 0..14, which the host spreads in
 rounds (`World.relight`: an edit relights the 27x27 columns it can

@@ -264,13 +264,14 @@ def Laws.a_queued_slot_decodes_to_its_column(): {==}
 def Laws.a_queued_slot_decodes_to_its_column_x(): {==}
 def Laws.the_meadows_map_wraps_in_its_words(): {==}
 def Laws.a_meadow_word_reads_back(): {==}
-def Laws.the_leaf_plane_follows_the_meadows_map(): {==}
+def Laws.the_flow_s_marks_follow_the_meadows_map(): {==}
+def Laws.a_walk_s_place_is_its_column_s_slot_to_the_window_s_side(): {==}
 def Laws.a_leaf_mask_marks_the_solid_leaves(): {==}
 def Laws.a_torch_is_not_solid(): {==}
 def Laws.a_torch_rides_the_leaf_plane(): {==}
 def Laws.the_break_under_a_torch_takes_it(): {==}
 def Laws.water_puts_a_torch_out(): {==}
-def Laws.the_light_follows_the_leaf_plane(): {==}
+def Laws.the_light_follows_the_flow_s_marks(): {==}
 def Laws.the_screen_follows_the_light(): {==}
 def Laws.the_array_holds_the_screen(): {==}
 def Laws.a_torch_lights_its_cell_fourteen(): {==}

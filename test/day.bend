@@ -21,10 +21,11 @@ def blocked(r: Array<U32> & Bool) -> Bool:
   got
 
 # Each blocker is five cells away, beyond the initial cell and in range
-# of the fixed shadow walk. Reversing the ray must leave it behind.
+# of the glance, which never goes down: the light never does. Reversing
+# the ray must leave it behind.
 def probe(+x: U32, +y: U32, +z: U32, +dx: F32, +dy: F32, +dz: F32) -> Bool:
   w = Array.set(U32, [0 : U32^20n], World.col_at(0, x, z), U32.shln(1, U32.to_nat(y)))
-  blocked(Render.shadow_fin(0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(24n, w, 0, 64.5, 10.5, 64.5, dx, dy, dz, 0, 0)))
+  blocked(Render.shadow_fin(0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(23.0, 0, w, 0, 64.5, 10.5, 64.5, dx, dy, dz, 0, 0)))
 
 def white(t: Sky.Tint) -> Bool:
   Sky.Tint{r, g, b} = t
@@ -368,7 +369,6 @@ def main() -> IO(Unit):
     Lib.expect(probe(69, 10, 64, 1.0, 0.0, 0.0), "shadow +x")
     Lib.expect(probe(59, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0), "shadow -x")
     Lib.expect(probe(64, 15, 64, 0.0, 1.0, 0.0), "shadow +y")
-    Lib.expect(probe(64, 5, 64, 0.0, (0.0 - 1.0 : F32), 0.0), "shadow -y")
     Lib.expect(probe(64, 10, 69, 0.0, 0.0, 1.0), "shadow +z")
     Lib.expect(probe(64, 10, 59, 0.0, 0.0, (0.0 - 1.0 : F32)), "shadow -z")
     Lib.expect(Bool.not(probe(69, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0)), "block behind ray")

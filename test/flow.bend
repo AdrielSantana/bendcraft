@@ -157,6 +157,10 @@ def gone(w: World.World) -> World.World & U32:
   World.Meta{m, ox, oz, q, np, gone} = meta
   (World.W{ring, meta}, gone)
 
+def marks(w: World.World, +lx: U32, +lz: U32) -> World.World & U32:
+  World.W{ring, +meta} = w
+  World.word_fin(meta, Array.get(U32, ring, World.mark_at(World.col_at(World.base(meta), lx, lz))))
+
 def measure(w: World.World, q: Ask) -> World.World & U32:
   match q:
     case At{x, y, z}:
@@ -166,7 +170,7 @@ def measure(w: World.World, q: Ask) -> World.World & U32:
     case Most{x, y, z, nx, ny, nz}:
       box(w, False{}, x, y, z, nx, ny, nz)
     case Marks{x, z}:
-      World.word_at(w, x, z, 14)
+      marks(w, x, z)
     case Queued{}:
       queued(w)
     case Partials{}:
