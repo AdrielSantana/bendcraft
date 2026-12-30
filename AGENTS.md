@@ -111,6 +111,7 @@ make check      # every module and test type-checks; PROOF.bend closes the laws
 make test       # physics, save and load, terrain, the readout, windowless
 make test-native  # the same tests built to C, the game's path: the same lines
 make bench      # five frames at six sizes on Metal, a checksum a frame
+make limit      # eight views at scale 2 and at every pixel, docs/perf.md's numbers
 make profile    # what each look costs, at four sizes
 ```
 

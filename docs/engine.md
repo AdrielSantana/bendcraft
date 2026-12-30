@@ -586,35 +586,35 @@ a frame, a few tenths over the game's own, whose looks the compiler knows
 
 | | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
 |---|---|---|---|---|---|---|
-| all on | 3.8 | 11.0 | 12.0 | 13.0 | 12.6 | 6.8 |
-| shadow off | 3.4 | 10.4 | 11.0 | 12.4 | 12.0 | 7.0 |
-| occlusion off | 3.4 | 10.4 | 11.6 | 12.6 | 12.0 | 7.0 |
-| texture off | 3.8 | 11.0 | 11.8 | 12.8 | 12.4 | 7.0 |
-| water off | 3.6 | 10.6 | 11.8 | 11.2 | 10.0 | 6.8 |
-| sky reflection off | 3.6 | 10.8 | 12.0 | 11.6 | 10.0 | 7.0 |
-| world mirror off | 3.6 | 10.8 | 12.0 | 11.8 | 10.6 | 7.0 |
-| caustic off | 3.8 | 11.0 | 12.2 | 13.0 | 12.6 | 7.0 |
-| clouds off | 3.8 | 11.0 | 11.6 | 12.6 | 12.0 | 5.4 |
-| cloud shadows off | 3.4 | 11.0 | 11.8 | 13.0 | 12.6 | 6.8 |
-| meadow off | 3.0 | 9.4 | 8.0 | 10.0 | 10.0 | 7.0 |
-| shafts off | 3.8 | 10.8 | 11.8 | 12.8 | 12.2 | 6.8 |
-| rays alone | 2.0 | 7.0 | 5.8 | 6.2 | 5.8 | 4.6 |
+| all on | 3.6 | 11.0 | 12.0 | 13.0 | 12.2 | 7.0 |
+| shadow off | 3.4 | 10.0 | 11.0 | 11.8 | 11.8 | 7.0 |
+| occlusion off | 3.6 | 10.4 | 11.2 | 12.2 | 12.0 | 6.8 |
+| texture off | 3.6 | 11.0 | 11.8 | 12.8 | 12.4 | 6.8 |
+| water off | 3.4 | 10.2 | 11.4 | 11.0 | 10.2 | 7.0 |
+| sky reflection off | 3.6 | 10.4 | 12.0 | 11.2 | 10.4 | 7.0 |
+| world mirror off | 3.6 | 10.8 | 12.0 | 11.8 | 11.0 | 7.0 |
+| caustic off | 3.4 | 11.0 | 12.0 | 13.0 | 12.4 | 7.0 |
+| clouds off | 3.6 | 10.2 | 11.0 | 12.6 | 12.0 | 5.2 |
+| cloud shadows off | 3.4 | 10.8 | 11.8 | 12.8 | 12.4 | 7.0 |
+| meadow off | 3.0 | 9.6 | 8.0 | 10.0 | 10.2 | 7.0 |
+| shafts off | 3.6 | 10.8 | 12.0 | 12.8 | 12.4 | 6.8 |
+| rays alone | 2.6 | 7.2 | 6.0 | 6.6 | 6.2 | 4.8 |
 
 Differences under half a millisecond are the clock's noise. A frame that
 traces nothing is 1.5 ms at 735×462 and 2.7 at 1470×924, and
 the eye's two walks 0.7 and 2.6 more; the rest is the look. In the bench's
-view 49% of the rays reach a block, and at the lake 77%. At 1470×796:
+view 49% of the rays reach a block, and at the lake 76%. At 1470×796:
 
-- **The meadow** is the dearest look: 1.6 ms of the bench's view, 4 where
+- **The meadow** is the dearest look: 1.4 ms of the bench's view, 4 where
   the view is all meadow, 5 at the lake in the rain, nothing where it is
   sky; its fine walk is most of it, and [perf.md](perf.md) splits it.
-- **The water** 2 to 3 at a lake, nearly all of it its mirror; of that the
-  world in the mirror 1 to 2, 3 in the rain, where the puddles mirror too,
-  and the meadow in the mirror under 1, 1.6 in the rain.
-- **The clouds** up to 1, and 1.4 where the whole frame is sky.
+- **The water** 2 at a lake, nearly all of it its mirror; of that the
+  world in the mirror 1, 3 in the rain, where the puddles mirror too,
+  and the meadow in the mirror under 1, 2 in the rain.
+- **The clouds** up to 1, and 1.8 where the whole frame is sky.
 - **The rain** 0.2 to 0.3 at 735×462 where it rains
-  ([perf.md](perf.md), 45), **the wet** 0.6, and 2 at the lake.
-- **The shadow** 0.6 to 1.
+  ([perf.md](perf.md), 45), and 1 at the lake; **the wet** 2 there.
+- **The shadow** 0.4 to 1.2.
 - **The rest** (the occlusion, the texture, the leaves' holes, light and
   wind, the clouds' shadows, the shafts, the lens, the torches, the fogs,
   the day, the sky's gradient, sun, glow, stars and moon, the caustic, the

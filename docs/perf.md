@@ -20,11 +20,12 @@ beside the same frame, every look in it, written by hand in Metal:
 | a plain dispatch of an empty pixel | 0.2 | 0.2 |
 
 [engine.md](engine.md), "What costs what", splits the game's by look. The
-dearest is the meadow, 1.6 of 6.0 ms at 735×462, 2.1 where it fills the view,
-of which its copy in the mirrors 0.28. On the frame of 20, before 50 and 51,
-it was 2.24: the fine walk 0.91, the coarse 0.34, the broad 0.25, the
-mirrors' 0.40, the rain's own copy 0.07 (0.62 at the lake in the rain); by
-work, the blades' tests 1.24, the shading 0.42, the flowers 0.21. A blade's
+dearest is the meadow: when the frame was 6.0 ms at 735×462 it took 1.6, 2.1
+where it fills the view, its copy in the mirrors 0.28 of that. On the frame
+of 20, before 50 and 51, it was 2.24: the fine walk 0.91, the coarse 0.34,
+the broad 0.25, the mirrors' 0.40, the rain's own copy 0.07 (0.62 at the lake
+in the rain); by work, the blades' tests 1.24, the shading 0.42, the flowers
+0.21. A blade's
 setup, its hash, root, lean, height and push, is some 60% of a test (made
 trivial at 1470×796 in September: 53.0 → 44.2 ms, no test at all 38.0), and
 some 500 rays cross each near cell and set its blades up again.
@@ -630,11 +631,11 @@ means revisiting that rule first. What the runtime allows:
 - The shafts' points halved, four a corner by turns, each found at two of
   a tile's corners (2026-12-30): 5.68 and 5.68 ms, 16.24 and 16.21 at
   1470×924, now that a corner serves the four tiles around it.
-- One copy of the sky's shading in the program (2026-12-30): a ray that
-  never comes under the world's top, which only an eye over it shoots,
-  has a copy of its own of the clouds and the heavens. Sent through the
-  walks' ends instead, the same picture, every view 0.1 ms slower at
-  735×462 and 0.3 at 1470×924.
+- A ray starting at the eye (2026-12-30), not where it comes down to the
+  world's top, with a branch and a copy of the sky for one that never does:
+  the eye is held under it. 4.29 → 4.25 ms and 12.33 → 12.31 at 1470×924,
+  kept for the code that went, and since a start 0.002 of a block on put an
+  eye as near a wall inside it, an arc of another face's colour.
 - The image's turn in other shapes (2026-12-30), at 735×462 where it takes
   0.95 ms and 1470×924 where it takes 1.95, three rounds each. Tiles of 8×4
   or 4×4: 0.1 slower in both; of 16×16: 0.4 slower and 0.15 faster. A tree
