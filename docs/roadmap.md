@@ -224,8 +224,6 @@ they are released it goes back to the stock `bend`.
 | ef10ac88, our branch's | `--relaxed-math`: Metal may reorder and fuse floats; 5 to 13% a frame, nearly every pixel within two levels ([perf.md](perf.md), 25) | not yet proposed: Bend computes floats as written on purpose | the stock `bend`, the flag kept | our branch |
 | 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
 
-`Window.fullscreen` is in Base now: a key for it, and `make full` goes.
-
 The frame's tree is binary because of how Metal's scheduler filled its
 lanes ([#925](https://github.com/bendlang/bend/issues/925)); our #1132, in
 Bend since 2.0.36, changed that: measure the four-way tree again, and go

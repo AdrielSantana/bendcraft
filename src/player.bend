@@ -47,7 +47,7 @@ def kmask(+c: U32) -> U32:
     .|. kbit(c, 63232, 16) .|. kbit(c, 63233, 32)
     .|. kbit(c, 63234, 64) .|. kbit(c, 63235, 128)
     .|. kbit(c, 106, 1024) .|. kbit(c, 108, 2048) .|. kbit(c, 112, 256) .|. kbit(c, 102, 512)
-    .|. kbit(c, 27, 4096) .|. kbit(c, 32, 8192) .|. kbit(c, 103, 16384) .|. kbit(c, 104, 32768) : U32)
+    .|. kbit(c, 27, 4096) .|. kbit(c, 32, 8192) .|. kbit(c, 103, 16384) .|. kbit(c, 104, 32768) .|. kbit(c, 116, 65536) : U32)
 
 def key_apply(down: Bool, w: World.World, px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
               +held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, +m: U32) -> Game:
@@ -91,11 +91,11 @@ def on_look(g: Game, dx: F32, dy: F32) -> Game:
   G{w, px, py, pz, (yaw + 0.0045 * dx : F32), F32.clamp((pit - 0.0045 * dy : F32), (0.0 - 1.45 : F32), 1.45),
     vy, held, edge, sel, res, clock, bag}
 
-# whether a key of the mask went down in the events just fed (main.bend
-# asks for F, the readout's switch, before the tick clears the edges)
-def pressed(g: Game, +bit: U32) -> Game & Bool:
+# the keys of the mask that went down in the events just fed (main.bend asks
+# for its two switches, F and T, before the tick clears the edges)
+def pressed(g: Game, bits: U32) -> Game & U32:
   G{w, px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag} = g
-  (G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, Util.on(edge, bit))
+  (G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, (edge .&. bits : U32))
 
 def quit_now(g: Game) -> Game:
   G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g

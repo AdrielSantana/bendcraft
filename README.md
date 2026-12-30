@@ -69,7 +69,7 @@ them.
 wood, leaves, brick, snow) · `9` the bucket: a click takes a cell of
 water, a right click pours one · `0` the torch: in the hand it lights
 what is near, and a right click stands one on the ground · `P` saves ·
-`F` shows the frame's time · `Esc` quits and saves. For a demo: `H` held
+`F` shows the frame's time · `T` full screen, and back · `Esc` quits and saves. For a demo: `H` held
 runs the day 64 times as fast and `G` back, and `C` turns the weather at
 the same hour, to the next day of rain or, from rain or wet ground, of
 dry.
@@ -95,7 +95,7 @@ On a Mac with Metal:
 ```sh
 make            # bend main.bend -o build/bendcraft
 make run        # a 512 x 512 window
-make full       # the screen's visible size, half as many rays a side
+make full       # full screen, half as many rays a side
 ./build/bendcraft +RTS --gpu 2GB -RTS 1470 796 2    # by hand: a 14" MacBook, half the rays a side
 ```
 
