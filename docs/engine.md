@@ -318,9 +318,11 @@ take more light.
 columns, not the window's (`src/clouds.bend`). A coverage over the ground,
 value noise of four octaves that repeats every 256 columns, raises each
 cloud's top from a flat base. A sky pixel's ray marches the slab in 16
-steps, a block of its height each; a step reads the coverage at its end,
-and its two broad octaves again five blocks towards the sun, which light
-the side the sun sees, while the cloud above a step dims it. Under a
+steps, a block of its height each; a step reads the coverage at its end
+and, where that finds a cloud, its two broad octaves again five blocks
+towards the sun, which light the side the sun sees, while the cloud above
+a step dims it. A ray that meets the slab past 430 blocks marches none:
+the haze would hide it. Under a
 cloud's top the density is a ramp, and a step takes its mean between the
 step's two ends: a flat ray's step spans many columns, and read at one
 point the slab showed in layers. The octaves are written into the world's

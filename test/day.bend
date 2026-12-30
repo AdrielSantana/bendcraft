@@ -112,20 +112,29 @@ def clouds_map() -> Array<U32>:
 def cloud_at(+fm: U32, +ox: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
   shown(Clouds.over(True{}, clouds_map(), fm, Wet.now(154747), 12345, ox, 30.0, 64.5, dx, dy, dz, 0.48, 0.8, 0.36, 1.0, 6789))
 
-# the march's reads along a line of the clouds' columns against the
-# octaves they hold: the broad within a byte's step, the fine within
-# what blending between columns loses of its smaller cells
+# the march's step at the slab's bottom over the column x along a line of
+# the clouds' columns, the bias a little under the broad octaves there, so
+# that its height is far from both ends
+def step_over(w: Array<U32>, +x: F32) -> Array<U32> & Clouds.Cover:
+  +z = (x * 0.61 : F32)
+  Clouds.coverage(w, x, z, 2.0, (0.0 - 1.5 : F32), 0.0, 1.0, 1.0, (Clouds.broad(x, z) - 0.14 : F32), 0.0)
+
+# those steps along the line against the octaves the map holds: the broad
+# within a byte's step, here and towards the sun, the fine within what
+# blending between columns loses of its smaller cells
 def agrees(n: Nat, +x: F32, +ok: Bool, r: Array<U32> & Clouds.Cover) -> Bool:
   match n:
     case 0n:
       ok
     case 1n+k:
       (w, cv) = r
-      Clouds.Cover{+c, +f, +s} = cv
+      Clouds.Cover{+e, a, +lit} = cv
       +z = (x * 0.61 : F32)
-      +good = Lib.near(c, Clouds.broad(x, z), 0.004) && Lib.near(f, Clouds.fine(x, z), 0.01)
-        && Lib.near(s, Clouds.broad(Clouds.wrap((x + 2.0 : F32)), Clouds.wrap((z - 1.5 : F32))), 0.004)
-      agrees(k, (x + 1.37 : F32), ok && good, Clouds.coverage(w, (x + 1.37 : F32), ((x + 1.37 : F32) * 0.61 : F32), 2.0, (0.0 - 1.5 : F32)))
+      +b = (Clouds.broad(x, z) - 0.14 : F32)
+      +c = Clouds.height((b + 0.025 + Clouds.fine(x, z) : F32), b)
+      +good = Lib.near(e, (c * 12.0 : F32), 0.5) && Lib.near(lit, F32.clamp((0.25 + 0.75 * F32.exp((c * (0.0 - 3.0) : F32))
+        + 1.2 * (0.49 - Clouds.height(Clouds.broad(Clouds.wrap((x + 2.0 : F32)), Clouds.wrap((z - 1.5 : F32))), b)) : F32), 0.0, 1.0), 0.05)
+      agrees(k, (x + 1.37 : F32), ok && good, step_over(w, (x + 1.37 : F32)))
 
 # the clouds the same eye's mirror, on the water at 12, shows
 def glimpse_at(+fm: U32, +ox: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
@@ -262,7 +271,7 @@ def main() -> IO(Unit):
       && (U32.is_ne(glimpse_at(0, 64.5, 0.0, 1.0, 0.0), 6789) || U32.is_ne(glimpse_at(0, 64.5, 0.3, 0.6, 0.2), 6789)
         || U32.is_ne(glimpse_at(0, 64.5, (0.0 - 0.5 : F32), 0.4, 0.7), 6789)),
       "a cloud, and its glimpse in a mirror, stays over its column when the window moves under it")
-    Lib.expect(agrees(186n, 0.5, True{}, Clouds.coverage(clouds_map(), 0.5, 0.305, 2.0, (0.0 - 1.5 : F32))),
+    Lib.expect(agrees(186n, 0.5, True{}, step_over(clouds_map(), 0.5)),
       "the clouds' map holds their coverage: the march reads it as the octaves give it")
     Lib.expect(U32.is_eq(shown(Clouds.over(False{}, clouds_map(), 0, Wet.now(154747), 12345, 64.5, 30.0, 64.5, 0.3, 0.6, 0.2, 0.48, 0.8, 0.36, 1.0, 6789)), 6789)
       && U32.is_eq(shown(Clouds.over(True{}, clouds_map(), 0, Wet.now(3145728), 12345, 64.5, 30.0, 64.5, 0.3, (0.0 - 0.4 : F32), 0.2, 0.48, 0.8, 0.36, 1.0, 6789)), 6789),

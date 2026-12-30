@@ -225,6 +225,17 @@ grass's three walks of up to 64.
     grass walk a level (16, tried again on this frame) and a walk that does
     not ask whether leaves have holes gave nothing, at either size. Five
     and three alternated rounds.
+- **42. The clouds' march lights only the cloud there is** — kept
+    (2026-12-30). A step read the map a third time, towards the sun, and took
+    two exponentials whether it met a cloud or not; now where one of its ends
+    is under a cloud's top. A ray that meets the slab past 430 blocks, where
+    the haze has hidden the clouds, marches none. The start's view and the
+    hill's, whose sky holds few clouds, 0.2 ms less at 735×462 and 0.6 at
+    1470×924, the others the same (eight and five alternated rounds); a few
+    pixels a level off. That is about all there is: with no march at all the
+    mean of eight views reads 6.20 → 5.94, the night's sky 3.69 → 3.06. Out
+    of the march once nothing shows through the cloud, or the two words a
+    step reads side by side in memory: nothing.
 
 ## Fewer steps
 

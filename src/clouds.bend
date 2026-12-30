@@ -177,29 +177,6 @@ def blend(+word: U32, +u: F32, +v: F32) -> F32:
   +d = U32.to_f32((word / 16777216 : U32))
   (((a + (b - a) * fu) * (1.0 - fv) + (c + (d - c) * fu) * fv) * 0.0030303030 : F32)
 
-# a march step's reads at the clouds' (x, z): the broad octaves, the fine
-# ones, and the broad a way (ax, az) towards the sun
-type Cover is Data:
-  Cover{n: F32, fine: F32, sun: F32}
-
-def covered(+n: F32, +fine: F32, +su: F32, +sv: F32, r: Array<U32> & U32) -> Array<U32> & Cover:
-  (w, +word) = r
-  (w, Cover{n, fine, blend(word, su, sv)})
-
-def covered_fine(+n: F32, +u: F32, +v: F32, +su: F32, +sv: F32, r: Array<U32> & U32) -> Array<U32> & Cover:
-  (w, +word) = r
-  covered(n, blend(word, u, v), su, sv, Array.get(U32, w, map_at(F32.to_u32(su), F32.to_u32(sv))))
-
-def covered_broad(+u: F32, +v: F32, +su: F32, +sv: F32, +i: U32, r: Array<U32> & U32) -> Array<U32> & Cover:
-  (w, +word) = r
-  covered_fine(blend(word, u, v), u, v, su, sv, Array.get(U32, w, (i + 65536 : U32)))
-
-def coverage(w: Array<U32>, +x: F32, +z: F32, +ax: F32, +az: F32) -> Array<U32> & Cover:
-  +u = wrap(x)
-  +v = wrap(z)
-  +i = map_at(F32.to_u32(u), F32.to_u32(v))
-  covered_broad(u, v, wrap((x + ax : F32)), wrap((z + az : F32)), i, Array.get(U32, w, i))
-
 # what the ray still sees through (tr), and the light it met, weighed by
 # what each step hid (w, wl)
 type Puff is Data:
@@ -214,31 +191,62 @@ def ramp(+e: F32) -> F32:
 def span(+a: F32, +b: F32) -> F32:
   Bool.pick(F32, (Util.absf((b - a : F32)) < 0.001 : F32), F32.clamp((0.5 * (a + b) : F32), 0.0, 1.0), ((ramp(b) - ramp(a)) / (b - a) : F32))
 
-# a step, a block up the slab (h in it): the cloud's density along it,
-# its ramp (e) at the step's end and where it began (e0) averaged, since
-# a flat ray's step spans many columns and one read of it showed the
-# slab in layers; and its light at the end: what the cloud over it lets
-# through from above, and more on the side the sun sees, where the cloud
-# thins towards the sun (ax, az). The fine octaves fade as the step
-# grows (detail): a step over many columns aliases them. The step reads
-# the coverage (r) at its end, and the next one's.
+# A march step's cloud at the clouds' (x, z), h up the slab: how far under
+# its top the step ends (e, 1 a twelfth of the slab), and where the step
+# met it, how much of the ray it stops (a) and its light at the end: what
+# the cloud over it lets through from above, and more on the side the sun
+# sees, where the cloud thins a way (ax, az) towards the sun. The density
+# along it is the ramp at its end and where it began (e0) averaged, since
+# a flat ray's step spans many columns and one read of it showed the slab
+# in layers. The broad octaves are read at every step, and the fine ones,
+# which fade as the step grows (detail), since a step over many columns
+# aliases them; the broad a way towards the sun where there is a cloud to
+# light.
+type Cover is Data:
+  Cover{e: F32, a: F32, lit: F32}
+
+def lighted(+n: F32, +c: F32, +e: F32, +e0: F32, +h: F32, +k: F32, +b: F32, +su: F32, +sv: F32, r: Array<U32> & U32) -> Array<U32> & Cover:
+  (w, +word) = r
+  (w, Cover{e, (1.0 - F32.exp((0.0 - span(e0, e) * k : F32)) : F32),
+    F32.clamp((0.25 + 0.75 * F32.exp((F32.min((h - c : F32), 0.0) * 3.0 : F32)) + 1.2 * (height(n, b) - height(blend(word, su, sv), b)) : F32), 0.0, 1.0)})
+
+def dense(on: Bool, w: Array<U32>, +n: F32, +c: F32, +e: F32, +e0: F32, +h: F32, +k: F32, +b: F32, +su: F32, +sv: F32) -> Array<U32> & Cover:
+  match on:
+    case False{}:
+      (w, Cover{e, 0.0, 0.0})
+    case True{}:
+      lighted(n, c, e, e0, h, k, b, su, sv, Array.get(U32, w, map_at(F32.to_u32(su), F32.to_u32(sv))))
+
+def covered_fine(+n: F32, +u: F32, +v: F32, +ax: F32, +az: F32, +h: F32, +k: F32, +detail: F32, +b: F32, +e0: F32, r: Array<U32> & U32) -> Array<U32> & Cover:
+  (w, +word) = r
+  +c = height((n + detail * (blend(word, u, v) - 0.115) : F32), b)
+  +e = ((c - h) * 12.0 : F32)
+  dense((F32.max(e, e0) > 0.0 : F32), w, n, c, e, e0, h, k, b, wrap((u + ax : F32)), wrap((v + az : F32)))
+
+def covered_broad(+u: F32, +v: F32, +ax: F32, +az: F32, +h: F32, +k: F32, +detail: F32, +b: F32, +e0: F32, +i: U32, r: Array<U32> & U32) -> Array<U32> & Cover:
+  (w, +word) = r
+  covered_fine(blend(word, u, v), u, v, ax, az, h, k, detail, b, e0, Array.get(U32, w, (i + 65536 : U32)))
+
+def coverage(w: Array<U32>, +x: F32, +z: F32, +ax: F32, +az: F32, +h: F32, +k: F32, +detail: F32, +b: F32, +e0: F32) -> Array<U32> & Cover:
+  +u = wrap(x)
+  +v = wrap(z)
+  +i = map_at(F32.to_u32(u), F32.to_u32(v))
+  covered_broad(u, v, ax, az, h, k, detail, b, e0, i, Array.get(U32, w, i))
+
+# the steps, a block up the slab each, from the step (r) met at (x, z),
+# h up it, each reading the next one's cloud
 def march(fuel: Nat, +x: F32, +h: F32, +z: F32, +sx: F32, +sz: F32, +ax: F32, +az: F32, +k: F32, +detail: F32, +b: F32,
-          +tr: F32, +hid: F32, +wl: F32, +e0: F32, r: Array<U32> & Cover) -> Array<U32> & Puff:
+          +tr: F32, +hid: F32, +wl: F32, r: Array<U32> & Cover) -> Array<U32> & Puff:
   match fuel:
     case 0n:
       (w, cv) = r
       (w, Puff{tr, hid, wl})
     case 1n+f:
       (w, cv) = r
-      Cover{+n, +fine, +sun} = cv
-      +c = height((n + detail * (fine - 0.115) : F32), b)
-      +e = ((c - h) * 12.0 : F32)
-      +a = (1.0 - F32.exp((0.0 - span(e0, e) * k : F32)) : F32)
-      +side = (height(n, b) - height(sun, b) : F32)
-      +lit = F32.clamp((0.25 + 0.75 * F32.exp((F32.min((h - c : F32), 0.0) * 3.0 : F32)) + 1.2 * side : F32), 0.0, 1.0)
+      Cover{+e, +a, +lit} = cv
       +g = (tr * a : F32)
-      march(f, (x + sx : F32), (h + per() : F32), (z + sz : F32), sx, sz, ax, az, k, detail, b, (tr - g : F32), (hid + g : F32), (wl + g * lit : F32), e,
-        coverage(w, (x + sx : F32), (z + sz : F32), ax, az))
+      march(f, (x + sx : F32), (h + per() : F32), (z + sz : F32), sx, sz, ax, az, k, detail, b, (tr - g : F32), (hid + g : F32), (wl + g * lit : F32),
+        coverage(w, (x + sx : F32), (z + sz : F32), ax, az, (h + per() : F32), k, detail, b, e))
 
 # the clouds' colour over the sky: white to the sun by day, rose and gold
 # at its rising and setting, grey-blue at night, silver where the moon
@@ -278,9 +286,11 @@ def over(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F3
       +z = (oz + corner_z(fm) + dz * t0 : F32)
       +ax = (sg * lx * 5.0 : F32)
       +az = (sg * lz * 5.0 : F32)
+      +k = (dt * sigma(wx) : F32)
+      +detail = F32.clamp((1.6 - dt * 0.15 : F32), 0.0, 1.0)
       marched(v, sky, t0, wx, dx, dy, dz, lx, ly, lz, sg,
-        march(17n, x, 0.0, z, (dx * dt : F32), (dz * dt : F32), ax, az, (dt * sigma(wx) : F32),
-          F32.clamp((1.6 - dt * 0.15 : F32), 0.0, 1.0), bias(wx), 1.0, 0.0, 0.0, (0.0 - 1000000.0 : F32), coverage(w, x, z, ax, az)))
+        march(17n, x, 0.0, z, (dx * dt : F32), (dz * dt : F32), ax, az, k, detail, bias(wx), 1.0, 0.0, 0.0,
+          coverage(w, x, z, ax, az, 0.0, k, detail, bias(wx), (0.0 - 1000000.0 : F32))))
 
 # the share of the sun's light the cloud over (x, y, z) lets through along
 # the sun's line, through its whole height
@@ -338,7 +348,7 @@ def heavens(on: Bool, +fl: U32, +ck: Now, +s: U32, +dx: F32, +dy: F32, +dz: F32,
 # what a sky pixel shows: v, the sky that way, with its heavens and clouds
 def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
           +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
-  over(Util.on(fl, 128), w, fm, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, 128), fl, ck, v, dx, dy, dz, lx, ly, lz))
+  over(Util.on(fl, 128) && ((bottom() - oy : F32) < (430.0 * F32.max(dy, 0.02) : F32) : F32), w, fm, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, 128), fl, ck, v, dx, dy, dz, lx, ly, lz))
 
 # the clouds a mirror at (ox, oy, oz) shows along (dx, dy, dz), over the
 # sky it shows: one read of their broad coverage where the ray crosses
