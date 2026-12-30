@@ -113,8 +113,8 @@ def take(~draw: Draw(), n: Nat, go: Bool, +cam: Render.Cam, +g: Grid, +wide: U32
           take(~draw, m, on, cam, g, wide, all, x, y, next,
             Array.atomic.add(taken(~draw, on, cam, g, (b % wide * 8 + x : U32), (b / wide * 4 + y : U32), w), next, 1))
 
-# the lane i of 2^14: its group in the low seven bits, its place there in the
-# rest, 32 to a SIMD group, each with a word of the block they draw
+# the lane i of the frame's: its group in the low seven bits, its place there
+# in the rest, 32 to a SIMD group, each with a word of the block they draw
 def lane(~draw: Draw(), +cam: Render.Cam, +g: Grid, w: Array<U32>, +i: U32) -> Array<U32>:
   Grid{+at, +wide, +high} = g
   +all = (wide * high : U32)

@@ -647,6 +647,15 @@ means revisiting that rule first. What the runtime allows:
     after a pixel's walks, for the registers it held through them: 0.1
     slower.
 
+- **57. Half the lanes** — kept (2026-12-30). While the blocks were dealt
+    every lane of the runtime's 128 groups had to draw, or the others drew
+    for it. Taken (21), they are drawn by the groups there are, and the M5's
+    8 cores hold some 32 at once: 64 of the 128 groups now stay without
+    tasks, which halves the pixels' growth. Eight alternated rounds, every
+    view, the mean of eight 4.45 → 4.32 ms at 735×462, 12.63 → 12.43 at
+    1470×924, the same picture. With 32 groups 4.28 and 12.6; a GPU of more
+    than 16 cores may want the 128 back.
+
 ## Tried, and worth nothing here
 
 - Typed picks, `pick(c, a: F32, b: F32)` and `word` for U32, in place of

@@ -30,8 +30,8 @@ back into the image, a quadtree, 8×8 a task, over the last frame's image,
 whose nodes each task gives back to the heap, and lays over them there the
 two looks a tile finds once for its pixels, the haze's light and the rain.
 
-The first has a task for each of the GPU's 2^14 lanes, and what a
-lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at
+The first has 64 groups of 128 lanes, more than the GPU runs at once, and
+what a lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at
 a time, and the 32 wait for the slowest of them at every loop and take
 every branch any of them takes: they draw the 32 pixels of a block of 8×4
 together, whose rays meet the same things. A group done with its block takes

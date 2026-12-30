@@ -27,30 +27,35 @@ def lane(~draw: Screen.Draw(), +i: U32, r: Array<U32> & Render.Cam) -> Array<U32
   Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, clock, weather, wet, seen} = cam
   shares(~draw, Shafts.on(fl, base, ly), cam, Screen.pixels(rw, rh), w, i)
 
-# A task for each of the GPU's 2^14 lanes, in six splits, 2, 8 and 8 ways
-# and again: the runtime grows the tasks to 128 and then each of those to
-# 128, and every round of it costs what the one before did, so eight ways
-# take fewer. It deals the tasks of one split in turn, so 32 lanes in a row
-# of a group take 32 places in a row (Screen.lane), as long as the tasks that
-# split last are lanes of one SIMD group, 16 here: 32 or 64 straddle two, and
-# those deal out of turn. k, the tasks there are before a split, is what its
-# parts lie apart.
+# The lanes that draw, in six splits, 2, 8 and 8 ways and again: the runtime
+# grows the tasks to 128 and then each of those to a group of 128, and every
+# round of it costs what the one before did, so eight ways take fewer. It
+# deals the tasks of one split in turn, so 32 lanes in a row of a group take
+# 32 places in a row (Screen.lane), as long as the tasks that split last are
+# lanes of one SIMD group, 16 here: 32 or 64 straddle two, and those deal out
+# of turn. Half of the 128 stay idle: the lanes take what there is to draw,
+# and 64 groups are more than the GPU runs at once. k, the tasks there are
+# before a split, is what its parts lie apart.
 @unsafe
-def lanes(~draw: Screen.Draw(), +n: Nat, two: Bool, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
+def lanes(~draw: Screen.Draw(), +n: Nat, idle: Bool, two: Bool, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
   match n:
     case 0n:
       lane(~draw, i, Render.cam_get(w))
     case 1n+m:
-      match two:
+      match idle:
         case True{}:
-          +k2 = (k * 2 : U32)
-          a b = lanes(~draw, m, False{}, w, i, k2) lanes(~draw, m, False{}, w, (i + k : U32), k2)
-          Array.join(U32, a, b)
+          w
         case False{}:
-          +t = U32.is_eq(k, 16)
-          +k8 = (k * 8 : U32)
-          a b c d p q r s = lanes(~draw, m, t, w, i, k8) lanes(~draw, m, t, w, (i + k : U32), k8) lanes(~draw, m, t, w, (i + k * 2 : U32), k8) lanes(~draw, m, t, w, (i + k * 3 : U32), k8) lanes(~draw, m, t, w, (i + k * 4 : U32), k8) lanes(~draw, m, t, w, (i + k * 5 : U32), k8) lanes(~draw, m, t, w, (i + k * 6 : U32), k8) lanes(~draw, m, t, w, (i + k * 7 : U32), k8)
-          Array.join(U32, Array.join(U32, Array.join(U32, a, b), Array.join(U32, c, d)), Array.join(U32, Array.join(U32, p, q), Array.join(U32, r, s)))
+          match two:
+            case True{}:
+              +k2 = (k * 2 : U32)
+              a b = lanes(~draw, m, False{}, False{}, w, i, k2) lanes(~draw, m, False{}, False{}, w, (i + k : U32), k2)
+              Array.join(U32, a, b)
+            case False{}:
+              +t = U32.is_eq(k, 16)
+              +k8 = (k * 8 : U32)
+              a b c d p q r s = lanes(~draw, m, False{}, t, w, i, k8) lanes(~draw, m, False{}, t, w, (i + k : U32), k8) lanes(~draw, m, False{}, t, w, (i + k * 2 : U32), k8) lanes(~draw, m, False{}, t, w, (i + k * 3 : U32), k8) lanes(~draw, m, t, t, w, (i + k * 4 : U32), k8) lanes(~draw, m, t, t, w, (i + k * 5 : U32), k8) lanes(~draw, m, t, t, w, (i + k * 6 : U32), k8) lanes(~draw, m, t, t, w, (i + k * 7 : U32), k8)
+              Array.join(U32, Array.join(U32, Array.join(U32, a, b), Array.join(U32, c, d)), Array.join(U32, Array.join(U32, p, q), Array.join(U32, r, s)))
 
 def pair(l: Array<U32> & Image, r: Array<U32> & Image) -> Array<U32> & Image:
   (wl, p) = l
@@ -151,7 +156,7 @@ def depth(+rw: U32, +rh: U32) -> Nat:
 def turns(~draw: Screen.Draw(), +rw: U32, +rh: U32, old: Image, w: Array<U32>) -> Array<U32> & Image:
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), lanes(~draw, 6n, True{}, w, 0, 1), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), lanes(~draw, 6n, False{}, True{}, w, 0, 1), rw, rh, h, 0, 0)
 
 @unsafe
 def cast(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
