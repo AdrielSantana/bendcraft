@@ -576,5 +576,13 @@ means revisiting that rule first. What the runtime allows:
   63.2 → 79.4, the lake in the rain 108.4 → 122.2. Eight more words in
   the walk's state cost more than the hashes they spare, even in the dry
   copy, which never reads them.
+- The shafts' points halved, four a corner by turns, each found at two of
+  a tile's corners (2026-12-30): 5.68 and 5.68 ms, 16.24 and 16.21 at
+  1470×924, now that a corner serves the four tiles around it.
+- One copy of the sky's shading in the program (2026-12-30): a ray that
+  never comes under the world's top, which only an eye over it shoots,
+  has a copy of its own of the clouds and the heavens. Sent through the
+  walks' ends instead, the same picture, every view 0.1 ms slower at
+  735×462 and 0.3 at 1470×924.
 - The GPU's own lessons (the fork's shape, early exits, divisions in a
   walk) are in AGENTS.md.
