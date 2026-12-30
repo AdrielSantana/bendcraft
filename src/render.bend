@@ -1005,7 +1005,7 @@ def mirror_open(+distant: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: 
   (w, ray) = r
   Ray{+code, +t, +rim, +rim_end, tr} = ray
   +c = (code % 4 : U32)
-  rimmed(Util.on(fl, 2048) && Util.on(fl, 65536) && (rim >= 0.0 : F32), (base .&. 3221225471 : U32), fm, ck, (fl .&. 4294967294 : U32), eye, ox, oy, oz, dx, dy, dz,
+  rimmed(Util.on(fl, 2048) && Util.on(fl, 65536) && (rim >= 0.0 : F32), base, fm, ck, (fl .&. 4294967294 : U32), eye, ox, oy, oz, dx, dy, dz,
     rim, F32.min(t, rim_end), sky, lx, ly, lz, 0, 0.0,
     mirror_met(Util.on(code, 1024), sky, fl, base, fm, ck, ox, oy, oz, dx, dy, dz, far, eye, lx, ly, lz,
       glance_past((c < 1 : U32) && (distant || Bool.not(inside(128.0, (ox + dx * t : F32), (oz + dz * t : F32)))), fm, ox, oy, oz, dx, dy, dz, far,
