@@ -462,7 +462,8 @@ stack workarounds. `test/trace.py` shows the frame pass by pass.
 - A compiler bug or a missing Window feature is reported to the user with a
 minimal repro. Do not open or comment on issues and PRs at bendlang/bend,
 do not run `make publish`, and do not push, unless the user asks.
-- The page (`make page`) needs a checkout of the web target, which is not
-in stock Bend: `git clone -b web-wasm https://github.com/AdrielSantana/bend ../bend-web`, with `bun` and `emcc` installed. `make page-test` drives it
-in headless Chrome. The native game does not need it.
+- The page (`make page`) is `main.bend` built by the same compiler's
+`--library`, which wants `emcc` installed; its canvas, its menu and the saved
+world are `site/index.html`'s. `make page-test` plays it in headless Chrome,
+on the cores. The native game needs none of it.
 

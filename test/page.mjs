@@ -1,8 +1,9 @@
 // page.mjs SITE OUT [QUERY]: plays the page in headless Chrome, on the cores.
-// It looks, walks, breaks, places, saves, quits and comes back, asks the saved
-// world what happened, and prints the frames a second. Pictures go to OUT.
+// It looks, walks, breaks, places, saves, quits, comes back and is hidden, asks
+// the saved world what happened, and prints the frames a second. Pictures go to
+// OUT.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
@@ -23,8 +24,9 @@ const server = createServer((ask, answer) => {
   }
 }).listen(0, "127.0.0.1");
 const port = 9300 + Math.floor(Math.random() * 600);
+const profile = mkdtempSync(join(tmpdir(), "page-"));
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", ["--headless=new", "--disable-gpu",
-  "--user-data-dir=" + mkdtempSync(join(tmpdir(), "page-")), "--remote-debugging-port=" + port,
+  "--user-data-dir=" + profile, "--remote-debugging-port=" + port,
   "about:blank"], { stdio: "ignore" });
 let failed = 0;
 try {
@@ -132,8 +134,28 @@ try {
   const back = await world();
   say(back.x === left.x && back.z === left.z && back.cols === left.cols && back.yaw === left.yaw, "the world is there again", JSON.stringify([left, back]));
   await shot("back");
+  // the page's own saves: the seconds until there is one, or null
+  const saved = async (limit) => {
+    await run("localStorage.clear()");
+    for (const from = Date.now(); Date.now() < from + limit * 1000; await sleep(50)) {
+      if (await run("localStorage.length") > 0) {
+        return (Date.now() - from) / 1000;
+      }
+    }
+    return null;
+  };
+  say(await saved(12) !== null, "it saves by itself", "nothing in 12 s");
+  const { windowId } = await send("Browser.getWindowForTarget");
+  const hidden = saved(5);
+  await run("document.exitFullscreen()");
+  await send("Browser.setWindowBounds", { windowId, bounds: { windowState: "minimized" } });
+  const after = await hidden;
+  say(after !== null && await run("document.hidden"), "it saves when it is hidden, in " + after + " s", after);
 } finally {
+  const gone = new Promise((r) => chrome.on("exit", r));
   chrome.kill("SIGKILL");
+  await gone;
+  rmSync(profile, { recursive: true, force: true, maxRetries: 9 });
   server.close();
 }
 process.exit(failed);

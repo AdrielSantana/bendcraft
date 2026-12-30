@@ -33,7 +33,7 @@
     <dt>C</dt><dd>turn the weather</dd>
     <dt>G, H</dt><dd>run the day back and fast</dd>
     <dt>F, T</dt><dd>frame time, full screen</dd>
-    <dt>P</dt><dd>save, in this browser</dd>
+    <dt>P</dt><dd>save, in this browser; it also saves by itself</dd>
     <dt>Esc</dt><dd>free the mouse; again, save and quit</dd>
   </dl>
   <p><a href="https://github.com/AdrielSantana/bendcraft">Source, and the native game on the GPU</a></p>
@@ -76,6 +76,14 @@
     }
     menu.hidden = false;
   }
+
+  // The game saves at its key P, and the page presses it too: when it is
+  // hidden, where the game still answers, and every ten seconds, since a tab
+  // closed outright takes the game with it.
+  const keep = () => ["keydown", "keyup"].forEach((type) =>
+    at("game").dispatchEvent(new KeyboardEvent(type, { key: "p", code: "KeyP" })));
+  setInterval(keep, 10_000);
+  document.addEventListener("visibilitychange", keep);
 
   at("play").onclick = play;
   if (!WebAssembly.Suspending) {

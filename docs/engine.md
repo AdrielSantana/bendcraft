@@ -665,7 +665,7 @@ test/limit.bend     eight views, the camera turning, the last image given back a
 test/profile.bend   what costs what: each look off in turn, the rays' hits and steps
 test/*_view.bend    fixed views for the contact sheets below, with sky.bend
 test/trace.py       the frame's turns, pass by pass, on the GPU's clock, from the emitted C
-test/page.mjs       the page played in headless Chrome: look, walk, break, place, save, come back
+test/page.mjs       the page played in headless Chrome: look, walk, break, place, save, come back, hide
 site/               the page: its canvas, its menu and the saved world; `make page` builds the game into it
 ```
 
@@ -688,7 +688,10 @@ The page, the game in the browser on every core, is `main.bend` built by our
 branch of Bend as WebAssembly (`make page`, which needs Emscripten; `make
 page-test` plays it in headless Chrome). `site/index.html` calls the module's
 `run` with its canvas, hands it the world kept in the browser's storage and
-keeps the one it saves; Bend's `guide/EFFECTS.md` has the rest. On an M5's
+keeps the one it saves; Bend's `guide/EFFECTS.md` has the rest. The page
+presses the game's own save key when it is hidden, which saves in about a
+second, and every ten seconds, for a tab closed outright: no frame shows it
+with 300 columns edited, and one is some 30 ms late with 3000. On an M5's
 ten cores the start view runs at 52 frames a second with 367×231 rays and at
 14 with 735×462, the picture is the native cores' to the bit, and the eight
 views of `make limit` take 1.2 times the native cores' time. It is not ready

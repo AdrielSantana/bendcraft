@@ -1,7 +1,8 @@
 # Bendcraft. `make` builds the native game; `make run` starts it on the GPU.
 # Bend 2.0.40 with five changes of ours, until they are released
 # (docs/roadmap.md, "Bend: waiting on a decision"); one is --relaxed-math,
-# Metal's floats reordered and fused:
+# Metal's floats reordered and fused. The page's target, --library, is on the
+# same branch:
 # git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
 BEND ?= bun ../bend/bend2/main.ts --relaxed-math
 PYTHON ?= python3
@@ -131,7 +132,7 @@ publish: page
 	cp site/* build/ghp/
 	cd build/ghp && git add -A && git commit -q -m "page: $$(git -C ../.. log --format=%s -1)" && git push -q origin gh-pages
 
-# the page in headless Chrome: look, break, place, jump, save, come back
+# the page in headless Chrome: look, walk, break, place, save, come back, hide
 page-test:
 	node test/page.mjs site build/page-
 
