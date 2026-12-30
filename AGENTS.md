@@ -109,7 +109,7 @@ make bench      # five frames at six sizes on Metal, a checksum a frame
 make profile    # what each look costs, at four sizes
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `f980c9df21d643d274a644979d903ae3` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `055b88051754fa2ba83b5bc9b0b5bf35` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
 digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
@@ -171,9 +171,10 @@ which `make check` takes as a pass.
 The GPU (`!`), all measured here (see `docs/perf.md` and `docs/engine.md`):
 
 - A `!` grows its fork tree until every lane holds a task, then each lane
-runs its task to the end. A `!` costs 0.7 ms before any work, 0.3 of it the
-GPU's; a def in it that forks again on the result of a fork is a turn more,
-0.3 ms (735x462, `docs/perf.md`, 20).
+runs its task to the end. A def in it that forks again on the result of a
+fork is a turn more: 0.6 to 0.8 ms before any work with 2^14 tasks, 0.3 with
+2^7 (`docs/perf.md`, 38). What needs other lanes' work goes to the turn that
+reads it anyway, the image's.
 - What a lane costs is what its 32 neighbours cost: a SIMD group waits for
 its slowest lane at every loop, and takes every branch any lane takes. So
 deal the work to the lanes, not to the tree: the pixels of a block of 8x4 to
@@ -372,8 +373,9 @@ reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that
 cell is lit (`Render.glow_read`), and the day fades the light out
 (`Torch.night`). The array's words from 606208 are the screen's: the
-frame's pixels, then the corners' shafts, in blocks of 8x4
-(`Screen.pixels`, `Screen.corners`), as deep an array as they need
+frame's pixels, a word each of their air (`Shafts.air`), then the
+corners' shafts, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,
+`Screen.corners`), as deep an array as they need
 (`Screen.room`); a frame writes them and nothing else reads them.
 - The flow (`src/flow.bend`): `Flow.tick(w, odd, budget)` steps the
 queued columns' marked cells, bottom up; `Flow.advance` runs it from

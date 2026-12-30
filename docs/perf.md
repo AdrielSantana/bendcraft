@@ -203,6 +203,21 @@ grass's three walks of up to 64.
     glance. Five and four alternated rounds, the mean of eight views:
     7.27 → 7.09 ms at 735×462, 21.8 → 21.3 at 1470×924; a dozen pixels a
     level off.
+- **38. Two turns, not three** — kept (2026-12-30). With 37 the shafts off
+    still read 0.8 ms less, and the corners given a constant 0.04: their
+    turn cost the rest before any work, by tasks 0.8 ms with 2^14, 0.6 with
+    2^12, 0.4 with 2^10, 0.3 with 2^7, and nearly the same with tasks of
+    four words as of 22. So the corners go with the pixels, whose lanes
+    draw a share of each, and the light is laid on where the image is
+    built, from a word a pixel leaves of its ray (`Shafts.air`). Five and
+    three alternated rounds, the mean of eight views: 7.43 → 6.72 ms at
+    735×462, 21.2 → 19.5 at 1470×924. The light lies over the blades, the rain
+    and the lens at once, and the word holds bytes: a tenth of the pixels
+    move by a level, none by more than two but a handful, by seven at most.
+- **39. No torch's light read by day** — worth nothing (2026-12-30). Every
+    lit face, blade and water top reads the placed torches' levels, whose
+    light the day has faded out; asking the sun's height first took 0.2 ms
+    of the old frame and nothing of this one, seven alternated rounds.
 
 ## Fewer steps
 

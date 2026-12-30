@@ -22,7 +22,7 @@ def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
   +rh = (res % 65536 : U32)
   Frame.view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
     Frame.cast(~Screen.pixel, phase_camera(Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.looks_base(),
-      sel, Render.looks(), rw, rh, clock), t), Pix{0}, ring, rw, rh))
+      sel, Render.looks(), rw, rh, clock), t), Pix{0}, ring))
 
 def motion(n: Nat, +i: U32, g: Player.Game) -> IO(Unit):
   match n:

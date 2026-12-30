@@ -12,29 +12,26 @@ import ./player.bend as Player
 # game relies on unsafe code, and the laws import none of this, so their
 # verdict stays ALL PROOFS CHECK.
 
+# What a lane draws: its share of the pixels, and of the corners' shafts
+# with the sun or the moon up.
+def shares(~draw: Screen.Draw(), on: Bool, +cam: Render.Cam, +g: Screen.Grid, w: Array<U32>, +i: U32) -> Array<U32>:
+  match on:
+    case False{}:
+      Screen.lane(~draw, cam, g, w, i)
+    case True{}:
+      Screen.lane(~Screen.corner, cam, Screen.corners(g), Screen.lane(~draw, cam, g, w, i), i)
+
 # A task for each of the GPU's 2^14 lanes: the first split is the low bit
 # of the lane's index, since the runtime deals the tasks of one split in
 # turn (Screen.lane).
 @unsafe
-def lanes(~draw: Screen.Draw(), +n: Nat, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
+def lanes(~draw: Screen.Draw(), +n: Nat, +on: Bool, +cam: Render.Cam, +g: Screen.Grid, +w: Array<U32>, +i: U32, +k: U32) -> Array<U32>:
   match n:
     case 0n:
-      Screen.lane(~draw, cam, g, w, i)
+      shares(~draw, on, cam, g, w, i)
     case 1n+m:
-      a b = lanes(~draw, m, cam, g, w, i, (k * 2 : U32)) lanes(~draw, m, cam, g, w, (i + k : U32), (k * 2 : U32))
+      a b = lanes(~draw, m, on, cam, g, w, i, (k * 2 : U32)) lanes(~draw, m, on, cam, g, w, (i + k : U32), (k * 2 : U32))
       Array.join(U32, a, b)
-
-# the shafts at the tiles' corners, with the sun or the moon up
-def shafts(on: Bool, +cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<U32>:
-  match on:
-    case False{}:
-      w
-    case True{}:
-      lanes(~Screen.corner, 14n, cam, Screen.corners(g), w, 0, 1)
-
-def pixels(~draw: Screen.Draw(), +cam: Render.Cam, +g: Screen.Grid, w: Array<U32>) -> Array<U32>:
-  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, clock, seen} = cam
-  lanes(~draw, 14n, cam, g, shafts(Shafts.on(fl, base, ly), cam, g, w), 0, 1)
 
 def pair(l: Array<U32> & Image, r: Array<U32> & Image) -> Array<U32> & Image:
   (wl, p) = l
@@ -89,10 +86,10 @@ def opened(old: Image) -> Old:
 # a frontier of tasks two-way until every lane holds one: a two-way tree
 # fills it with tasks of one size. Four-way, it took half as long again.
 @unsafe
-def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
+def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +haze: Shafts.Haze, +w: Array<U32>, +rw: U32, +rh: U32, +h: U32, +x: U32, +y: U32) -> Array<U32> & Image:
   match f:
     case 0n:
-      Screen.tile(w, Screen.pixels(rw, rh), x, y)
+      Screen.tile(w, Screen.pixels(rw, rh), haze, x, y)
     case 1n+g:
       match wide:
         case True{}:
@@ -101,44 +98,46 @@ def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +w: Array<U32>, +rw: U32, +rh:
               Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
               +vy = ((y + h2 : U32) < rh : U32)
-              l r = fork(g, False{}, vy, opened(a), w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), w, rw, rh, h2, (x + h : U32), y)
+              l r = fork(g, False{}, vy, opened(a), haze, w, rw, rh, h2, x, y) fork(g, False{}, vy, opened(b), haze, w, rw, rh, h2, (x + h : U32), y)
               pair(l, r)
             case False{}:
               Old{a, b, c, d} = old
               +h2 = (h / 2 : U32)
-              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), w, rw, rh, h2, x, y))
+              solo(fork(g, False{}, ((y + h2 : U32) < rh : U32), opened(a), haze, w, rw, rh, h2, x, y))
         case False{}:
           match v:
             case True{}:
               Old{a, b, c, d} = old
               +vx = ((x + h : U32) < rw : U32)
-              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, w, rw, rh, h, x, (y + h : U32))
+              top_row low_row = fork(g, True{}, vx, Old{a, b, Pix{0}, Pix{0}}, haze, w, rw, rh, h, x, y) fork(g, True{}, vx, Old{c, d, Pix{0}, Pix{0}}, haze, w, rw, rh, h, x, (y + h : U32))
               quad2(top_row, low_row)
             case False{}:
               Old{a, b, c, d} = old
-              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, w, rw, rh, h, x, y))
+              top(fork(g, True{}, ((x + h : U32) < rw : U32), Old{a, b, Pix{0}, Pix{0}}, haze, w, rw, rh, h, x, y))
 
 # the halvings from the square that covers the render to a tile of 8x8
 def depth(+rw: U32, +rh: U32) -> Nat:
   U32.to_nat(Util.levels(11n, 8, U32.max(rw, rh), 0))
 
-# The frame: one `!`, whose turns are the shafts at the tiles' corners, the
-# pixels, and the image of them over the last one, `old`. The camera is
-# shared as Data, the array by the lanes, which write words of their own.
+# The frame: one `!`, whose turns are the pixels, with the shafts at their
+# tiles' corners, and the image of both over the last one, `old`. The camera
+# is shared as Data, the array by the lanes, which write words of their own.
 @unsafe
-def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def turns(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
+  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, +clock, seen} = cam
+  +on = Shafts.on(fl, base, ly)
   +d = depth(rw, rh)
   +h = U32.shln(4, d)
-  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), pixels(~draw, cam, Screen.pixels(rw, rh), w), rw, rh, h, 0, 0)
+  fork((d + d : Nat), False{}, (h < rh : U32), opened(old), Shafts.haze(on, clock, ly), lanes(~draw, 14n, on, cam, Screen.pixels(rw, rh), w, 0, 1), rw, rh, h, 0, 0)
 
 @unsafe
-def cast(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>, +rw: U32, +rh: U32) -> Array<U32> & Image:
-  turns!(~draw, cam, old, w, rw, rh)
+def cast(~draw: Screen.Draw(), cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
+  turns!(~draw, cam, old, w)
 
 # the frame of a camera that saw the sun (Render.sighted)
-def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Render.Cam, +rw: U32, +rh: U32) -> Array<U32> & Image:
+def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Render.Cam) -> Array<U32> & Image:
   (ring, cam) = r
-  cast(~draw, cam, old, ring, rw, rh)
+  cast(~draw, cam, old, ring)
 
 def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
              held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, meta: World.Meta,
@@ -153,7 +152,7 @@ def view_w(~draw: Screen.Draw(), old: Image, +px: F32, +py: F32, +pz: F32, +yaw:
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-           cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock)), rw, rh))
+           cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock))))
 
 # the frame with the render's flags (Render.Cam), all looks on for the game;
 # `more` holds the looks the flags word has no room for (Render.looks_base).

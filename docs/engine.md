@@ -17,15 +17,16 @@ look is a bit, of `Cam.fl` or of the high bits of `Cam.base`, and with a
 look off every pixel takes the path it took before it, byte for byte;
 `make profile` measures each.
 
-The `!` takes three turns on the GPU, each a tree of tasks that starts
+The `!` takes two turns on the GPU, each a tree of tasks that starts
 where the one before it ended (`src/frame.bend`). The first finds the
-shafts at the corners of the pixels' 4×4 tiles, the second the pixels, and
-both write words of their own past the light's plane in the world's array,
-which `Screen.room` makes deep enough for the render (`src/screen.bend`).
-The third reads the pixels back into the image, a quadtree, 8×8 a task,
-over the last frame's image, whose nodes each task gives back to the heap.
+pixels, and the shafts at the corners of their 4×4 tiles, in words of their
+own past the light's plane in the world's array, which `Screen.room` makes
+deep enough for the render (`src/screen.bend`). The second reads the pixels
+back into the image, a quadtree, 8×8 a task, over the last frame's image,
+whose nodes each task gives back to the heap, and lays the haze's light
+over them there, the one look that needs what other lanes found.
 
-The first two have a task for each of the GPU's 2^14 lanes, and what a
+The first has a task for each of the GPU's 2^14 lanes, and what a
 lane draws is chosen for the lanes beside it. The GPU runs its lanes 32 at
 a time, and the 32 wait for the slowest of them at every loop and take
 every branch any of them takes: they draw the 32 pixels of a block of 8×4
@@ -54,7 +55,7 @@ all take one count of steps, whatever they meet.
 **One array, shared by every pixel.** `Array` in Bend has one owner. Since
 2.0.22 an `@unsafe` def may hand one array to both sides of a fork anyway,
 two handles to one block that `Array.join` gives back, so the world is one
-`Array<U32>` of 2^20 words, more for a render past 735×462 or so
+`Array<U32>` of 2^20 words, 2^21 with room for a render of 735×462
 (`Screen.room`; `src/frame.bend` holds all that relies on it).
 Its low 2^18 words are the columns around the player, sixteen words a
 column: the first a mask whose bit `y` says "there is a block at height
@@ -300,9 +301,11 @@ blocks and denser near the eye, are tested against the sun
 glance over 15 cells towards it, through the leaves' gaps in the wind. A
 pixel weighs its tile's corners by its place and sums the haze it looks
 through to what it met, the far dimmed by the near (`Shafts.lit`), where
-the sun reaches it. That light is laid on in the sun's colour, most
-towards the sun, thicker as it sets, veiled by a heavy sky, and over the
-meadow's blades where they stand before it: at sunset the far trees stand
+the sun reaches it. The corners are found with the pixels, so the light is
+laid on as the image is built, from a word the pixel leaves beside its
+colour (`Shafts.air`): how far its ray went, how far to the meadow's blades
+before it, and their share of the pixel. It is laid on in the sun's colour,
+most towards the sun, thicker as it sets, veiled by a heavy sky: at sunset the far trees stand
 in a golden haze, and the shade of a canopy, a hill or a cloud cuts darker
 air out of it. The moon's haze glows silver at 0.7 of the sun's; the
 mirror sees none. Beams through the leaves it cannot draw: eight points on
@@ -534,7 +537,7 @@ the game uses.
 | water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
-| the screen | the frame's pixels and corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place | 3 |
+| the screen | the frame's pixels, their air and their corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place | 3 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
 | the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere; an unknown key sets no bit; the wheel goes around the ten slots | 7 |
 

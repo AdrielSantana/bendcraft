@@ -64,35 +64,52 @@ def lit(+prof: U32, +x: F32) -> F32:
 def phase(+mu: F32) -> F32:
   (0.12 + 1.5 * F32.exp(((mu - 1.0) * 5.0 : F32)) : F32)
 
-# the haze's light to d over c, k of it (the share of the pixel it lies
-# over), in the body's colour (Sky.side: the sun, or the moon once it has
-# set) and as bright; thicker as it sets, rising with it, and a heavy sky
-# veils it
-def glowed(on: Bool, +c: U32, +prof: U32, +d: F32, +k: F32, +ck: U32,
-           +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> U32:
+# the phase towards the body, of which a pixel's layers hold shares
+def most() -> F32: 1.62
+
+# What the image needs of a pixel to lay the haze's light over it: a layer
+# for what its ray met and one for the blades before it, each a byte of how
+# much of the light the pixel takes there and one of what is left at its
+# distance d. The ray meets the body at the cosine mu, and tr of the pixel
+# shows through the blades.
+def layer(+k: F32, +d: F32) -> U32:
+  (Util.near((k * 255.0 : F32)) * 256 + Util.near((left(d) * 255.0 : F32)) : U32)
+
+def air(+mu: F32, +tr: F32, +d: F32, +blades: F32) -> U32:
+  +k = (phase(mu) / most() : F32)
+  (layer((k * tr : F32), d) + layer((k * (1.0 - tr) : F32), blades) * 65536 : U32)
+
+# The frame's haze: how brightly it glows, 0 with the look off, and in the
+# colour of the body (Sky.side: the sun, or the moon once it has set):
+# thicker as it sets, rising with it, and a heavy sky veils it
+type Haze is Data:
+  Haze{glow: F32, colour: U32}
+
+def haze(on: Bool, +ck: U32, +ly: F32) -> Haze:
   match on:
     case False{}:
-      c
+      Haze{0.0, 0}
     case True{}:
-      +sg = Sky.side(True{}, ly)
-      +up = (sg * ly : F32)
-      +a = (0.008 * k * lit(prof, left(d)) * phase((sg * (dx * lx + dy * ly + dz * lz) : F32))
-        * F32.clamp((up * 10.0 : F32), 0.0, 1.0) * (2.5 - 1.5 * F32.clamp((up * 2.5 : F32), 0.0, 1.0))
-        * (1.0 - Clouds.gloom(Clouds.weather(ck))) * Sky.strength(True{}, ly) * Bool.pick(F32, Sky.moonlit(ly), 2.0, 1.0) : F32)
-      +s = Sky.body_colour(ly)
-      Util.rgb(Util.screen((c / 65536 : U32), (a * U32.to_f32((s / 65536 : U32)) / 255.0 : F32)),
-        Util.screen((c / 256 % 256 : U32), (a * U32.to_f32((s / 256 % 256 : U32)) / 255.0 : F32)),
-        Util.screen((c % 256 : U32), (a * U32.to_f32((s % 256 : U32)) / 255.0 : F32)))
+      +up = Sky.up(True{}, ly)
+      Haze{(0.008 * most() * F32.clamp((up * 10.0 : F32), 0.0, 1.0) * (2.5 - 1.5 * F32.clamp((up * 2.5 : F32), 0.0, 1.0))
+        * (1.0 - Clouds.gloom(Clouds.weather(ck))) * Sky.strength(True{}, ly) * Bool.pick(F32, Sky.moonlit(ly), 2.0, 1.0) : F32), Sky.body_colour(ly)}
+
+# the light of a layer
+def of_layer(+prof: U32, +l: U32) -> F32:
+  (U32.to_f32((U32.shrn(l, 8n) .&. 255 : U32)) * lit(prof, (U32.to_f32((l .&. 255 : U32)) / 255.0 : F32)) / 255.0 : F32)
+
+# the haze's light over the colour c of a pixel
+def over(h: Haze, +prof: U32, +air: U32, +c: U32) -> U32:
+  Haze{glow, +s} = h
+  +a = (glow * (of_layer(prof, air) + of_layer(prof, U32.shrn(air, 16n))) / 255.0 : F32)
+  Util.rgb(Util.screen((c / 65536 : U32), (a * U32.to_f32((s / 65536 : U32)) : F32)),
+    Util.screen((c / 256 % 256 : U32), (a * U32.to_f32((s / 256 % 256 : U32)) : F32)),
+    Util.screen((c % 256 : U32), (a * U32.to_f32((s % 256 : U32)) : F32)))
 
 # the look is on while the sun or the moon is up, and not for the
 # profile's counts
 def on(+fl: U32, +base: U32, +ly: F32) -> Bool:
   Util.on(base, 1073741824) && Bool.not(Util.on(fl, 96)) && (Sky.up(Sky.moon_on(fl), ly) > 0.0 : F32)
-
-def over(on: Bool, +prof: U32, +d: F32, +k: F32, +ck: U32, +dx: F32, +dy: F32, +dz: F32,
-         +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & U32:
-  (w, +c) = r
-  (w, glowed(on, c, prof, d, k, ck, dx, dy, dz, lx, ly, lz))
 
 # how far a ray the window's walk let go on crosses the haze: to the
 # clouds, or as far as the points reach

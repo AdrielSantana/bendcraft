@@ -33,7 +33,7 @@ the rest are checked on the exact values the game uses. For example:
 
 The AI writes; the compiler proves. What the checker cannot decide, the
 float physics (a player never inside a block, a jump that lands) and the
-water's volume through the flow, is checked by windowless tests, 261 of
+water's volume through the flow, is checked by windowless tests, 262 of
 them.
 
 ## What is in it

@@ -54,6 +54,11 @@ def shafts_fin(r: Array<U32> & U32) -> U32:
 
 # the shafts along the ray from an eye at y 20 of the world w straight
 # ahead, level, under the fixed sun, the clouds' shadows off
+# a pixel towards the body in the morning's haze, tr of it showing what its
+# ray met at d, the rest blades
+def hazed(+ly: F32, +prof: U32, +tr: F32, +d: F32, +blades: F32) -> U32:
+  Shafts.over(Shafts.haze(True{}, Day.morning(), ly), prof, Shafts.air(1.0, tr, d, blades), 123456)
+
 def shafts_in(w: Array<U32>) -> U32:
   shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
@@ -357,11 +362,13 @@ def main() -> IO(Unit):
       && Lib.near(Shafts.lit(4026531840, Shafts.left(200.0)), (24.0 * (Shafts.left(Shafts.edge(7)) - Shafts.left(Shafts.edge(8))) : F32), 0.001)
       && (Shafts.lit(4294967295, Shafts.left(10.0)) < Shafts.lit(4294967295, Shafts.left(50.0)) : F32),
       "the shafts' light grows with the haze the eye looks through, and none shines where the sun reaches none of it")
-    Lib.expect(U32.is_eq(Shafts.glowed(False{}, 123456, 4294967295, 50.0, 1.0, Day.morning(), 0.48, 0.8, 0.36, 0.48, 0.8, 0.36), 123456)
-      && U32.is_eq(Shafts.glowed(True{}, 123456, 0, 50.0, 1.0, Day.morning(), 0.48, 0.8, 0.36, 0.48, 0.8, 0.36), 123456)
-      && (Shafts.glowed(True{}, 123456, 4294967295, 50.0, 1.0, Day.morning(), 0.48, 0.8, 0.36, 0.48, 0.8, 0.36) > 123456 : U32),
+    Lib.expect(U32.is_eq(Shafts.over(Shafts.haze(False{}, Day.morning(), 0.8), 4294967295, Shafts.air(1.0, 1.0, 50.0, 50.0), 123456), 123456)
+      && U32.is_eq(hazed(0.8, 0, 1.0, 50.0, 50.0), 123456) && (hazed(0.8, 4294967295, 1.0, 50.0, 50.0) > 123456 : U32),
       "the shafts leave a pixel as it was when off or when the haze before it is in the shade, and brighten it towards the sun")
-    Lib.expect((Shafts.glowed(True{}, 123456, 4294967295, 50.0, 1.0, Day.morning(), (0.0 - 0.48 : F32), 0.8, (0.0 - 0.36 : F32), 0.48, (0.0 - 0.8 : F32), 0.36) > 123456 : U32)
+    Lib.expect(U32.is_eq(hazed(0.8, 4294967295, 0.0, 50.0, 10.0), hazed(0.8, 4294967295, 1.0, 10.0, 50.0))
+      && (hazed(0.8, 4294967295, 0.5, 50.0, 1.0) < hazed(0.8, 4294967295, 1.0, 50.0, 1.0) : U32),
+      "what the ray met and the blades before it take the haze's light each to its own distance, by their share of the pixel")
+    Lib.expect((hazed((0.0 - 0.8 : F32), 4294967295, 1.0, 50.0, 50.0) > 123456 : U32)
       && Shafts.on(1073741824, 1073741824, (0.0 - 0.8 : F32)) && Bool.not(Shafts.on(0, 1073741824, (0.0 - 0.8 : F32))),
       "under the moon the haze glows towards it, and with the moon's look off the shafts are off at night")
     Lib.expect(U32.is_eq(shafts_in([0 : U32^20n]), 4294967295) && U32.is_eq(shafts_in([33554432 : U32^20n]), 4278190080),
