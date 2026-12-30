@@ -88,7 +88,7 @@ past the window a tower someone built shows as the ground under it.
 corner, position, look, chosen block, day clock and nine counts on its
 first line, then one line per edited column: its key and its fourteen
 words. The game loads it at start, if it is there, and writes it on `P`
-and on quit, after that tick's edits; the untouched columns are never
+and on quit, after that frame's edits; the untouched columns are never
 stored, they come back from the noise; a line that does not fit the
 format is skipped.
 
@@ -438,12 +438,23 @@ hand's.
 
 ## The player
 
+**Sixty steps a second.** The player moves by steps, a sixtieth of a
+second each on the machine's clock, however many frames are drawn: a
+frame takes the steps that ended since the one before (`Day.due`), none
+or several, and a second's walk ends at the same place at 20 frames a
+second or 1000 (`test/day.bend`). Walking is 4.8 blocks a second,
+swimming half of it. It is drawn a part of the way through
+the last step (`Player.between`), so a 120 Hz screen moves on every frame,
+a step behind; the mouse turns the camera at once. Six steps a frame at
+most: under ten frames a second the player slows down. The day and the
+water keep the same clock by its milliseconds (`Player.advance`).
+
 **Moving.** The player is 1.8 blocks tall with the eye at 1.6. Walking
 tests the feet and the head per axis and stops at walls; gravity pulls,
 landing snaps the feet onto the block, space pushes off it. In water at
 the waist the player swims (`Player.step_swim`, `World.wet_at`): the
 water's lift nearly balances gravity, so they sink at a fiftieth of a
-block a tick and drag; space swims up, to a bob at the surface with the
+block a step and drag; space swims up, to a bob at the surface with the
 eye eight tenths over it; a stroke is half a step; and a wall met swimming
 is a bank: the player pushes off it as off the ground, a push the water
 holds down until the waist is out, where it carries them over the bank.
@@ -453,7 +464,7 @@ reads the cell's actual type and credits that slot; a placement debits
 the chosen slot. Spending from zero, occupied cells and a placement
 anywhere through the player's height are refused without changing either
 side, and a block is never placed on the player. A break and a place in
-the same tick run in that order, so the new item may fund the placement.
+the same step run in that order, so the new item may fund the placement.
 The counts stay on the host: the HUD gets four seven-bit numbers in
 `Cam.sel` and four in `Cam.items`, each capped at 100, shown as `99+`.
 The hotbar shows the eight blocks, the bucket and the torch, frames the
@@ -461,11 +472,11 @@ chosen one, and writes each block's count under its swatch and the full
 cells the bucket holds under its own.
 
 **The frame's time.** `F` puts a readout in the frame's corner:
-`16.4 MS  60 FPS`. The first number is the `!` alone, the render, as the
-bench times it; the second is the frames that reached the screen, which
+`16.4 MS  60 FPS`. The first number is the game's work for a frame, the
+steps and the render, nearly all of it the `!`; the second is the frames that reached the screen, which
 the display's rate caps, so a render of 5 ms still reads 60 or 120.
 `main.bend` runs the window's loop itself, in `App.run`'s shape, to read
-the clock on each side of the view and not around the wait for the
+the clock before the steps and after the view and not around the wait for the
 screen; twice a second it publishes the mean since, in a word of its own
 (`Cam.stat`). The HUD draws it with glyphs of 3 × 5 picked by divisions
 and masks (no table, no variable shift).
@@ -492,7 +503,7 @@ the game uses.
 | water | generation, displacement and banks; a cell's amount is a byte whose writes read back and whose mask follows; one transfer of the flow; the bucket moves water and never makes it; a solid placed in water shoves it up | 50 |
 | water's looks | the surface's packed bits for every step count and face; the ripples' period; each look has its own bit and is on by default | 16 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
-| the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn | 5 |
+| the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
 | the readout, the keys, the wheel | the numbers read back and stop at their room; an unknown key sets no bit; the wheel goes around the ten slots | 6 |
 
@@ -586,15 +597,15 @@ does not find a later one's yet.
 ## Layout
 
 ```
-main.bend           the window's loop, the elapsed time, the view, the tick
+main.bend           the window's loop, the elapsed time, the steps due, the view
 src/frame.bend      the frame's tree, its one `!` and the game's view: all that relies on @unsafe
 src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a tile's shafts
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
-src/player.bend     Game, events, picking, physics, the tick
+src/player.bend     Game, events, picking, physics, the step, where a frame sees the player
 src/flow.bend       the water's flow: marked cells stepped bottom up
 src/water.bend      wet intervals, tint, fog, Fresnel, reflected sky, ripples, the rain's rings, the mirror, the caustic
 src/sky.bend        the sky's gradient, sun, glow and halo, stars, moon, fogs, the light's colour
-src/day.bend        the integer day and the sun's direction, the day run by keys
+src/day.bend        the integer day and the sun's direction, the day run by keys, the steps due
 src/clouds.bend     the clouds' coverage and map, their march, their shadow, the weather
 src/rain.bend       the rain's drops in the world
 src/wet.bend        how wet the world is, the puddles, their rings, the sheen
@@ -604,7 +615,7 @@ src/lens.bend       the sun in the camera: the glare and the flare
 src/shafts.bend     the sun's light in the haze, from a tile's shafts
 src/torch.bend      the torch in the hand and as a block, its light's fall, the day's fade
 src/inventory.bend  natural counts, conserved transfers, the HUD's packed counts
-src/save.bend       the save file, and the tick that writes it
+src/save.bend       the save file, and the keys that write it
 src/util.bend       conversions, bit tests, smoothstep, a colour mixed, dimmed or lit
 LAWS.bend           the rules the checker proves; PROOF.bend closes them
 test/lib.bend       what every windowless test needs: expect, ticks, one event, say

@@ -590,3 +590,12 @@ law a_word_of_torches_is_all_fourteen:
 
 law no_torch_no_light:
   {World.lit_byte(8n, 0, 0, 0) == 0 : U32}
+
+# --- the steps a second ----------------------------------------------------
+# The player moves by steps, sixty a second of the clock whatever the frames.
+
+law a_second_is_sixty_steps:
+  {Day.tick_of(1000n) == 60n : Nat}
+
+law a_long_frame_takes_six_steps:
+  {(Day.due(0n, 100n), Day.due(0n, 1000n)) == (6n, 6n) : Nat & Nat}

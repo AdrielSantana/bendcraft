@@ -16,6 +16,20 @@ def run(+t: U32, +ms: U32, +fast: Bool, +back: Bool) -> U32:
 
 def morning() -> U32: 154747
 
+# the player's steps run at sixty a second of the clock on the wall (ms),
+# whatever the frames a second: the steps due between two frames are the
+# sixtieths that ended between them, at most six, so that a game slower than
+# ten frames a second slows down in place of falling ever further behind
+def tick_of(t: Nat) -> Nat:
+  Nat.div(Nat.mul(t, 3n), 50n)
+
+def due(last: Nat, now: Nat) -> Nat:
+  Nat.min(Nat.sub(tick_of(now), tick_of(last)), 6n)
+
+# how far into the next step a frame is, 0 to 1
+def phase_of(t: Nat) -> F32:
+  (U32.to_f32(U32.from_nat(Nat.mod(Nat.mul(t, 3n), 50n))) / 50.0 : F32)
+
 def angle(t: U32) -> F32:
   (U32.to_f32(phase(t)) * (6.2831853 / 1048576.0) : F32)
 

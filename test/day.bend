@@ -69,6 +69,32 @@ def fixture(t: U32) -> Player.Game:
   Player.G{World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}},
     64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), t, Inventory.empty()}
 
+# the game after n frames of `ms` each from the clock's `t`, as main.bend
+# steps it: the steps due, and where the player stood before the last
+def framed(n: Nat, +ms: Nat, +t: Nat, r: Player.Spot & Player.Game) -> Player.Spot & Player.Game:
+  match n:
+    case 0n:
+      r
+    case 1n+m:
+      (from, g) = r
+      +now = (t + ms : Nat)
+      framed(m, ms, now, Player.steps(Day.due(t, now), from, g))
+
+# where a walk of a second ends, W held, as the save writes it
+def told(r: Player.Spot & Player.Game) -> Player.Game & String:
+  (from, g) = r
+  Save.text(g)
+
+def ended(r: Player.Game & String) -> String:
+  (g, s) = r
+  s
+
+def walked(n: Nat, ms: Nat) -> String:
+  ended(told(framed(n, ms, 0n, (Player.Spot{64.5, 30.0, 64.5}, Player.on_key(fixture(0), 119, True{})))))
+
+def same_walk(n: Nat, ms: Nat) -> Bool:
+  String.eq(walked(n, ms), walked(1000n, 1n))
+
 def shown(r: Array<U32> & U32) -> U32:
   (w, c) = r
   c
@@ -352,6 +378,8 @@ def main() -> IO(Unit):
       && U32.is_eq(clock(Player.advance(fixture(1048575), 2)), 1048577), "the sun wraps to dawn and the clock counts the day")
     Lib.expect(U32.is_eq(clock(Player.advance(Player.advance(fixture(1234), 16), 17)),
                      clock(Player.advance(fixture(1234), 33))), "frame rate independent clock")
+    Lib.expect(same_walk(50n, 20n) && same_walk(40n, 25n) && same_walk(20n, 50n) && same_walk(125n, 8n),
+      "a second's walk ends at the same place at 20, 40, 50, 125 and 1000 frames a second")
     Lib.expect(U32.is_eq(clock(Player.advance(Player.on_key(fixture(1000), 104, True{}), 16)), 2024)
       && U32.is_eq(clock(Player.advance(Player.on_key(fixture(5000), 71, True{}), 16)), 3976)
       && U32.is_eq(clock(Player.advance(Player.on_key(Player.on_key(fixture(1000), 104, True{}), 104, False{}), 16)), 1016),

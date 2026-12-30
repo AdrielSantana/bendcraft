@@ -26,7 +26,8 @@ def res_of(+rw: U32, +rh: U32) -> U32:
 def res512() -> U32:
   res_of(512, 512)
 
-# Time advances at the IO edge; a physics step has no wall-clock dependency.
+# Time advances at the IO edge: main.bend reads the clock, advances the day
+# by it here and takes the steps it owes (steps, Day.due).
 # The water flows on the same clock (Flow.advance), at its own pace when
 # H or G runs the day (Day.run).
 def advance(g: Game, +ms: U32) -> Game:
@@ -91,11 +92,11 @@ def on_look(g: Game, dx: F32, dy: F32) -> Game:
   G{w, px, py, pz, (yaw + 0.0045 * dx : F32), F32.clamp((pit - 0.0045 * dy : F32), (0.0 - 1.45 : F32), 1.45),
     vy, held, edge, sel, res, clock, bag}
 
-# the keys of the mask that went down in the events just fed (main.bend asks
-# for its two switches, F and T, before the tick clears the edges)
-def pressed(g: Game, bits: U32) -> Game & U32:
+# takes the keys of the mask that went down since it was last asked: a frame
+# may take no step, which clears the rest (main.bend's switches, F and T)
+def pressed(g: Game, +bits: U32) -> Game & U32:
   G{w, px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag} = g
-  (G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, (edge .&. bits : U32))
+  (G{w, px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(bits) : U32), sel, res, clock, bag}, (edge .&. bits : U32))
 
 def quit_now(g: Game) -> Game:
   G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
@@ -367,7 +368,7 @@ def step_swim(+px: F32, +py: F32, +pz: F32, yaw: F32, pit: F32, +vy: F32, +held:
   +cy = F32.cos(nyaw)
   +fw = ax2(held, 4, 1)
   +st = ax2(held, 2, 8)
-  +stride = Bool.pick(F32, swim, 0.08, 0.16)
+  +stride = Bool.pick(F32, swim, 0.04, 0.08)
   +tx = (px + stride * (fw * sy + st * cy) : F32)
   +tz = (pz + stride * (fw * cy - st * sy) : F32)
   +vy1 = Bool.pick(F32, swim,
@@ -378,6 +379,40 @@ def step_swim(+px: F32, +py: F32, +pz: F32, yaw: F32, pit: F32, +vy: F32, +held:
 def step(g: Game) -> Game:
   G{w, +px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
   step_swim(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, World.wet_at(w, px, (py - 0.8 : F32), pz))
+
+# where the player stands, or stood
+type Spot is Data:
+  Spot{x: F32, y: F32, z: F32}
+
+# n steps, and where the player stood before the last of them
+def steps(n: Nat, from: Spot, g: Game) -> Spot & Game:
+  match n:
+    case 0n:
+      (from, g)
+    case 1n+m:
+      G{w, +px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+      steps(m, Spot{px, py, pz}, step(G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}))
+
+# x or z a part `a` of the way from the last step's start to its end; a step
+# is under half a block, and one that crossed into the next column took the
+# window along, a whole block back
+def along(+from: F32, +to: F32, +a: F32) -> F32:
+  +d = (to - from : F32)
+  (to - (1.0 - a) * (d - F32.floor((d + 0.5 : F32))) : F32)
+
+def between(from: Spot, to: Spot, +a: F32) -> Spot:
+  Spot{x, +y, z} = from
+  Spot{tx, +ty, tz} = to
+  Spot{along(x, tx, a), (ty - (1.0 - a) * (ty - y) : F32), along(z, tz, a)}
+
+def spot(g: Game) -> Game & Spot:
+  G{w, +px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  (G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, Spot{px, py, pz})
+
+def put(g: Game, at: Spot) -> Game:
+  G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Spot{x, y, z} = at
+  G{w, x, y, z, yaw, pit, vy, held, edge, sel, res, clock, bag}
 
 # the world's corner starts far from zero, so walking west never wraps it
 def start_at(+res: U32) -> Game:

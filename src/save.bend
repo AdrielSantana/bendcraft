@@ -193,7 +193,7 @@ def load_from(path: String, +res: U32) -> IO(Player.Game):
 def load(+res: U32) -> IO(Player.Game):
   load_from("bendcraft.save", res)
 
-# --- the tick with the file: P saves, quitting saves ------------------------
+# --- the file after the steps: P saves, quitting saves ----------------------
 
 def after_save(quit: Bool, g: Player.Game) -> IO(Maybe<Player.Game>):
   match quit:
@@ -212,10 +212,7 @@ def alive_go(act: Bool, +quit: Bool, path: String, g: Player.Game) -> IO(Maybe<P
 def alive_at(path: String, g: Player.Game) -> IO(Maybe<Player.Game>):
   Player.G{w, px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag} = g
   +quit = Util.on(edge, 4096)
-  alive_go(quit || Util.on(edge, 256), quit, path, Player.G{w, px, py, pz, yaw, pit, vy, held, 0, sel, res, clock, bag})
+  alive_go(quit || Util.on(edge, 256), quit, path, Player.G{w, px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(4352) : U32), sel, res, clock, bag})
 
-def tick_to(path: String, evs: List<Event>, g: Player.Game) -> IO(Maybe<Player.Game>):
-  alive_at(path, Player.step(Player.feed(evs, g)))
-
-def tick(evs: List<Event>, g: Player.Game) -> IO(Maybe<Player.Game>):
-  tick_to("bendcraft.save", evs, g)
+def alive(g: Player.Game) -> IO(Maybe<Player.Game>):
+  alive_at("bendcraft.save", g)

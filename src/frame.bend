@@ -135,3 +135,12 @@ def view(g: Player.Game) -> Player.Game & Image:
 # the game's frame with the readout in its corner; zeros hide it
 def view_stat(g: Player.Game, +ms10: U32, +fps: U32) -> Player.Game & Image:
   view_more(g, Render.looks(), Render.stat_of(ms10, fps), Render.looks_base())
+
+def back(at: Player.Spot, r: Player.Game & Image) -> Player.Game & Image:
+  (g, img) = r
+  (Player.put(g, at), img)
+
+# the same, seen a part `a` of the way from the last step's start to its end
+def view_between(from: Player.Spot, +a: F32, +ms10: U32, +fps: U32, r: Player.Game & Player.Spot) -> Player.Game & Image:
+  (g, +at) = r
+  back(at, view_stat(Player.put(g, Player.between(from, at, a)), ms10, fps))

@@ -404,3 +404,7 @@ def Laws.cell_reads_back(x, y, z, hx, hy, hz):
   %cell_y(x, y, z, nx, ny, nz) : {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (World.ix_x(World.pk_u(x, y, z)), (_, z)) : U32 & (U32 & U32)}
   %cell_z(x, y, z, nx, ny, nz) : {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), _)) : U32 & (U32 & U32)}
   {==}
+
+def Laws.a_second_is_sixty_steps(): {==}
+
+def Laws.a_long_frame_takes_six_steps(): {==}

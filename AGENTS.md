@@ -80,7 +80,8 @@ registers to every lane. The world is one `Array<U32>` every ray reads by
 index. Sparse edits live in a `Map` on the host. There are no handles
 into GPU memory and no copies to manage: one heap is shared by the CPU
 and the GPU.
-- **State is threaded, effects sit at the edge.** `tick : events -> Game -> IO(Maybe<Game>)`; the step, the physics, the picking and the view are
+- **State is threaded, effects sit at the edge.** `main.bend` reads the
+clock, the events and the file; the step, the physics, the picking and the view are
 pure. That is why the whole game runs in tests with no window. A loop is
 a recursion with fuel (a `Nat`), and a tail call compiles to a real loop.
 - **No new effects to get around the language.** `bend guide effects`
@@ -107,7 +108,7 @@ make profile    # what each look costs, at four sizes
 - **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `54fe688ea6f4e89951ef8bd167036ffd` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
-digest. `bend test/physics.bend | md5` is `0067cc16ea75...`; same rule.
+digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
 - **The frame's time.** Compare two builds by alternated runs and their
 fastest frames, swapping the order every round (the build that runs
 second reads slower on a busy machine), never by one run: the small sizes read twice as slow on a
@@ -270,7 +271,7 @@ count).
 - The key mask in `Player` (`kmask`): 1 2 4 8 WASD, 16..128 arrows, 256 P,
 512 F, 1024 2048 J L, 4096 Esc, 8192 space, 16384 32768 G H (the day run
 back and fast, `Day.run`), 65536 T; F's and T's bits are also main.bend's
-switches (`Stat.on`: the readout, full screen); C turns the weather on its press
+switches (`Run.on`: the readout, full screen); C turns the weather on its press
 (`Wet.turn_key`).
 - The world: a ring of 128x128 columns in the low 2^18 words of one
 `Array<U32>` of 2^20, sixteen words a column (solid mask, four type words, water mask, eight
@@ -391,8 +392,13 @@ solid placed on water shoves its amount up the column (`World.shove`,
 from `World.edit`; `World.probe` is the flow's probe, moved here; the
 edit block sits at the end of world.bend since defs come before use);
 no room under a ceiling counts in `gone`.
-- `main.bend` runs the window's loop itself (not `App.run`), with a `Stat`
-beside the `Game`; `Save.tick` is the game's tick.
+- `main.bend` runs the window's loop itself (not `App.run`), with a `Run`
+beside the `Game`. The player moves by steps, sixty a second of the clock
+whatever the frames (`Day.due`, `Player.steps`): a speed in
+`src/player.bend` is a step's. A frame may take no step, so an edge waits
+in `Game.edge` for the next one, and it is drawn between the last step's
+two ends (`Frame.view_between`), which `Player.between` alone knows: the
+game's own position is always a step's.
 - Bend's shape rules met here: a `match` (or a record or pair open) must
 be the first thing in a def's body, on a parameter; a value computed in
 the body gets its own def to be matched. A recursive def descends on
