@@ -299,7 +299,7 @@ blocks and denser near the eye, are tested against the sun
 (`Render.corner`): the clouds' shadow at each, and within the window a
 glance over 15 cells towards it, through the leaves' gaps in the wind. A
 pixel weighs its tile's corners by its place and sums the haze it looks
-through to what it met, the far dimmed by the near (`Shafts.depth`), where
+through to what it met, the far dimmed by the near (`Shafts.lit`), where
 the sun reaches it. That light is laid on in the sun's colour, most
 towards the sun, thicker as it sets, veiled by a heavy sky, and over the
 meadow's blades where they stand before it: at sunset the far trees stand
@@ -534,7 +534,7 @@ the game uses.
 | water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
-| the screen | the frame's pixels and corners lie past the light's plane, and the array holds them | 2 |
+| the screen | the frame's pixels and corners lie past the light's plane, and the array holds them; a pixel's shafts are its tile's corners by its place | 3 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with the block under it and with water; its cell holds light 14 and a column with none holds no light | 8 |
 | the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere; an unknown key sets no bit; the wheel goes around the ten slots | 7 |
 

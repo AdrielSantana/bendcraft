@@ -26,35 +26,39 @@ def at(+i: U32) -> F32:
 type Beams is Data:
   Beams{tl: U32, tr: U32, bl: U32, br: U32}
 
-def nib(+x: U32) -> F32: U32.to_f32((x % 16 : U32))
+# The points of four corners weighed in sixteenths, a byte a point, so four
+# points a word: a byte holds the 15 * 16 a full point comes to and the 8
+# that rounds it to the nearest
+def weighed(+tl: U32, +tr: U32, +bl: U32, +br: U32, +fx: U32, +fy: U32) -> U32:
+  (U32.shrn(((tl * (4 - fx) + tr * fx) * (4 - fy) + (bl * (4 - fx) + br * fx) * fy + 134744072 : U32), 4n) .&. 252645135 : U32)
 
-# the profile of the pixel (fx, fy) of its tile, in quarters
-def weighed(n: Nat, +tl: U32, +tr: U32, +bl: U32, +br: U32, +fx: F32, +fy: F32, +q: U32, +acc: U32) -> U32:
-  match n:
-    case 0n:
-      acc
-    case 1n+k:
-      +top = (nib(tl) + (nib(tr) - nib(tl)) * fx : F32)
-      +low = (nib(bl) + (nib(br) - nib(bl)) * fx : F32)
-      weighed(k, (tl / 16 : U32), (tr / 16 : U32), (bl / 16 : U32), (br / 16 : U32), fx, fy, (q * 16 : U32),
-        (acc + q * Util.near((top + (low - top) * fy : F32)) : U32))
+# the first, third, fifth and seventh points of a corner
+def half(+c: U32) -> U32: (c .&. 252645135 : U32)
 
-def profile(b: Beams, +fx: F32, +fy: F32) -> U32:
+def other(+c: U32) -> U32: half(U32.shrn(c, 4n))
+
+# the profile of the pixel (fx, fy) of its tile
+def profile(b: Beams, +fx: U32, +fy: U32) -> U32:
   Beams{+tl, +tr, +bl, +br} = b
-  weighed(8n, tl, tr, bl, br, fx, fy, 1, 0)
+  (weighed(half(tl), half(tr), half(bl), half(br), fx, fy) + weighed(other(tl), other(tr), other(bl), other(br), fx, fy) * 16 : U32)
 
-# the haze the eye sees to d, the far dimmed by the near
-def depth(+d: F32) -> F32:
-  (24.0 * (1.0 - F32.exp((0.0 - d / 24.0 : F32))) : F32)
+# the haze the eye sees to d is 24 less 24 times what is left of the light
+# there, the far dimmed by the near
+def left(+d: F32) -> F32:
+  F32.exp((0.0 - d / 24.0 : F32))
 
-# of it, the haze the sun reaches
-def lit(n: Nat, +prof: U32, +d: F32, +i: U32, +s: F32) -> F32:
-  match n:
-    case 0n:
-      s
-    case 1n+k:
-      lit(k, (prof / 16 : U32), d, (i + 1 : U32),
-        (s + nib(prof) / 15.0 * (depth(F32.min(d, edge((i + 1 : U32)))) - depth(F32.min(d, edge(i)))) : F32))
+# the light from the point whose nibble starts at bit k, over the stretch
+# from where a is left to where b is, as much of it as lies before x
+def stretch(+prof: U32, +k: Nat, +x: F32, +a: F32, +b: F32) -> F32:
+  (U32.to_f32((U32.shrn(prof, k) .&. 15 : U32)) * (F32.max(x, a) - F32.max(x, b)) : F32)
+
+# of the haze to where x is left, what the sun reaches: the numbers are
+# left(edge(i))
+def lit(+prof: U32, +x: F32) -> F32:
+  (1.6 * (stretch(prof, 0n, x, 1.0, 0.9394131) + stretch(prof, 4n, x, 0.9394131, 0.7788008)
+    + stretch(prof, 8n, x, 0.7788008, 0.5697828) + stretch(prof, 12n, x, 0.5697828, 0.3678794)
+    + stretch(prof, 16n, x, 0.3678794, 0.2096114) + stretch(prof, 20n, x, 0.2096114, 0.1053992)
+    + stretch(prof, 24n, x, 0.1053992, 0.0467706) + stretch(prof, 28n, x, 0.0467706, 0.0183156)) : F32)
 
 # the haze scatters the sun's light forward: most towards it, some aside
 def phase(+mu: F32) -> F32:
@@ -72,7 +76,7 @@ def glowed(on: Bool, +c: U32, +prof: U32, +d: F32, +k: F32, +ck: U32,
     case True{}:
       +sg = Sky.side(True{}, ly)
       +up = (sg * ly : F32)
-      +a = (0.008 * k * lit(8n, prof, d, 0, 0.0) * phase((sg * (dx * lx + dy * ly + dz * lz) : F32))
+      +a = (0.008 * k * lit(prof, left(d)) * phase((sg * (dx * lx + dy * ly + dz * lz) : F32))
         * F32.clamp((up * 10.0 : F32), 0.0, 1.0) * (2.5 - 1.5 * F32.clamp((up * 2.5 : F32), 0.0, 1.0))
         * (1.0 - Clouds.gloom(Clouds.weather(ck))) * Sky.strength(True{}, ly) * Bool.pick(F32, Sky.moonlit(ly), 2.0, 1.0) : F32)
       +s = Sky.body_colour(ly)

@@ -409,3 +409,5 @@ def Laws.a_second_is_sixty_steps(): {==}
 def Laws.a_long_frame_takes_six_steps(): {==}
 
 def Laws.the_hud_is_solid_or_clear(): {==}
+
+def Laws.a_pixel_weighs_its_tile_s_corners(): {==}

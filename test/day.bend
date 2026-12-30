@@ -25,7 +25,7 @@ def blocked(r: Array<U32> & Bool) -> Bool:
 # the ray must leave it behind.
 def probe(+x: U32, +y: U32, +z: U32, +dx: F32, +dy: F32, +dz: F32) -> Bool:
   w = Array.set(U32, [0 : U32^20n], World.col_at(0, x, z), U32.shln(1, U32.to_nat(y)))
-  blocked(Render.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(23.0, 0, w, 0, 64.5, 10.5, 64.5, dx, dy, dz, 0, 0)))
+  blocked(Render.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(23.0, w, 0, 64.5, 10.5, 64.5, dx, dy, dz, 0, 0)))
 
 def white(t: Sky.Tint) -> Bool:
   Sky.Tint{r, g, b} = t
@@ -352,8 +352,10 @@ def main() -> IO(Unit):
       && U32.is_eq(Lens.through(True{}, 123456, 0.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36), 123456)
       && (Lens.through(True{}, 123456, 1.0, 0.0, 0.0, 0.48, 0.8, 0.36, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.48, 0.8, 0.36) > 123456 : U32),
       "the lens leaves a pixel as it was when off or when the sun is hidden, and brightens one towards a seen sun")
-    Lib.expect(F32.is_eq(Shafts.lit(8n, 0, 50.0, 0, 0.0), 0.0) && Lib.near(Shafts.lit(8n, 4294967295, 50.0, 0, 0.0), Shafts.depth(50.0), 0.001)
-      && (Shafts.lit(8n, 4294967295, 10.0, 0, 0.0) < Shafts.lit(8n, 4294967295, 50.0, 0, 0.0) : F32),
+    Lib.expect(F32.is_eq(Shafts.lit(0, Shafts.left(50.0)), 0.0) && Lib.near(Shafts.lit(4294967295, Shafts.left(50.0)), (24.0 * (1.0 - Shafts.left(50.0)) : F32), 0.001)
+      && Lib.near(Shafts.lit(15, Shafts.left(50.0)), (24.0 * (1.0 - Shafts.left(Shafts.edge(1))) : F32), 0.001)
+      && Lib.near(Shafts.lit(4026531840, Shafts.left(200.0)), (24.0 * (Shafts.left(Shafts.edge(7)) - Shafts.left(Shafts.edge(8))) : F32), 0.001)
+      && (Shafts.lit(4294967295, Shafts.left(10.0)) < Shafts.lit(4294967295, Shafts.left(50.0)) : F32),
       "the shafts' light grows with the haze the eye looks through, and none shines where the sun reaches none of it")
     Lib.expect(U32.is_eq(Shafts.glowed(False{}, 123456, 4294967295, 50.0, 1.0, Day.morning(), 0.48, 0.8, 0.36, 0.48, 0.8, 0.36), 123456)
       && U32.is_eq(Shafts.glowed(True{}, 123456, 0, 50.0, 1.0, Day.morning(), 0.48, 0.8, 0.36, 0.48, 0.8, 0.36), 123456)

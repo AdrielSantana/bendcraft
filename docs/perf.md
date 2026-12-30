@@ -193,6 +193,16 @@ grass's three walks of up to 64.
     by it, since a shift by a variable was a loop until 2.0.40; now the
     host's reads serve both. The picture the same: 7.45 → 7.28 ms at
     735×462, 21.7 → 21.2 at 1470×924.
+- **37. The shafts' sums in words** — kept (2026-12-30). A pixel weighed its
+    tile's four corners a nibble at a time, 32 of them made floats, and then
+    took sixteen exponentials for the haze its light crosses, once at its
+    hit and once at its blades. The weights are sixteenths, so four points
+    fit a word as bytes and two sums do it (`Shafts.profile`); of the
+    exponentials all but one are constants (`Shafts.lit`). A point of a
+    corner's ray that stands in a block or over the world's top walks no
+    glance. Five and four alternated rounds, the mean of eight views:
+    7.27 → 7.09 ms at 735×462, 21.8 → 21.3 at 1470×924; a dozen pixels a
+    level off.
 
 ## Fewer steps
 

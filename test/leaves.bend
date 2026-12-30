@@ -31,8 +31,12 @@ def up_ray(+u: F32, +v: F32, +leafy: Bool, +wind: U32) -> F32:
 
 # whether a glance along the same way meets the leaf block, with no stone
 # over it, and what the walk's distance says of it
+def closed(r: Array<U32> & Bool) -> U32:
+  (w, shut) = r
+  Bool.pick(U32, shut, 1, 0)
+
 def shut_glance(+u: F32, +v: F32, +open: U32, +wind: U32) -> U32:
-  word(Render.run_glance(23.0, 0, ring_of(leaf()), 0, (64.0 + u : F32), 8.5, (64.0 + v : F32), 0.0, 1.0, 0.0, open, wind))
+  closed(Render.run_glance(23.0, ring_of(leaf()), 0, (64.0 + u : F32), 8.5, (64.0 + v : F32), 0.0, 1.0, 0.0, open, wind))
 
 def shut(+t: F32) -> U32: Bool.pick(U32, (t < 2.0 : F32), 1, 0)
 
@@ -84,5 +88,5 @@ def main() -> IO(Unit):
     Lib.expect(swayed(blown(64n, 0, 154747, 0, True{})),
       "the wind moves a leaf block's open texels, the same for the eye's walk and its glance")
     Lib.expect(U32.is_eq(shut_glance(0.3, 0.7, 100, 154747), 0)
-      && U32.is_eq(word(Render.run_glance(23.0, 0, ring(), 0, 64.3, 8.5, 64.7, 0.0, 1.0, 0.0, 100, 154747)), 1),
+      && U32.is_eq(closed(Render.run_glance(23.0, ring(), 0, 64.3, 8.5, 64.7, 0.0, 1.0, 0.0, 100, 154747)), 1),
       "a glance through every texel passes the leaf block and stops at the stone")

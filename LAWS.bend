@@ -17,6 +17,7 @@ import ./src/flow.bend as Flow
 import ./src/meadow.bend as Meadow
 import ./src/hud.bend as Hud
 import ./src/screen.bend as Screen
+import ./src/shafts.bend as Shafts
 
 # --- a cell as one word: (lx * 32 + y) * 128 + lz, and back ---------------
 # The pick's and the light's rounds'. The checker computes integers, not
@@ -606,6 +607,19 @@ law a_word_of_torches_is_all_fourteen:
 
 law no_torch_no_light:
   {World.lit_byte(8n, 0, 0, 0) == 0 : U32}
+
+# --- the shafts: a pixel among its tile's corners --------------------------
+# Four corners alike are the pixel's own profile wherever it stands among
+# them, the full points too, and a quarter of a full one rounds to 4 of 15.
+
+def like_corners(n: Nat, +i: U32, +c: U32) -> Bool:
+  match n:
+    case 0n: True{}
+    case 1n+k:
+      U32.is_eq(Shafts.profile(Shafts.Beams{c, c, c, c}, (i % 4 : U32), (i / 4 : U32)), c) && like_corners(k, (i + 1 : U32), c)
+
+law a_pixel_weighs_its_tile_s_corners:
+  {(like_corners(16n, 0, 4294967295), like_corners(16n, 0, 19088743), Shafts.profile(Shafts.Beams{0, 4294967295, 0, 0}, 1, 0)) == (True{}, True{}, 1145324612) : Bool & Bool & U32}
 
 # --- the HUD's image: solid where it draws, clear where the scene shows ----
 
