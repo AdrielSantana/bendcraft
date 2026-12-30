@@ -165,6 +165,17 @@ grass's three walks of up to 64.
     walk on the old frame, and 1.4 under it with both words read every step.
     Points of the shafts inside a leaf block may read the other way: up to
     0.5% of the pixels move by a level.
+- **32. A lean walk for the eye** — kept (2026-12-30). The walk's state lost
+    the cell's three floats, its axis as a float and the count of steps:
+    the column's place in the ring and how far the window's sides are ride
+    in one word that a step moves by one sum (`Render.place`), and the
+    height is the mask's own bit, 0 once the walk is over. The column's
+    words, all in one line of memory, are read every step, with no match on
+    whether they changed. Five alternated rounds, the mean of eight views:
+    7.95 → 7.54 ms at 735×462, 22.8 → 21.2 at 1470×924, the lake in the rain
+    11.2 → 10.4 and 34.3 → 31.3; the picture the same but for four pixels.
+    On the old frame, where lanes left a loop apart, the exit at the hit
+    lost 2 ms with the old state and gained with this one.
 
 ## Fewer steps
 
@@ -184,14 +195,16 @@ grass's three walks of up to 64.
     stops once the ray sees 5% through the blades; at 20%: the meadow 54.8
     → 53.4 ms at 1470×796 and 16.4 → 15.6 at 735×398, the others within
     the noise, and a meadow a little more see-through.
-- **6. A column's top for the near DDA and the shadows.** A ray above a
-   column's highest block crosses it without its y steps, so fewer fixed
-   steps reach as far. The solid mask holds the top; finding it cheaply is
-   the question (no free word in a column).
-- **7. A tile's beam.** The 4×4 tile's corner rays bound where its pixels
-   can first meet a block (Laine and Karras's beam optimisation); each
-   pixel starts there. Needs a conservative bound, or thin things between
-   the corners are missed.
+- **6. A column's top for the near DDA, and 7. a tile's beam** (Laine and
+   Karras) — not built: there is too little left to win (2026-12-30).
+   The eye's whole walk (32) is 0.9 ms of a frame at 735×462: the rays
+   alone read 3.11 ms with 60 steps, 2.70 with 24, 2.35 with 8 and 2.19
+   with one. A beam is a walk of its own and must keep the water and the
+   grass's rim the rays pass before it.
+- **33. Fewer near steps, the far walk taking over sooner** — worth
+   nothing (2026-12-30): 45 steps in place of 60 gained 0.1 ms and moved 8%
+   of the start's pixels, some by a hundred levels, since the far map knows
+   no edit, no grass and no hole in the leaves.
 
 ## Fewer rays
 

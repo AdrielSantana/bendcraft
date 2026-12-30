@@ -32,16 +32,8 @@ def probe_w(~wet: Bool, +axis: U32, +pos: Bool, +under: Bool, +blocked: Bool, w:
     Bool.pick(F32, wet && Bool.not(under) && Bool.not(blocked), 2.5, 0.0),
     Bool.pick(F32, blocked, 0.0, (yes * Bool.pick(F32, under, 0.5, 1.0) : F32)),
     Bool.pick(F32, blocked || under, 1.5, 4.5),
-    Render.dda(~wet, ~wet, 60n, True{}, 0, x, y, z, sign, sign, sign,
-      Bool.pick(F32, U32.is_eq(axis, 0), 0.5, 50000.0),
-      Bool.pick(F32, U32.is_eq(axis, 1), 0.5, 50000.0),
-      Bool.pick(F32, U32.is_eq(axis, 2), 0.5, 50000.0),
-      Bool.pick(F32, U32.is_eq(axis, 0), 1.0, 100000.0),
-      Bool.pick(F32, U32.is_eq(axis, 1), 1.0, 100000.0),
-      Bool.pick(F32, U32.is_eq(axis, 2), 1.0, 100000.0), 1.0, 1.0, 1.0, False{}, 0,
-      1.0, 0, 0.0, (0.0 - 1.0 : F32), 0.0, 0, U32.shln(1, F32.to_nat(y)), Water.Trace{0.0, 0.0},
-      Render.column_words(~wet, ~wet, ring, World.col_at(0, Util.f2u(x), Util.f2u(z)), U32.shln(1, F32.to_nat(y)), Util.f2u(y), sign,
-        Bool.pick(F32, U32.is_eq(axis, 1), 0.5, 50000.0), Bool.pick(F32, U32.is_eq(axis, 1), 1.0, 100000.0))))
+    Render.walk_from(~wet, ~wet, 60n, ring, 0, 0, 0, (x + 0.5 : F32), (y + 0.5 : F32), (z + 0.5 : F32),
+      Bool.pick(F32, U32.is_eq(axis, 0), sign, 0.0), Bool.pick(F32, U32.is_eq(axis, 1), sign, 0.0), Bool.pick(F32, U32.is_eq(axis, 2), sign, 0.0), 0.0))
 
 def probe(~wet: Bool, +axis: U32, +pos: Bool, under: Bool, +blocked: Bool) -> Bool:
   +offset = Bool.pick(U32, blocked, 1, 2)
@@ -147,21 +139,10 @@ def trace_of(r: Array<U32> & Render.Ray) -> Render.Ray:
 
 def partial_trace_w(+level: Bool, +x: F32, +y: F32, +z: F32, +axis: U32, w: World.World) -> Render.Ray:
   World.W{ring, meta} = w
-  +vy = F32.floor(y)
-  +move_x = Bool.pick(Bool, level, U32.is_eq(axis, 0), True{})
-  +move_y = Bool.pick(Bool, level, U32.is_eq(axis, 1), True{})
-  +move_z = level && U32.is_eq(axis, 2)
-  +ay = Bool.pick(F32, level, 1.0, 0.25)
-  trace_of(Render.dda(~True{}, ~True{}, 60n, True{}, 0, F32.floor(x), vy, F32.floor(z), 1.0, (0.0 - 1.0 : F32), 1.0,
-    Bool.pick(F32, move_x, (F32.floor(x) + 1.0 - x : F32), 50000.0),
-    Bool.pick(F32, move_y, ((y - vy) / ay : F32), ((y - vy) / 0.00001 : F32)),
-    Bool.pick(F32, move_z, (F32.floor(z) + 1.0 - z : F32), 50000.0),
-    Bool.pick(F32, move_x, 1.0, 100000.0),
-    Bool.pick(F32, move_y, (1.0 / ay : F32), 100000.0),
-    Bool.pick(F32, move_z, 1.0, 100000.0), 1.0, ay, 1.0, False{}, 0,
-    1.0, 0, 0.0, (0.0 - 1.0 : F32), 0.0, 0, U32.shln(1, F32.to_nat(vy)), Water.Trace{0.0, 0.0},
-    Render.column_words(~True{}, ~True{}, ring, World.col_at(0, Util.f2u(x), Util.f2u(z)), U32.shln(1, F32.to_nat(vy)), Util.f2u(vy), (0.0 - 1.0 : F32),
-      Bool.pick(F32, move_y, ((y - vy) / ay : F32), ((y - vy) / 0.00001 : F32)), Bool.pick(F32, move_y, (1.0 / ay : F32), 100000.0))))
+  trace_of(Render.walk_from(~True{}, ~True{}, 60n, ring, 0, 0, 0, x, y, z,
+    Bool.pick(F32, Bool.not(level) || U32.is_eq(axis, 0), 1.0, 0.0),
+    Bool.pick(F32, level, Bool.pick(F32, U32.is_eq(axis, 1), (0.0 - 1.0 : F32), 0.0), (0.0 - 0.25 : F32)),
+    Bool.pick(F32, level && U32.is_eq(axis, 2), 1.0, 0.0), 0.0))
 
 def partial_trace(+level: Bool, +a: U32, +x: F32, +y: F32, +z: F32, +axis: U32) -> Render.Ray:
   partial_trace_w(level, x, y, z, axis, World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, a))

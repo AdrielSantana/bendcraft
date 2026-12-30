@@ -232,8 +232,7 @@ def Laws.water_placed_shoves_nothing(): {==}
 def Laws.a_break_shoves_nothing(): {==}
 def Laws.water_fog_has_its_own_flag(): {==}
 def Laws.water_fog_is_on_by_default(): {==}
-def Laws.water_surface_packing_reads_back(): {==}
-def Laws.water_top_stays_marked(): {==}
+def Laws.water_top_is_a_bit_of_its_own(): {==}
 def Laws.water_reflection_has_its_own_flag(): {==}
 def Laws.water_fresnel_has_its_own_flag(): {==}
 def Laws.water_surface_looks_are_on_by_default(): {==}

@@ -27,35 +27,35 @@ type Trace is Data:
 # plane, a ray over the water passes, and the reflection, the ripples,
 # Fresnel, the mirror and the caustic happen on the plane. A full cell's
 # plane is its top face, and its segment is what it was, bit for bit.
-# The primary ray uses six bits for its 60-step count. Bit six records
-# entry through the first water top, without widening the DDA state.
-def mark_top(steps: U32, top: Bool) -> U32:
-  (steps .|. Bool.pick(U32, top, 64, 0) : U32)
+# The walk's hit word records entry through the first water top in bit 8.
+def mark_top(c: U32, top: Bool) -> U32:
+  (c .|. Bool.pick(U32, top, 256, 0) : U32)
 
-def top(code: U32) -> Bool: Util.on(code, 256)
-def steps(code: U32) -> U32: (code / 4 % 64 : U32)
+def top(c: U32) -> Bool: Util.on(c, 256)
 
-# the first wet segment's start is a top entry through the cell's top face,
+# the first wet segment's start is a top entry through the cell's top face (fell),
 # through a partial cell's plane, where the segment starts past the face,
 # or through the side of a cell the ray reaches over a neighbour's water
 # (`from_water`): between two planes a unit apart there is a step of a
 # unit, and a ray that crosses it enters the surface, not a wall; a side
 # entry from the air is a wall, the wedge of a stream.
-def crossed_top(on: Bool, wet: Bool, +t: F32, +ws: F32, next: F32, axis: F32, sy: F32, tr: Trace, from_water: Bool, n: U32) -> U32:
+def crossed_top(on: Bool, wet: Bool, +t: F32, +ws: F32, next: F32, fell: Bool, tr: Trace, from_water: Bool, c: U32) -> U32:
   match on:
-    case False{}: n
+    case False{}: c
     case True{}:
       Trace{entry, depth} = tr
-      mark_top(n, wet && (depth <= 0.0 : F32) && (ws > 0.0 : F32) && (next > ws : F32)
-        && ((F32.is_eq(axis, 1.0) && (sy < 0.0 : F32)) || (ws > t : F32) || from_water))
+      mark_top(c, wet && (depth <= 0.0 : F32) && (ws > 0.0 : F32) && (next > ws : F32)
+        && (fell || (ws > t : F32) || from_water))
 
-def crossed(on: Bool, +wet: Bool, +t: F32, +next: F32, tr: Trace) -> Trace:
+def crossed(on: Bool, wet: Bool, +t: F32, +next: F32, tr: Trace) -> Trace:
   match on:
     case False{}: tr
     case True{}:
-      Trace{+entry, +depth} = tr
-      Trace{Bool.pick(F32, wet && (depth <= 0.0 : F32), t, entry),
-        (depth + Bool.pick(F32, wet, F32.max((next - t : F32), 0.0), 0.0) : F32)}
+      match wet:
+        case False{}: tr
+        case True{}:
+          Trace{+entry, +depth} = tr
+          Trace{Bool.pick(F32, (depth <= 0.0 : F32), t, entry), (depth + F32.max((next - t : F32), 0.0) : F32)}
 
 # Depth absorption and the reflected sky take no second world ray.
 def colour(sun_y: F32) -> U32:

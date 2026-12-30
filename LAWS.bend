@@ -438,26 +438,21 @@ law water_fog_has_its_own_flag:
 law water_fog_is_on_by_default:
   {Water.fog_on(Render.looks()) == True{} : Bool}
 
-# Exhaust every legal step count and all four solid-face codes, with and
-# without the packed water-top bit. No floating-point claim is made here.
+# Every hit word the eye's walk can hold, a face's code in bits 0 and 1,
+# whether the ray came wet in bit 9 and a torch in bit 10: the water-top
+# bit reads back, stays once marked, and leaves the rest as it was.
 def surface_code_checks(n: Nat, +i: U32) -> Bool:
   match n:
     case 0n: True{}
     case 1n+k:
-      +count = (i / 4 : U32)
-      +face = (i % 4 : U32)
-      +marked = (Water.mark_top(count, True{}) * 4 + face : U32)
-      +plain = (Water.mark_top(count, False{}) * 4 + face : U32)
-      Water.top(marked) && Bool.not(Water.top(plain))
-        && U32.is_eq(Water.steps(marked), count) && U32.is_eq(Water.steps(plain), count)
-        && U32.is_eq((marked % 4 : U32), face) && U32.is_eq((plain % 4 : U32), face)
+      +code = (i % 4 + i / 4 * 512 : U32)
+      +marked = Water.mark_top(code, True{})
+      Water.top(marked) && Water.top(Water.mark_top(marked, False{})) && U32.is_eq((marked - 256 : U32), code)
+        && U32.is_eq(Water.mark_top(code, False{}), code) && Bool.not(Water.top(code))
         && surface_code_checks(k, (i + 1 : U32))
 
-law water_surface_packing_reads_back:
-  {surface_code_checks(244n, 0) == True{} : Bool}
-
-law water_top_stays_marked:
-  {Water.top((Water.mark_top(Water.mark_top(60, True{}), False{}) * 4 + 3 : U32)) == True{} : Bool}
+law water_top_is_a_bit_of_its_own:
+  {surface_code_checks(16n, 0) == True{} : Bool}
 
 law water_reflection_has_its_own_flag:
   {(Water.reflection_on(16777216), Water.reflection_on(8388608)) == (True{}, False{}) : Bool & Bool}

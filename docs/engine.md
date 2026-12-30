@@ -8,7 +8,7 @@ rules of working here and every word's layout, bit by bit.
 ## The frame
 
 The render is a DDA through the world's window, one ray per pixel, 60
-steps. The loop returns the solid hit and its distance, plus the first
+steps at most. The loop returns the solid hit and its distance, plus the first
 wet entry and the total wet distance. The look is a `match` after the
 walk: a glance toward the sun for shadows, a pixel-art tile of four
 shades per face, ambient occlusion per vertex from the eight cells around
@@ -36,6 +36,12 @@ and gave it back as a leaf of the image: no buffer, but the 32 tiles of a
 group lay up to sixty pixels apart, every tile found its own four corners,
 and the same picture took 17.5 ms where this takes 10.3 (735×462, the mean of
 eight views). [perf.md](perf.md), 20, has the parts.
+
+A ray's walk stops at its hit, over the world's top or at the window's side.
+Its state is small, since the loop carries it at every step: the column's
+slot and what is left to the window's sides in one word a step adds to
+(`Render.place`), the height as the one bit of a mask, and the distances to
+the next sides.
 
 The glance toward the sun, or the moon, steps a column and not a cell
 (`Render.glance`): the light never goes down, so the heights a ray passes
@@ -139,8 +145,8 @@ weather as the sky is, and a glimpse of the clouds (`Clouds.mirrored`).
 Fresnel raises the reflection from about 2% head-on toward a mirror at
 grazing angles, by a cube where Schlick has a fifth power, so the mirror
 shows at the angles a player sees a lake from (14% at 30 degrees, not 5).
-The DDA marks the first entry down through a water top in a spare bit of
-its step counter, so sides and a submerged eye keep absorption alone.
+The DDA marks the first entry down through a water top in a bit of its hit
+word, so sides and a submerged eye keep absorption alone.
 Ripples tilt the surface's normal with value noise on the world's
 lattice, moved by the game's clock and looping every 8192 ms of it, so
 loading columns never drags the pattern; its gradient takes four hashes
@@ -525,7 +531,7 @@ the game uses.
 |---|---|---|
 | the world's words | a cell's word packs and unpacks; a 128×128 window spans the ring's 16384 slots exactly; a break or a place is one bit; a type's nibble reads back without touching its neighbours, the device's read agreeing with the host's; the terrain's layers, trees and lake floors are what they should be; the far map's addresses, columns and sea; the meadow's map reads back; a walk's place is its column's slot, to the window's side | 43 |
 | water | generation, displacement and banks; a cell's amount is a byte whose writes read back and whose mask follows; one transfer of the flow; the bucket moves water and never makes it; a solid placed in water shoves it up | 50 |
-| water's looks | the surface's packed bits for every step count and face; the ripples' period; each look has its own bit and is on by default | 16 |
+| water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
 | the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the HUD's packed counts; save and quit survive the step | 13 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
 | the screen | the frame's pixels and corners lie past the light's plane, and the array holds them | 2 |
@@ -584,8 +590,7 @@ a frame, a few tenths over the game's own, whose looks the compiler knows
 The rays alone are a third of a frame. After them come the walks a look
 adds, since a DDA step costs about the same wherever it happens: the
 shadow's glance, the mirror's 32 steps, the clouds' 16. In the bench's view
-49% of the rays reach a block, and a ray walks 38 steps on the mean, to
-its block or over the world's top; at the lake 77%, and 31. Each later
+49% of the rays reach a block, and at the lake 77%. Each later
 look was measured alone, against the build before it or with its bit off,
 at 1470×796 and, after it, at scale 2 (735×398); since the lanes were dealt
 by neighbours ([perf.md](perf.md), 20) most cost half of that or less:
