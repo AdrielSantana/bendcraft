@@ -134,6 +134,7 @@ publish: page
 
 # the page in headless Chrome: look, walk, break, place, save, come back, hide
 page-test:
+	@mkdir -p build
 	node test/page.mjs site build/page-
 
 .PHONY: mirror run full check test test-native bench limit profile sky clouds water page publish page-test
