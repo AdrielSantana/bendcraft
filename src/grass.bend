@@ -229,14 +229,9 @@ def cell(+fm: U32, +per: F32, +seed: U32, +i: F32, +j: F32) -> U32:
   +m = Util.f2u((256.0 * per - 1.0 : F32))
   Sky.star_hash(((Util.f2u((Clouds.corner_x(fm) * per + i : F32)) .&. m) + seed : U32), (Util.f2u((Clouds.corner_z(fm) * per + j : F32)) .&. m : U32))
 
-# 2 to the n, n under 32, exactly and without a shift
-def pow2(+n: U32) -> U32:
-  (Bool.pick(U32, Util.on(n, 1), 2, 1) * Bool.pick(U32, Util.on(n, 2), 4, 1) * Bool.pick(U32, Util.on(n, 4), 16, 1)
-    * Bool.pick(U32, Util.on(n, 8), 256, 1) * Bool.pick(U32, Util.on(n, 16), 65536, 1) : U32)
-
 # whether a column's block at y - 1 is solid and its cell at y air
 def floor_top(+mask: U32, +y: F32) -> Bool:
-  U32.is_eq((mask / pow2(Util.f2u((y - 1.0 : F32))) % 4 : U32), 1)
+  U32.is_eq((U32.shrn(mask, U32.to_nat(Util.f2u((y - 1.0 : F32)))) .&. 3 : U32), 1)
 
 def daisy() -> U32: Util.rgb(236, 236, 226)
 
