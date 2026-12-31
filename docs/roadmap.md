@@ -45,9 +45,9 @@ finished world.
 9. survival and crafting
 10. mobs and entities
 
-Not yet placed in the order: a taller world (the game's step 4, below),
-and the page in the browser, whose frame goes to the GPU by WebGPU and waits to
-be measured there.
+Not yet placed in the order: a taller world (the game's step 4, below).
+The page in the browser runs on its GPU since 2026-12-31 and is not
+published yet.
 
 ## What is left of the look
 
@@ -228,8 +228,8 @@ they are released it goes back to the stock `bend`.
 | 2.0.41 | its d60b4c68 (#2087) puts a pointer in every lane's `Env`: Metal builds the game in 27 s where it took 10, and `test/readout.bend` passes 4 GB and does not end. Its `Nat.div` also opens as another term, which breaks bend-collections 1.0.0.0, PROOF.bend's import | not yet reported | the next release | 2.0.40 |
 
 The page is built by the same branch (`--library`, the shape asked for when
-[#866](https://github.com/bendlang/bend/pull/866) was closed): it is not ready
-until its frame is measured on a GPU ([engine.md](engine.md)).
+[#866](https://github.com/bendlang/bend/pull/866) was closed), whose `!` goes
+to the browser's GPU by WebGPU ([engine.md](engine.md)).
 
 **The routine, for every `bend update`:** `make check test test-native bench profile`;
 the thirty checksums and the physics hash stay the same, or the update

@@ -104,8 +104,18 @@ The first two numbers are the window in points, the third how many times
 fewer pixels a side the render has (a power of two, 1 when left out). The
 window scales a coarser render up in squares; full screen smooths it, at the
 same cost, so `make full` gives the window the render's own size. `make full
-SCALE=1.5` draws more rays, `SCALE=1` one a point. A version in the browser
-is not ready yet: its frame on WebGPU waits to be measured.
+SCALE=1.5` draws more rays, `SCALE=1` one a point.
+
+In the browser, on WebGPU (`emcc`, Emscripten's compiler, builds it):
+
+```sh
+make page
+python3 -m http.server 8123 -d site    # http://localhost:8123/?scale=2
+```
+
+On the same M5 Chrome keeps 60 frames a second at half the rays a side and 46
+to 66 at a ray every point. The first seconds, while it compiles the shader,
+run on the processor and are slower.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
 turning (`make bench`, 2026-12-30):

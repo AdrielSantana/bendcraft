@@ -699,13 +699,25 @@ views of `make limit` take 1.2 times the native cores' time.
 The cores draw the first frames, while the browser compiles the shader, and
 all of them where it lends no GPU; the tab's title says which. The page's GPU
 shares no memory with the game, so each side keeps the world's array and a
-frame sends the words stored since the last: over a play of 1600 frames that
-walks, digs, builds and moves water, 404 bytes at the median, 12 KB in one
-frame of twenty, 29 KB at most, at any size. The image stays on the GPU, which
-draws it too. What comes home is 5 to 17 KB by the picture's size, the marks
-of what the lanes stored, and the game reads none of that. The shader's own
-text, run on a processor in the GPU's place, gives the cores' 1601 pictures of
-that play to the bit and the same save. Its time on a GPU is not measured yet,
-and until it is the page is not ready: while all of it was still copied, the
-Mac's drew 735×462 at 50 to 58 frames a second, and at 1470×924 no picture had
-more than 334 pixels over 8 levels from the cores'.
+frame sends the words stored since the last, 1.4 kB when nothing is built, at
+any size. The image stays on the GPU, which draws it too. What comes home is 5
+to 17 kB by the picture's size, the marks of what the lanes stored, and the
+game reads none of that. The one large copy is the frame that takes over from
+the cores: 33 ms at 735×462, 65 at 1470×924.
+
+On an M5 in Chrome 159, the eight views of `make limit` in the page, the real
+clock, 120 frames each (2026-12-31):
+
+| rays | frames a second | the wait for the GPU, unhurried |
+|---|---|---|
+| 367×231 | 59 to 64, the screen's own | |
+| 735×462 | 59 to 69, the screen's own | 5.6 to 9.3 ms |
+| 1470×924 | 46 to 66, the lake in the rain the least | 9.4 to 22.9 ms |
+
+The last column is of a page that does not wait for the screen: under the real
+clock a GPU with time to spare slows itself down, and 735×462 reads 14 ms. When
+everything was copied both ways 1470×924 ran at 14 frames a second. The Mac's
+pictures are the cores' but for 0.4 pixels in a thousand over 8 levels at most,
+from the floats that Metal reorders; a play of 1600 frames that walks, digs,
+builds and moves water leaves the same save, to the byte; and 8000 frames at
+64×40 and 4500 at 735×462 ran without a fault.
