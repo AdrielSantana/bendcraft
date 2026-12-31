@@ -698,11 +698,14 @@ views of `make limit` take 1.2 times the native cores' time.
 
 The cores draw the first frames, while the browser compiles the shader, and
 all of them where it lends no GPU; the tab's title says which. The page's GPU
-shares no memory with the game, so a frame copies there what it takes and home
-what it gives: the world's array both ways, twice on its way there, and the
-image's tree both ways. That is 14 MB at 64×40, 55 at 735×462 and 154 at
-1470×924, and it is what to take away next: only the camera's words and the
-edits have to go. The shader's own text, run on a processor in the GPU's place,
-gives the cores' pictures to the bit in the eight views at 64×40, 735×462 and
-1470×924. Its time on a GPU, and its floats there, are not
-measured yet: until they are, the page is not ready.
+shares no memory with the game, so each side keeps the world's array and a
+frame sends the words stored since the last: over a play of 1600 frames that
+walks, digs, builds and moves water, 404 bytes at the median, 12 KB in one
+frame of twenty, 29 KB at most, at any size. The image stays on the GPU, which
+draws it too. What comes home is 5 to 17 KB by the picture's size, the marks
+of what the lanes stored, and the game reads none of that. The shader's own
+text, run on a processor in the GPU's place, gives the cores' 1601 pictures of
+that play to the bit and the same save. Its time on a GPU is not measured yet,
+and until it is the page is not ready: while all of it was still copied, the
+Mac's drew 735×462 at 50 to 58 frames a second, and at 1470×924 no picture had
+more than 334 pixels over 8 levels from the cores'.
