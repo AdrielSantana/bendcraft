@@ -43,12 +43,12 @@
 <script type="module">
   // The page owns the canvas, the menu and the saved world; the game is
   // main.bend, built by `make page`. ?scale=N draws a ray for every N points
-  // of the screen a side (4), ?threads=N runs N workers (one a core).
+  // of the screen a side (2, or 4 where the browser lends no GPU), ?threads=N
+  // runs N workers (one a core).
   const at   = (id) => document.getElementById(id);
   const menu = document.querySelector("main");
   const asks = new URLSearchParams(location.search);
   const say  = (text) => at("say").textContent = text;
-  const rays = (points) => String(Math.round(points / (asks.get("scale") ?? 4)));
   const FILE = "bendcraft.save";
 
   async function play() {
@@ -58,6 +58,8 @@
     at("game").requestPointerLock()?.catch(() => {});
     try {
       const { run } = await import("./bendcraft.wasm.js");
+      const scale = asks.get("scale") ?? (await navigator.gpu?.requestAdapter() ? 2 : 4);
+      const rays = (points) => String(Math.round(points / scale));
       const world = localStorage.getItem(FILE);
       const code = await run({
         canvas: at("game"),

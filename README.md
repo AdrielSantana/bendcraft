@@ -110,12 +110,12 @@ In the browser, on WebGPU (`emcc`, Emscripten's compiler, builds it):
 
 ```sh
 make page
-python3 -m http.server 8123 -d site    # http://localhost:8123/?scale=2
+python3 -m http.server 8123 -d site    # http://localhost:8123, or /?scale=1
 ```
 
 On the same M5 Chrome keeps 60 frames a second at half the rays a side and 46
-to 66 at a ray every point. The first seconds, while it compiles the shader,
-run on the processor and are slower.
+to 66 at a ray every point. While Chrome compiles the shader, some 12 seconds,
+the processor draws at about 13; a later visit may find it compiled.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
 turning (`make bench`, 2026-12-30):
