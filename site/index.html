@@ -21,7 +21,8 @@
 <main>
   <h1>Bendcraft</h1>
   <p>An endless voxel world written in <a href="https://github.com/bendlang/bend">Bend</a>
-    and drawn by every core of your machine.</p>
+    and drawn by your GPU, or by every core of your machine until the browser
+    lends it.</p>
   <button id="play">Play</button>
   <p id="say"></p>
   <dl>
@@ -36,7 +37,7 @@
     <dt>P</dt><dd>save, in this browser; it also saves by itself</dd>
     <dt>Esc</dt><dd>free the mouse; again, save and quit</dd>
   </dl>
-  <p><a href="https://github.com/AdrielSantana/bendcraft">Source, and the native game on the GPU</a></p>
+  <p><a href="https://github.com/AdrielSantana/bendcraft">Source, and the native game</a></p>
 </main>
 <script src="coi-serviceworker.js"></script>
 <script type="module">
@@ -51,7 +52,7 @@
   const FILE = "bendcraft.save";
 
   async function play() {
-    let kept = false;
+    let kept = false, wrong = "";
     menu.hidden = true;
     // before the game's full screen, which spends the click
     at("game").requestPointerLock()?.catch(() => {});
@@ -62,6 +63,8 @@
         canvas: at("game"),
         args: [rays(screen.width), rays(screen.height), "1", String(screen.width)],
         threads: Number(asks.get("threads")) || undefined,
+        device: (text) => document.title = "Bendcraft, " + text,
+        error: (line) => wrong = line,
         files: world ? { [FILE]: world } : {},
         save(name, bytes) {
           kept = false;
@@ -69,8 +72,11 @@
           kept = true;
         },
       });
-      say(kept ? "Your world is saved." : "Your world was not saved (" + code
-        + "): is this browser's storage full, or off?");
+      if (code !== 0) {
+        throw Error(wrong);
+      }
+      say(kept ? "Your world is saved."
+        : "Your world was not saved: is this browser's storage full, or off?");
     } catch (e) {
       say(String(e.message ?? e));
     }

@@ -684,8 +684,8 @@ make flow-bench # a lake draining through shafts: ms a tick on the host
 make mirror     # four views, the mirror on and off (Pillow)
 ```
 
-The page, the game in the browser on every core, is `main.bend` built by our
-branch of Bend as WebAssembly (`make page`, which needs Emscripten; `make
+The page, the game in the browser, is `main.bend` built by our branch of Bend:
+its frame's `!` in WGSL for the browser's GPU, all of it as WebAssembly (`make page`, which needs Emscripten; `make
 page-test` plays it in headless Chrome). `site/index.html` calls the module's
 `run` with its canvas, hands it the world kept in the browser's storage and
 keeps the one it saves; Bend's `guide/EFFECTS.md` has the rest. The page
@@ -694,5 +694,15 @@ second, and every ten seconds, for a tab closed outright: no frame shows it
 with 300 columns edited, and one is some 30 ms late with 3000. On an M5's
 ten cores the start view runs at 52 frames a second with 367×231 rays and at
 14 with 735×462, the picture is the native cores' to the bit, and the eight
-views of `make limit` take 1.2 times the native cores' time. It is not ready
-until it runs on WebGPU.
+views of `make limit` take 1.2 times the native cores' time.
+
+The cores draw the first frames, while the browser compiles the shader, and
+all of them where it lends no GPU; the tab's title says which. The page's GPU
+shares no memory with the game, so a frame copies there what it takes and home
+what it gives: the world's array both ways, twice on its way there, and the
+image's tree both ways. That is 14 MB at 64×40, 55 at 735×462 and 154 at
+1470×924, and it is what to take away next: only the camera's words and the
+edits have to go. The shader's own text, run on a processor in the GPU's place,
+gives the cores' pictures to the bit in the eight views at 64×40, 735×462 and
+1470×924. Its time on a GPU, and its floats there, are not
+measured yet: until they are, the page is not ready.

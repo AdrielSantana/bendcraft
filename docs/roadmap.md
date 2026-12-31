@@ -46,7 +46,8 @@ finished world.
 10. mobs and entities
 
 Not yet placed in the order: a taller world (the game's step 4, below),
-and the page in the browser, which waits to run on WebGPU.
+and the page in the browser, whose frame goes to the GPU by WebGPU and waits to
+be measured there.
 
 ## What is left of the look
 
@@ -228,7 +229,7 @@ they are released it goes back to the stock `bend`.
 
 The page is built by the same branch (`--library`, the shape asked for when
 [#866](https://github.com/bendlang/bend/pull/866) was closed): it is not ready
-until it runs on WebGPU.
+until its frame is measured on a GPU ([engine.md](engine.md)).
 
 **The routine, for every `bend update`:** `make check test test-native bench profile`;
 the thirty checksums and the physics hash stay the same, or the update

@@ -105,7 +105,7 @@ fewer pixels a side the render has (a power of two, 1 when left out). The
 window scales a coarser render up in squares; full screen smooths it, at the
 same cost, so `make full` gives the window the render's own size. `make full
 SCALE=1.5` draws more rays, `SCALE=1` one a point. A version in the browser
-is not ready yet: it waits to run on WebGPU.
+is not ready yet: its frame on WebGPU waits to be measured.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
 turning (`make bench`, 2026-12-30):

@@ -67,8 +67,8 @@ well side by side are not the ones that hold a tile, and that was 40% of
 the frame (`docs/perf.md`, 20).
 - **Parallelism is the recursion's shape.** A parallel let, `a b = f(x) f(y)`, says two calls are independent. One `!` at the root of the frame
 (`turns!` in `Frame.cast`) hands the whole tree to the GPU. The same
-defs run on Metal, on CUDA, on every CPU core, and on wasm workers in the
-page. You never write a kernel, a thread or a lock. "Parallelize whenever
+defs run on Metal, on CUDA, on every CPU core, and in the page on WebGPU or on
+wasm workers. You never write a kernel, a thread or a lock. "Parallelize whenever
 possible" means: shape the work as a balanced tree of independent calls
 of about equal cost, one `!` a frame. It does not mean forking small
 things: a job under a third of a millisecond loses to the wake-up.
@@ -463,7 +463,8 @@ stack workarounds. `test/trace.py` shows the frame pass by pass.
 minimal repro. Do not open or comment on issues and PRs at bendlang/bend,
 do not run `make publish`, and do not push, unless the user asks.
 - The page (`make page`) is `main.bend` built by the same compiler's
-`--library`, which wants `emcc` installed; its canvas, its menu and the saved
-world are `site/index.html`'s. `make page-test` plays it in headless Chrome,
-on the cores. The native game needs none of it.
+`--library`, which wants `emcc` installed; its frame goes to the GPU by WebGPU,
+or stays on the cores where the browser lends none. Its canvas, its menu and
+the saved world are `site/index.html`'s. `make page-test` plays it in headless
+Chrome, on the cores. The native game needs none of it.
 

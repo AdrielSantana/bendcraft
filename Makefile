@@ -119,9 +119,9 @@ flow-bench: test/flow_bench.bend src/*.bend
 	$(BEND) test/flow_bench.bend -o build/flow_bench
 	./build/flow_bench
 
-# the page, site/: the game as WebAssembly, a worker a core (Emscripten), under
-# a page of its own. Straight-line SIMD, which the compiler leaves off, takes
-# 3 to 7% from its frame
+# the page, site/: the game as WebAssembly, a worker a core (Emscripten), its
+# frame in WGSL for the browser's GPU, under a page of its own. Straight-line
+# SIMD, which the compiler leaves off, takes 3 to 7% from the cores' frame
 page: main.bend src/*.bend
 	EMCC_CFLAGS=-fslp-vectorize $(BEND) main.bend --library -o site/bendcraft.wasm.js
 
