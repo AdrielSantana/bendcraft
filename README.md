@@ -114,8 +114,9 @@ python3 -m http.server 8123 -d site    # http://localhost:8123, or /?scale=1
 ```
 
 On the same M5 Chrome keeps 60 frames a second at half the rays a side and 46
-to 66 at a ray every point. While Chrome compiles the shader, some 12 seconds,
-the processor draws at about 13; a later visit may find it compiled.
+to 66 at a ray every point. Chrome compiles the shader while the menu is
+read, some 6 seconds; if Play comes first the processor draws until it is done,
+at about 13.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
 turning (`make bench`, 2026-12-30):

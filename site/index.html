@@ -50,6 +50,7 @@
   const asks = new URLSearchParams(location.search);
   const say  = (text) => at("say").textContent = text;
   const FILE = "bendcraft.save";
+  const game = import("./bendcraft.wasm.js");
 
   async function play() {
     let kept = false, wrong = "";
@@ -57,7 +58,7 @@
     // before the game's full screen, which spends the click
     at("game").requestPointerLock()?.catch(() => {});
     try {
-      const { run } = await import("./bendcraft.wasm.js");
+      const { run } = await game;
       const scale = asks.get("scale") ?? (await navigator.gpu?.requestAdapter() ? 2 : 4);
       const rays = (points) => String(Math.round(points / scale));
       const world = localStorage.getItem(FILE);
@@ -100,5 +101,7 @@
   } else if (!crossOriginIsolated) {
     say("One core only: the page was served without its isolation headers.");
   }
+  // the browser compiles the shader while the menu is read, on idle cores
+  game.then(({ warm }) => warm()).catch(() => {});
 </script>
 </html>
