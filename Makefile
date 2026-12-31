@@ -3,7 +3,7 @@
 # (docs/roadmap.md, "Bend: waiting on a decision"); one is --relaxed-math,
 # Metal's floats reordered and fused. The page's target, --library, is on the
 # same branch:
-# git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
+# git clone -b web https://github.com/AdrielSantana/bend ../bend
 BEND ?= bun ../bend/bend2/main.ts --relaxed-math
 PYTHON ?= python3
 

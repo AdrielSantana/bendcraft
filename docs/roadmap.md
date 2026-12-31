@@ -214,9 +214,10 @@ caster can do to cost less, and what was tried, in [perf.md](perf.md).
 
 ## Bend: waiting on a decision
 
-The game builds with 2.0.40 and the five changes below, from the
-`bendcraft` branch of AdrielSantana/bend (the Makefile's `BEND`); once
-they are released it goes back to the stock `bend`.
+The game builds with 2.0.40 and the five changes below, from the `web`
+branch of AdrielSantana/bend (the Makefile's `BEND`), which is its
+`bendcraft` and the page's target; once they are released it goes back to
+the stock `bend`.
 
 | | what it is | state | if yes | if no |
 |---|---|---|---|---|

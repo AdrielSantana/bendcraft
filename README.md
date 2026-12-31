@@ -88,7 +88,7 @@ quarter less than on stock 2.0.40, and the game stays off 2.0.41 for now
 checkout beside this one:
 
 ```sh
-git clone -b bendcraft https://github.com/AdrielSantana/bend ../bend
+git clone -b web https://github.com/AdrielSantana/bend ../bend
 ```
 
 On a Mac with Metal:
