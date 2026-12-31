@@ -1,64 +1,107 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
-<title>index</title>
+<meta name="viewport" content="width=device-width">
+<title>Bendcraft</title>
 <style>
-  body { margin: 16px; background: #111; color: #ccc; display: flex;
-    flex-direction: column; align-items: center; gap: 12px;
-    font: 14px/1.4 ui-monospace, monospace; }
-  canvas { max-width: 100%; image-rendering: pixelated; }
-  pre { margin: 0; white-space: pre-wrap; max-width: 100%; }
-  select { font: inherit; color: inherit; background: #222; border: 1px solid #444; }
+  body { margin: 0; background: #0d1117; color: #d7dde5;
+    font: 15px/1.6 ui-monospace, monospace; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; outline: 0; }
+  main { position: relative; max-width: 34em; margin: 12vh auto; padding: 0 1.5em; }
+  main[hidden] { display: none; }
+  h1 { margin: 0; font-size: 28px; }
+  a { color: #8ec5ff; }
+  button { font: inherit; padding: .5em 1.6em; border: 0; border-radius: 4px;
+    background: #6da34d; color: #0d1117; cursor: pointer; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 1.5em; }
+  dd { margin: 0; }
+  #say { min-height: 1.6em; color: #ffc46b; }
 </style>
-<canvas id="bend"></canvas>
-<pre><select id="bend-threads"></select> threads, <span id="bend-rate"></span> · <a href="#" id="bend-full">fullscreen</a></pre>
-<pre id="bend-out"></pre>
-<!-- bendcraft notes -->
-<p style="max-width: 512px">
-  <b>Bendcraft</b>: an endless voxel world written in <a href="https://github.com/bendlang/bend">Bend</a>,
-  rendered by one parallel call on every core of your machine.
-  <b>WASD</b> walk · <b>space</b> jumps · drag the mouse to look (or arrows) · click breaks ·
-  right click places (or J/L) · 1-8 choose the block · P saves · Esc quits. The world is seeded noise;
-  what you build is kept when you walk away and come back, and saved for as long as the tab lives.
-  <b>Fullscreen</b> scales the 512×512 render to your screen; <code>?size=1024x576x2</code> in the address
-  renders a wider frame instead (W×H, S times fewer rays a side).
-  Source and the native GPU build: <a href="https://github.com/AdrielSantana/bendcraft">AdrielSantana/bendcraft</a>.
-</p>
-<script>
-  document.getElementById("bend-full").onclick = function(e) { e.preventDefault(); document.getElementById("bend").requestFullscreen(); };
-</script>
-<p style="max-width: 512px; color: #888">
-  Needs a browser with SharedArrayBuffer and wasm tail calls: Chrome 112+, Firefox 121+, Safari 18.2+.
-  GitHub Pages sends no COOP/COEP headers, so a small service worker adds them and reloads the page once on your first visit.
-</p>
-<script>
-  var cores   = navigator.hardwareConcurrency;
-  var threads = Math.min(Number(new URLSearchParams(location.search)
-    .get("threads")) || cores, cores);
-  var select  = document.getElementById("bend-threads");
-  for (var i = 1; i <= cores; i += 1) {
-    select.appendChild(new Option(i, i));
-  }
-  select.value = threads;
-  select.onchange = function() { location.search = "?threads=" + select.value; };
-  var say = function(text) {
-    document.getElementById("bend-out").append(text + "\n");
-  };
-  var Module = {
-    arguments: ["--threads", String(threads)].concat((new URLSearchParams(location.search).get("size") || "").split("x").filter(Boolean)),
-    print: say,
-    printErr: say,
-    onExit: function(code) { say("exit " + code); },
-  };
-  if (!crossOriginIsolated) {
-    say("no threads: the page needs the Cross-Origin-Opener-Policy: "
-      + "same-origin and Cross-Origin-Embedder-Policy: require-corp headers");
-  }
-  var frames = 0;
-  setInterval(function() {
-    var n = Module.bendFrames | 0;
-    document.getElementById("bend-rate").textContent = (n - frames) + " fps";
-    frames = n;
-  }, 1000);
-</script>
+<canvas id="game"></canvas>
+<main>
+  <h1>Bendcraft</h1>
+  <p>An endless voxel world written in <a href="https://github.com/bendlang/bend">Bend</a>
+    and drawn by your GPU, or by every core of your machine until the browser
+    lends it.</p>
+  <button id="play">Play</button>
+  <p id="say"></p>
+  <dl>
+    <dt>WASD, space</dt><dd>walk, jump</dd>
+    <dt>mouse, arrows</dt><dd>look</dd>
+    <dt>click, J</dt><dd>break a block</dd>
+    <dt>right click, L</dt><dd>place one</dd>
+    <dt>1 to 9, 0, wheel</dt><dd>choose it</dd>
+    <dt>C</dt><dd>turn the weather</dd>
+    <dt>G, H</dt><dd>run the day back and fast</dd>
+    <dt>F, T</dt><dd>frame time, full screen</dd>
+    <dt>P</dt><dd>save, in this browser; it also saves by itself</dd>
+    <dt>Esc</dt><dd>free the mouse; again, save and quit</dd>
+  </dl>
+  <p><a href="https://github.com/AdrielSantana/bendcraft">Source, and the native game</a></p>
+</main>
 <script src="coi-serviceworker.js"></script>
-<script src="index.js"></script>
+<script type="module">
+  // The page owns the canvas, the menu and the saved world; the game is
+  // main.bend, built by `make page`. ?scale=N draws a ray for every N points
+  // of the screen a side (2, or 4 where the browser lends no GPU), ?threads=N
+  // runs N workers (one a core).
+  const at   = (id) => document.getElementById(id);
+  const menu = document.querySelector("main");
+  const asks = new URLSearchParams(location.search);
+  const say  = (text) => at("say").textContent = text;
+  const FILE = "bendcraft.save";
+  const game = import("./bendcraft.wasm.js");
+
+  async function play() {
+    let kept = false, wrong = "";
+    menu.hidden = true;
+    // before the game's full screen, which spends the click
+    at("game").requestPointerLock()?.catch(() => {});
+    try {
+      const { run } = await game;
+      const scale = asks.get("scale") ?? (await navigator.gpu?.requestAdapter() ? 2 : 4);
+      const rays = (points) => String(Math.round(points / scale));
+      const world = localStorage.getItem(FILE);
+      const code = await run({
+        canvas: at("game"),
+        args: [rays(screen.width), rays(screen.height), "1", String(screen.width)],
+        threads: Number(asks.get("threads")) || undefined,
+        device: (text) => document.title = "Bendcraft, " + text,
+        error: (line) => wrong = line,
+        files: world ? { [FILE]: world } : {},
+        save(name, bytes) {
+          kept = false;
+          localStorage.setItem(name, new TextDecoder().decode(bytes));
+          kept = true;
+        },
+      });
+      if (code !== 0) {
+        throw Error(wrong);
+      }
+      say(kept ? "Your world is saved."
+        : "Your world was not saved: is this browser's storage full, or off?");
+    } catch (e) {
+      say(String(e.message ?? e));
+    }
+    menu.hidden = false;
+  }
+
+  // The game saves at its key P, and the page presses it too: when it is
+  // hidden, where the game still answers, and every ten seconds, since a tab
+  // closed outright takes the game with it.
+  const keep = () => ["keydown", "keyup"].forEach((type) =>
+    at("game").dispatchEvent(new KeyboardEvent(type, { key: "p", code: "KeyP" })));
+  setInterval(keep, 10_000);
+  document.addEventListener("visibilitychange", keep);
+
+  at("play").onclick = play;
+  if (!WebAssembly.Suspending) {
+    at("play").disabled = true;
+    say("This browser is too old: Chrome 137, Firefox 153 or Safari 27 on.");
+  } else if (!crossOriginIsolated) {
+    say("One core only: the page was served without its isolation headers.");
+  }
+  // the browser compiles the shader while the menu is read, on idle cores
+  game.then(({ warm }) => warm()).catch(() => {});
+</script>
+</html>
