@@ -46,8 +46,8 @@ finished world.
 10. mobs and entities
 
 Not yet placed in the order: a taller world (the game's step 4, below).
-The page in the browser runs on its GPU since 2026-12-31 and is not
-published yet.
+The page in the browser runs on its GPU since 2026-12-31, at
+<https://adrielsantana.github.io/bendcraft/>.
 
 ## What is left of the look
 

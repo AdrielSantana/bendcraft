@@ -106,7 +106,8 @@ window scales a coarser render up in squares; full screen smooths it, at the
 same cost, so `make full` gives the window the render's own size. `make full
 SCALE=1.5` draws more rays, `SCALE=1` one a point.
 
-In the browser, on WebGPU (`emcc`, Emscripten's compiler, builds it):
+In the browser, on WebGPU: <https://adrielsantana.github.io/bendcraft/>. To
+build it, with `emcc`, Emscripten's compiler:
 
 ```sh
 make page
