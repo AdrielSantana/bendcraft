@@ -293,7 +293,7 @@ other four in bits 0..27 (100 means `99+`), `stat` the readout, bits 0..9
 the tenths of a millisecond and 10..17 the frames a second
 (`Hud.stat_of`; zero hides it), 18..24 the bucket's full cells
 (`Hud.with_pail`), and `flame` the torch in the hand. A new part needs its
-box in `Hud.touched`, or the tree leaves it out. `Game.bag` keeps nine full
+box in `Hud.touched`, or the tree leaves it out. `Me.bag` keeps nine full
 `Nat` counts, the bucket's units the ninth; old saves without counts load
 with an empty bag.
 - The key mask in `Player` (`kmask`): 1 2 4 8 WASD, 16..128 arrows, 256 P,
@@ -422,11 +422,14 @@ solid placed on water shoves its amount up the column (`World.shove`,
 from `World.edit`; `World.probe` is the flow's probe, moved here; the
 edit block sits at the end of world.bend since defs come before use);
 no room under a ceiling counts in `gone`.
+- `Player.Game` is the world and a `Me`, all the rest of it: where the player
+stands and looks, the keys, the clock, the bag. `Me` is Data, so what only
+reads it takes it whole, and a new number of the player's is a field of it.
 - `main.bend` runs the window's loop itself (not `App.run`), with a `Run`
 beside the `Game`. The player moves by steps, sixty a second of the clock
 whatever the frames (`Day.due`, `Player.steps`): a speed in
 `src/player.bend` is a step's. A frame may take no step, so an edge waits
-in `Game.edge` for the next one, and it is drawn between the last step's
+in `Me.edge` for the next one, and it is drawn between the last step's
 two ends (`Frame.view_between`), which `Player.between` alone knows: the
 game's own position is always a step's.
 - Bend's shape rules met here: a `match` (or a record or pair open) must

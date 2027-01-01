@@ -123,12 +123,11 @@ def overlaid(same: Bool, window: Window, +hud: Hud.Hud) -> IO(Window):
         r : Window & Image <- Window.overlay(window, w, h, Hud.image(hud))
         IO.pure(Window, Pair.fst(Window, Image, r))
 
-def drawn(window: Window, old: Image, run: Run, r: Player.Game & Hud.Hud, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
+def drawn(window: Window, old: Image, run: Run, +hud: Hud.Hud, g: Player.Game, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   Run{on, +last, +from, +stat, was} = run
-  (g, +hud) = r
   do IO<Unit>:
     over : Window <- overlaid(Hud.same(was, hud), window, hud)
-    v : Player.Game & Image = Frame.view_between(old, from, Day.phase_of(last), Player.spot(g))
+    v : Player.Game & Image = Frame.view_between(old, from, Day.phase_of(last), g)
     tb : Nat <- IO.now()
     show(over, Run{on, last, from, stat_add(stat, last, tb), hud}, v, rest)
 
@@ -137,9 +136,10 @@ def draw(got: Maybe<Player.Game>, window: Window, old: Image, +run: Run, rest: W
     case None{}:
       Window.close(window)
     case Some{g}:
+      Player.G{w, +me} = g
       Run{on, last, from, stat, hud} = run
       Stat{t0, n, sum, ms10, fps} = stat
-      drawn(window, old, run, Hud.of(hud, Bool.pick(U32, Util.on(on, 512), Hud.stat_of(ms10, fps), 0), g), rest)
+      drawn(window, old, run, Hud.of(hud, Bool.pick(U32, Util.on(on, 512), Hud.stat_of(ms10, fps), 0), me), Player.G{w, me}, rest)
 
 def stepped(window: Window, old: Image, on: U32, stat: Stat, hud: Hud.Hud, now: Nat, r: Player.Spot & Player.Game, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   (from, g) = r
@@ -162,9 +162,9 @@ def loop(fuel: Nat, window: Window, old: Image, run: Run, g: Player.Game) -> IO(
       turn(window, old, run, g, w => i => s => h => loop(f, w, i, s, h))
 
 # the switches on at the start go over as if their keys were pressed
-def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, r: Player.Game & Player.Spot) -> IO(Unit):
-  (g, at) = r
-  keyed(window, Pix{0}, Run{0, t, at, Stat{t, 0, 0, 0, 0}, hud}, (g, on), w => i => s => h => loop(U32.to_nat(4294967295), w, i, s, h))
+def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, g: Player.Game) -> IO(Unit):
+  Player.G{w, +me} = g
+  keyed(window, Pix{0}, Run{0, t, Player.spot(me), Stat{t, 0, 0, 0, 0}, hud}, (Player.G{w, me}, on), w => i => s => h => loop(U32.to_nat(4294967295), w, i, s, h))
 
 def run(o: Opening) -> IO(Unit):
   Opening{+w, +h, +s, on, hud} = o
@@ -172,7 +172,7 @@ def run(o: Opening) -> IO(Unit):
     g : Player.Game <- Save.load(Player.res_of((w / s : U32), (h / s : U32)))
     window : Window <- IO.try(Window, Window.open("Bendcraft", w, h))
     t : Nat <- IO.now()
-    started(window, on, hud, t, Player.spot(g))
+    started(window, on, hud, t, g)
 
 def main() -> IO(Unit):
   do IO<Unit>:

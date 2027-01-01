@@ -37,7 +37,7 @@ def far_fin(+h: U32, w: World.World, away: Bool) -> World.World & U32:
       (World.follow(80n, True{}, False{}, World.follow(80n, True{}, True{}, put(w, 70, h, 72, 9))), h)
 
 def ground(away: Bool, g: Player.Game) -> World.World & U32:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   far_fin(World.terrain(1048582, 1048584), w, away)
 
 # the level of a cell as the next byte of acc
@@ -62,7 +62,7 @@ def restored(r: Player.Game & String) -> Player.Game:
   Save.parse(String.lines(s), Player.res512())
 
 def loaded(g: Player.Game) -> U32:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   level(w, 64, 10, 64)
 
 def main() -> IO(Unit):
@@ -88,7 +88,7 @@ def main() -> IO(Unit):
       "an edit past a torch's reach keeps its light")
     Lib.expect(U32.is_eq(around(True{}), around(False{})) && U32.is_eq((around(False{}) / 16777216 : U32), 14),
       "the window gone past a torch and back finds its light as it was")
-    Lib.expect(U32.is_eq(loaded(restored(Save.text(Player.G{one(), 64.5, 11.0, 66.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 786432, Inventory.empty()}))), 14),
+    Lib.expect(U32.is_eq(loaded(restored(Save.text(Player.G{one(), Player.Me{64.5, 11.0, 66.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 786432, Inventory.empty()}}))), 14),
       "a saved torch lights the world it loads into")
     Lib.expect(F32.is_eq(Torch.night((0.0 - 0.2 : F32)), 1.0) && F32.is_eq(Torch.night(0.3), 0.0) && (Torch.night(0.0) > 0.0 : F32) && (Torch.night(0.0) < 1.0 : F32)
       && (Torch.glow(13.0) > Torch.glow(7.0) : F32) && F32.is_eq(Torch.glow(0.0), 0.0),

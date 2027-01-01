@@ -137,11 +137,10 @@ def slot_col(+sel: U32, items: U32, +stat: U32, +slot: U32, +pxi: U32, +pyi: U32
         Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Render.blockcol(i, False{}, 1.0)))))
 
 # the game's, on the same screen as the one before
-def of(was: Hud, stat: U32, g: Player.Game) -> Player.Game & Hud:
+def of(was: Hud, stat: U32, me: Player.Me) -> Hud:
   Hud{w, h, s, i, t, f} = was
-  Player.G{world, px, py, pz, yaw, pit, vy, held, edge, +sel, res, +clock, +bag} = g
-  (Player.G{world, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag},
-   Hud{w, h, Inventory.hud_lo(sel, bag), Inventory.hud_hi(bag), with_pail(stat, Inventory.hud_pail(bag)), Torch.flame(sel, clock)})
+  Player.Me{px, py, pz, yaw, pit, vy, held, edge, +sel, res, clock, +bag} = me
+  Hud{w, h, Inventory.hud_lo(sel, bag), Inventory.hud_hi(bag), with_pail(stat, Inventory.hud_pail(bag)), Torch.flame(sel, clock)}
 
 # the slot at this pixel, or nothing
 def slot_px(inside: Bool, sel: U32, items: U32, stat: U32, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:

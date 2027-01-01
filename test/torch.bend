@@ -57,17 +57,17 @@ def passed(r: U32 & F32) -> Bool:
 # on, stone under the cell before it
 def fixture(+sel: U32) -> Player.Game:
   Player.G{World.edit(World.edit(empty(), 64, 66, 10, True{}, 3), 64, 65, 9, True{}, 2),
-    64.5, 10.5, 64.5, 0.0, 0.0, 0.0, 0, 0, sel, Player.res512(), 786432, Inventory.empty()}
+    Player.Me{64.5, 10.5, 64.5, 0.0, 0.0, 0.0, 0, 0, sel, Player.res512(), 786432, Inventory.empty()}}
 
 def press(code: U32, g: Player.Game) -> Player.Game:
   Player.step(Player.feed([Key{code, True{}}], g))
 
 def cell(g: Player.Game, +x: U32, +y: U32, +z: U32) -> U32:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   kind(World.voxel(w, x, y, z))
 
 def spent(g: Player.Game) -> Bool:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, +bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, +bag}} = g
   Bool.not(Nat.is_eq(Inventory.count(bag, 2n), 0n) && Nat.is_eq(Inventory.count(bag, 3n), 0n))
 
 def restored(r: Player.Game & String) -> Player.Game:
@@ -88,7 +88,7 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(cell(press(108, fixture(9)), 64, 10, 65), 9) && Bool.not(spent(press(108, fixture(9)))),
       "the torch in hand stands one on the block under the cell before the face, for nothing")
     Lib.expect(U32.is_eq(cell(press(108, fixture(9)), 64, 10, 64), 0)
-      && U32.is_eq(cell(press(108, Player.G{World.edit(empty(), 64, 66, 10, True{}, 3), 64.5, 10.5, 64.5, 0.0, 0.0, 0.0, 0, 0, 9, Player.res512(), 786432, Inventory.empty()}), 64, 10, 65), 0),
+      && U32.is_eq(cell(press(108, Player.G{World.edit(empty(), 64, 66, 10, True{}, 3), Player.Me{64.5, 10.5, 64.5, 0.0, 0.0, 0.0, 0, 0, 9, Player.res512(), 786432, Inventory.empty()}}), 64, 10, 65), 0),
       "no torch stands on air")
     Lib.expect(U32.is_eq(cell(press(106, press(108, fixture(9))), 64, 10, 65), 0) && U32.is_eq(cell(press(106, press(108, fixture(9))), 64, 10, 66), 3)
       && Bool.not(spent(press(106, press(108, fixture(9))))), "a click on the torch takes it, not the sand behind, and gives nothing")

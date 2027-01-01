@@ -13,12 +13,12 @@ import ../src/player.bend as Player
 
 # one brick high over the start window, where no terrain reaches
 def walled(g: Player.Game) -> World.World:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   World.edit(w, 60, 70, 30, True{}, 6)
 
 # one at the world's top on the window's west side
 def edged(g: Player.Game) -> World.World:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   World.edit(w, 0, 70, 31, True{}, 6)
 
 # ten grass tops at y 30 along x from 58, over the start window
@@ -30,7 +30,7 @@ def lawn(n: Nat, w: World.World, +x: U32) -> World.World:
       lawn(k, World.edit(w, x, 70, 29, True{}, 0), (x + 1 : U32))
 
 def lawned(g: Player.Game) -> World.World:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   lawn(10n, w, 58)
 
 # a miss's distance is where the walk ended: only a hit's is held

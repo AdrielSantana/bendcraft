@@ -11,8 +11,8 @@ import ./lib.bend as Lib
 # the checksums must not change between builds that change nothing visible.
 
 def turn(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, py, pz, (yaw + 0.01 : F32), pit, vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, py, pz, (yaw + 0.01 : F32), pit, vy, held, edge, sel, res, clock, bag}}
 
 law bench:
   for  n: Nat
@@ -48,8 +48,8 @@ def build(n: Nat, w: World.World, +i: U32) -> World.World:
       build(m, World.edit(w, (56 + i % 16 : U32), (70 + i / 16 % 12 : U32), (19 + i % 2 : U32), True{}, (i % 8 : U32)), (i + 1 : U32))
 
 def edited(n: Nat, g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{build(n, w, 0), px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{build(n, w, 0), Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}}
 
 def main() -> IO(Unit):
   do IO<Unit>:

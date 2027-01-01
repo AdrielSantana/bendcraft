@@ -13,12 +13,12 @@ import ./sky.bend as Export
 #   limit shots W H PREFIX    each view's first picture, PREFIX<view>.tree
 
 def turn(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, py, pz, (yaw + 0.01 : F32), pit, vy, held, edge, sel, res, (clock + 16 : U32), bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, py, pz, (yaw + 0.01 : F32), pit, vy, held, edge, sel, res, (clock + 16 : U32), bag}}
 
 def hill(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, 27.0, pz, 2.4, (0.0 - 0.3 : F32), vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, 27.0, pz, 2.4, (0.0 - 0.3 : F32), vy, held, edge, sel, res, clock, bag}}
 
 def pick(n: Nat, g: Player.Game) -> Player.Game:
   match n:

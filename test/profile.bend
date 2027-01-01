@@ -171,23 +171,23 @@ def wide() -> Player.Game:
 # Stars and the moon are skipped during the day. Measure them in their
 # active state too, looking upward so the moon is in the frame.
 def night(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, py, pz, 0.9272952, 1.1, vy, held, edge, sel, res, 786432, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, py, pz, 0.9272952, 1.1, vy, held, edge, sel, res, 786432, bag}}
 
 # This view is close enough to a lake to measure the active water look.
 def lake(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, 51.5, 16.0, 66.5, (0.0 - 1.5707963 : F32), (0.0 - 0.4 : F32), vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{51.5, 16.0, 66.5, (0.0 - 1.5707963 : F32), (0.0 - 0.4 : F32), vy, held, edge, sel, res, clock, bag}}
 
 def submerged(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, 45.5, 11.5, 66.5, (0.0 - 1.5707963 : F32), 0.1, vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{45.5, 11.5, 66.5, (0.0 - 1.5707963 : F32), 0.1, vy, held, edge, sel, res, clock, bag}}
 
 # The ordinary night view points at the sky. This one activates water's
 # reflected sky and moon as well as its daytime lake profile.
 def night_lake(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, 36.5, 14.0, 60.5, 0.9272952, (0.0 - 0.215 : F32), vy, held, edge, sel, res, 560000, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{36.5, 14.0, 60.5, 0.9272952, (0.0 - 0.215 : F32), vy, held, edge, sel, res, 560000, bag}}
 
 # The lake again with a stair of partial cells poured into it (the water
 # view's levels): the frame then walks every ray with the plane clip.
@@ -198,23 +198,23 @@ def stair(n: Nat, w: World.World, +i: U32) -> World.World:
       stair(k, World.pour(w, (38 + i * 2 : U32), 11, 66, ((i + 1) * 32 : U32)), (i + 1 : U32))
 
 def partial_lake(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{stair(7n, w, 0), 51.5, 16.0, 66.5, (0.0 - 1.5707963 : F32), (0.0 - 0.4 : F32), vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{stair(7n, w, 0), Player.Me{51.5, 16.0, 66.5, (0.0 - 1.5707963 : F32), (0.0 - 0.4 : F32), vy, held, edge, sel, res, clock, bag}}
 
 # The morning of the second day, overcast, in the rain.
 def rain(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, py, pz, 0.9272952, 0.1, vy, held, edge, sel, res, 1203323, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, py, pz, 0.9272952, 0.1, vy, held, edge, sel, res, 1203323, bag}}
 
 # The lake in that rain: its rings, and the puddles on its shore.
 def rain_lake(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, 51.5, 16.0, 66.5, (0.0 - 1.5707963 : F32), (0.0 - 0.4 : F32), vy, held, edge, sel, res, 1203323, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{51.5, 16.0, 66.5, (0.0 - 1.5707963 : F32), (0.0 - 0.4 : F32), vy, held, edge, sel, res, 1203323, bag}}
 
 # Standing on the start's hill, the meadow ahead and down the slope.
 def meadow(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, 21.6, pz, 2.4, (0.0 - 0.3 : F32), vy, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, 21.6, pz, 2.4, (0.0 - 0.3 : F32), vy, held, edge, sel, res, clock, bag}}
 
 def torch_on(w: World.World, +x: U32, +z: U32) -> World.World:
   World.edit(w, x, z, World.terrain((1048512 + x : U32), (1048512 + z : U32)), True{}, 9)
@@ -222,9 +222,9 @@ def torch_on(w: World.World, +x: U32, +z: U32) -> World.World:
 # The meadow at night from the hill with the torch in hand and five on
 # the ground ahead: their light on the slope's blocks and blades.
 def torch(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   Player.G{torch_on(torch_on(torch_on(torch_on(torch_on(w, 65, 62), 66, 62), 67, 60), 70, 62), 67, 57),
-    px, 21.6, pz, 2.4, (0.0 - 0.3 : F32), vy, held, edge, Torch.slot(), res, 786432, bag}
+    Player.Me{px, 21.6, pz, 2.4, (0.0 - 0.3 : F32), vy, held, edge, Torch.slot(), res, 786432, bag}}
 
 def main() -> IO(Unit):
   do IO<Unit>:

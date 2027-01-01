@@ -170,54 +170,52 @@ def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Render.Cam) -> A
   (ring, cam) = r
   cast(~draw, cam, old, ring)
 
-def view_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
-             held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, meta: World.Meta,
-             r: Array<U32> & Image) -> Player.Game & Image:
+def view_fin(meta: World.Meta, r: Array<U32> & Image) -> World.World & Image:
   (ring, img) = r
-  (Player.G{World.W{ring, meta}, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, img)
+  (World.W{ring, meta}, img)
 
-def view_w(~draw: Screen.Draw(), old: Image, +px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, vy: F32,
-           held: U32, edge: U32, +sel: U32, +res: U32, +clock: U32, +bag: List<&2, Nat>, +fl: U32, more: U32, w: World.World) -> Player.Game & Image:
+def view_w(~draw: Screen.Draw(), old: Image, me: Player.Me, +fl: U32, more: U32, w: World.World) -> World.World & Image:
+  Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, +res, clock, bag} = me
   World.W{ring, +meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
-  +rw = (res / 65536 : U32)
-  +rh = (res % 65536 : U32)
-  view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-           cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Looks.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock))))
+  view_fin(meta, cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta),
+    Looks.with_partial(more, (np > 0 : U32)), sel, fl, (res / 65536 : U32), (res % 65536 : U32), clock))))
+
+def view_back(me: Player.Me, r: World.World & Image) -> Player.Game & Image:
+  (w, img) = r
+  (Player.G{w, me}, img)
 
 # the frame with the render's flags (Render.Cam), all looks on for the game;
 # `more` holds the looks the flags word has no room for (Looks.all_base).
 # `old` is the image it takes the place of, given back to the heap
 def view_more(old: Image, g: Player.Game, +fl: U32, more: U32) -> Player.Game & Image:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  view_w(~Screen.pixel, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
+  Player.G{w, +me} = g
+  view_back(me, view_w(~Screen.pixel, old, me, fl, more, w))
 
 def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
   view_more(Pix{0}, g, fl, Looks.all_base())
 
-def view_in(wet: Bool, old: Image, g: Player.Game) -> Player.Game & Image:
+# the game's own, of a dry world and of a wet one
+def view_in(wet: Bool, old: Image, me: Player.Me, w: World.World) -> World.World & Image:
   match wet:
     case False{}:
-      Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-      view_w(~Screen.dry, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Looks.all(), Looks.all_base(), w)
+      view_w(~Screen.dry, old, me, Looks.all(), Looks.all_base(), w)
     case True{}:
-      Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-      view_w(~Screen.wet, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Looks.all(), Looks.all_base(), w)
+      view_w(~Screen.wet, old, me, Looks.all(), Looks.all_base(), w)
 
-# the game's own, over the last image
+def view_of(old: Image, +me: Player.Me, w: World.World) -> World.World & Image:
+  Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, +clock, bag} = me
+  view_in((Wet.left(clock) > 0.0 : F32), old, me, w)
+
 def view_over(old: Image, g: Player.Game) -> Player.Game & Image:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, +clock, bag} = g
-  view_in((Wet.left(clock) > 0.0 : F32), old, Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag})
+  Player.G{w, +me} = g
+  view_back(me, view_of(old, me, w))
 
 def view(g: Player.Game) -> Player.Game & Image:
   view_over(Pix{0}, g)
 
-def back(at: Player.Spot, r: Player.Game & Image) -> Player.Game & Image:
-  (g, img) = r
-  (Player.put(g, at), img)
-
 # the game's frame, seen a part `a` of the way from the last step's start to
 # its end, over the last image
-def view_between(old: Image, from: Player.Spot, +a: F32, r: Player.Game & Player.Spot) -> Player.Game & Image:
-  (g, +at) = r
-  back(at, view_over(old, Player.put(g, Player.between(from, at, a))))
+def view_between(old: Image, from: Player.Spot, +a: F32, g: Player.Game) -> Player.Game & Image:
+  Player.G{w, +me} = g
+  view_back(me, view_of(old, Player.moved(me, Player.between(from, Player.spot(me), a)), w))

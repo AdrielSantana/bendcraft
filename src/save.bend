@@ -46,22 +46,14 @@ def counts_text(xs: List<&2, Nat>) -> String:
     case Con{h, t}:
       " " ++ Nat.show(h) ++ counts_text(t)
 
-def text_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, +sel: U32, clock: U32, bag: List<&2, Nat>, w: World.World) -> World.World & String:
-  World.W{ring, +meta} = w
-  World.Meta{m, +ox, +oz, q, np, gone} = meta
-  (World.W{ring, meta},
+def text(g: Player.Game) -> Player.Game & String:
+  Player.G{World.W{ring, +meta}, +me} = g
+  World.Meta{m, ox, oz, q, np, gone} = meta
+  Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
+  (Player.G{World.W{ring, meta}, me},
    String.join(["bendcraft", "1", U32.show(ox), U32.show(oz), U32.show(enc(px)), U32.show(enc(py)), U32.show(enc(pz)),
      U32.show(enc(Util.wrap(yaw))), U32.show(enc(pit)), U32.show(sel), U32.show(clock)], " ") ++ counts_text(bag)
    ++ col_lines(Map.to_list(&2, World.Col, m)))
-
-def text_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-             r: World.World & String) -> Player.Game & String:
-  (w, s) = r
-  (Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, s)
-
-def text(g: Player.Game) -> Player.Game & String:
-  Player.G{w, +px, +py, +pz, +yaw, +pit, vy, held, edge, +sel, res, +clock, +bag} = g
-  text_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, text_w(px, py, pz, yaw, pit, sel, clock, bag, w))
 
 def written(fr: File & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
   (f, r) = fr
@@ -122,7 +114,7 @@ def game_of(fs: List<&2, String>, ls: List<&2, String>, +res: U32) -> Player.Gam
       +cx = num(ox)
       +cz = num(oz)
       Player.G{World.load_world(World.W{Player.ring_for(res), World.Meta{cols_of(ls, Map.new(&2, World.Col)), cx, cz, Nil{}, 0, 0}}, cx, cz),
-               dec(num(px)), dec(num(py)), dec(num(pz)), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 10 : U32), res, num(clock), counts_of(9n, counts)}
+               Player.Me{dec(num(px)), dec(num(py)), dec(num(pz)), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 10 : U32), res, num(clock), counts_of(9n, counts)}}
     case short:
       Player.start_at(res)
 
@@ -189,9 +181,9 @@ def alive_go(act: Bool, +quit: Bool, path: String, g: Player.Game) -> IO(Maybe<P
       IO.pure(Maybe<Player.Game>, Some{g})
 
 def alive_at(path: String, g: Player.Game) -> IO(Maybe<Player.Game>):
-  Player.G{w, px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag}} = g
   +quit = Util.on(edge, 4096)
-  alive_go(quit || Util.on(edge, 256), quit, path, Player.G{w, px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(4352) : U32), sel, res, clock, bag})
+  alive_go(quit || Util.on(edge, 256), quit, path, Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(4352) : U32), sel, res, clock, bag}})
 
 def alive(g: Player.Game) -> IO(Maybe<Player.Game>):
   alive_at("bendcraft.save", g)

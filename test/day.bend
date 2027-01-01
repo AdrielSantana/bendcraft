@@ -64,7 +64,7 @@ def shafts_in(w: Array<U32>) -> U32:
   shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Looks.all_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
 def clock(g: Player.Game) -> U32:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
   t
 
 def restored(r: Player.Game & String) -> U32:
@@ -73,7 +73,7 @@ def restored(r: Player.Game & String) -> U32:
 
 def fixture(t: U32) -> Player.Game:
   Player.G{World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}},
-    64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), t, Inventory.empty()}
+    Player.Me{64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), t, Inventory.empty()}}
 
 # the game after n frames of `ms` each from the clock's `t`, as main.bend
 # steps it: the steps due, and where the player stood before the last
@@ -111,8 +111,8 @@ def highest(n: Nat, +top: F32, r: Player.Spot & Player.Game) -> F32:
       highest(m, F32.max(top, y), Player.steps(1n, Player.Spot{x, 0.0, z}, g))
 
 def stood(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag} = g
-  Player.G{World.edit(w, 64, 64, 29, True{}, 6), px, 31.5, pz, yaw, pit, vy, held, edge, sel, res, t, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
+  Player.G{World.edit(w, 64, 64, 29, True{}, 6), Player.Me{px, 31.5, pz, yaw, pit, vy, held, edge, sel, res, t, bag}}
 
 def shown(r: Array<U32> & U32) -> U32:
   (w, c) = r

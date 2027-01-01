@@ -13,11 +13,11 @@ def show_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, +vy: F32, +held: 
            w: World.World) -> Player.Game & String:
   World.W{ring, +meta} = w
   World.Meta{m, +ox, +oz, q, np, gone} = meta
-  (Player.G{World.W{ring, meta}, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag},
+  (Player.G{World.W{ring, meta}, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}},
    "p=(" ++ F32.show(px) ++ ", " ++ F32.show(py) ++ ", " ++ F32.show(pz) ++ ") yaw=" ++ F32.show(yaw) ++ " pit=" ++ F32.show(pit) ++ " vy=" ++ F32.show(vy) ++ " held=" ++ U32.show(held) ++ " edge=" ++ U32.show(edge) ++ " sel=" ++ U32.show(sel) ++ " corner=" ++ U32.show(ox) ++ "," ++ U32.show(oz))
 
 def show(g: Player.Game) -> Player.Game & String:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   show_w(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, w)
 
 def wcol_fin(meta: World.Meta, r: Array<U32> & U32) -> World.World & U32:
@@ -31,7 +31,7 @@ def wcol(w: World.World, +lx: U32, +lz: U32) -> World.World & U32:
 def target_typ(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
                +prev: U32, +got: U32, +h: U32, +c: U32, r: World.World & U32) -> Player.Game & String:
   (w, t) = r
-  (Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag},
+  (Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}},
    "hit=" ++ U32.show(got) ++ " prev=" ++ U32.show(prev) ++ " block=(" ++ U32.show(World.ix_x(h)) ++ "," ++ U32.show(World.ix_y(h)) ++ "," ++ U32.show(World.ix_z(h)) ++ ") column=" ++ U32.show(c) ++ " type=" ++ U32.show(t))
 
 def target_col(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
@@ -52,7 +52,7 @@ def target_hit(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32
   target_ph(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, w, ph)
 
 def target(g: Player.Game) -> Player.Game & String:
-  Player.G{w, +px, +py, +pz, +yaw, +pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{+px, +py, +pz, +yaw, +pit, vy, held, edge, sel, res, clock, bag}} = g
   target_hit(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag,
              Player.aim(w, Util.Line{px, py, pz, Render.look_x(yaw, pit), Render.look_y(pit), Render.look_z(yaw, pit)}))
 
@@ -67,21 +67,21 @@ def persist_fin(r: World.World & U32) -> String:
   persist_typ(c, World.voxel(w, 64, 20, 64))
 
 def persist(g: Player.Game) -> String:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   persist_fin(wcol(World.follow(130n, False{}, False{}, World.follow(130n, False{}, True{}, World.edit(w, 64, 64, 20, True{}, 6))), 64, 64))
 
 # Keep the historical physics scenario's one sand placement funded. The
 # inventory tests exercise the real empty start and rejected placements.
 def supplied(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, [0n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n]}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, [0n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n]}}
 
 # the player set down in the lake west of the spawn (local 45.5, 66.5 at
 # the start's corner: full water at heights 8 to 11, the surface at 12),
 # the eye half a block over the surface, facing +z
 def dunk(g: Player.Game) -> Player.Game:
-  Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  Player.G{w, 45.5, 12.5, 66.5, 0.0, 0.0, 0.0, held, edge, sel, res, clock, bag}
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  Player.G{w, Player.Me{45.5, 12.5, 66.5, 0.0, 0.0, 0.0, held, edge, sel, res, clock, bag}}
 
 def main() -> IO(Unit):
   do IO<Unit>:

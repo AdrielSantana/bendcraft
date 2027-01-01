@@ -16,9 +16,14 @@ import ./screen.bend as Screen
 #   mouse: look (the window holds it), left click breaks, right click places (or J / L),
 #   the wheel chooses
 
+# all of the game but its world: Data, so a def that only reads it takes it
+# whole
+type Me is Data:
+  Me{px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
+     held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>}
+
 type Game is Type:
-  G{w: World.World, px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
-    held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>}
+  G{w: World.World, me: Me}
 
 # the render's size, width above height in one word; 512 x 512 by default
 def res_of(+rw: U32, +rh: U32) -> U32:
@@ -32,8 +37,8 @@ def res512() -> U32:
 # The water flows on the same clock (Flow.advance), at its own pace when
 # H or G runs the day (Day.run).
 def advance(g: Game, +ms: U32) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, +held, edge, sel, res, +clock, bag} = g
-  G{Flow.advance(w, clock, ms), px, py, pz, yaw, pit, vy, held, edge, sel, res, Day.run(clock, ms, Util.on(held, 32768), Util.on(held, 16384)), bag}
+  G{w, Me{px, py, pz, yaw, pit, vy, +held, edge, sel, res, +clock, bag}} = g
+  G{Flow.advance(w, clock, ms), Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, Day.run(clock, ms, Util.on(held, 32768), Util.on(held, 16384)), bag}}
 
 # ---------- input ----------
 # Keys are a bitmask in `held` (kmask) and the edge of a press in `edge`. The
@@ -50,30 +55,23 @@ def kmask(+c: U32) -> U32:
     .|. kbit(c, 106, 1024) .|. kbit(c, 108, 2048) .|. kbit(c, 112, 256) .|. kbit(c, 102, 512)
     .|. kbit(c, 27, 4096) .|. kbit(c, 32, 8192) .|. kbit(c, 103, 16384) .|. kbit(c, 104, 32768) .|. kbit(c, 116, 65536) : U32)
 
-def key_apply(down: Bool, w: World.World, px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32,
-              +held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, +m: U32) -> Game:
-  match down:
-    case True{}:
-      G{w, px, py, pz, yaw, pit, vy, (held .|. m : U32),
-        (edge .|. (m .&. U32.not(held)) : U32), sel, res, clock, bag}
-    case False{}:
-      G{w, px, py, pz, yaw, pit, vy, (held .&. U32.not(m) : U32), edge, sel, res, clock, bag}
-
 # the digits 1..8 choose the block to place, 9 the bucket, 0 the torch;
 # C turns the weather (Wet.turn_key)
 def on_key(g: Game, +code: U32, +down: Bool) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, held, edge, +sel, res, clock, bag} = g
+  G{w, Me{px, py, pz, yaw, pit, vy, +held, edge, +sel, res, clock, bag}} = g
   +lower = Bool.pick(U32, ((code >= 65) && (code <= 90) : U32), (code + 32 : U32), code)
   +digit = down && (code >= 48 : U32) && (code <= 57 : U32)
-  key_apply(down, w, px, py, pz, yaw, pit, vy, held, edge,
-            Bool.pick(U32, digit, ((code - 39) % 10 : U32), sel), res, Wet.turn_key(down && U32.is_eq(lower, 99), clock), bag, kmask(lower))
+  +m = kmask(lower)
+  G{w, Me{px, py, pz, yaw, pit, vy, Bool.pick(U32, down, (held .|. m : U32), (held .&. U32.not(m) : U32)),
+    (edge .|. Bool.pick(U32, down, (m .&. U32.not(held) : U32), 0) : U32),
+    Bool.pick(U32, digit, ((code - 39) % 10 : U32), sel), res, Wet.turn_key(down && U32.is_eq(lower, 99), clock), bag}}
 
 # button 0 is the left one, 2 the right one
 def on_button(g: Game, +b: U32, +down: Bool) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  G{w, px, py, pz, yaw, pit, vy, held,
+  G{w, Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  G{w, Me{px, py, pz, yaw, pit, vy, held,
     (edge .|. Bool.pick(U32, U32.is_eq(b, 0) && down, 1024, 0) .|. Bool.pick(U32, U32.is_eq(b, 2) && down, 2048, 0) : U32),
-    sel, res, clock, bag}
+    sel, res, clock, bag}}
 
 # the wheel moves the choice d slots on, around the ten
 def roll(+sel: U32, +d: U32) -> U32:
@@ -82,25 +80,25 @@ def roll(+sel: U32, +d: U32) -> U32:
 # a scroll up chooses the slot before, down the slot after, one an event
 # whatever its size, as a trackpad's points would spin the hotbar
 def on_scroll(g: Game, +dy: F32) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  G{w, px, py, pz, yaw, pit, vy, held, edge,
-    roll(sel, Bool.pick(U32, (dy > 0.0 : F32), 9, Bool.pick(U32, (dy < 0.0 : F32), 1, 0))), res, clock, bag}
+  G{w, Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  G{w, Me{px, py, pz, yaw, pit, vy, held, edge,
+    roll(sel, Bool.pick(U32, (dy > 0.0 : F32), 9, Bool.pick(U32, (dy < 0.0 : F32), 1, 0))), res, clock, bag}}
 
 # the mouse turns the camera, 0.0045 rad a point; y grows downwards
 def on_look(g: Game, dx: F32, dy: F32) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  G{w, px, py, pz, (yaw + 0.0045 * dx : F32), F32.clamp((pit - 0.0045 * dy : F32), (0.0 - 1.45 : F32), 1.45),
-    vy, held, edge, sel, res, clock, bag}
+  G{w, Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  G{w, Me{px, py, pz, (yaw + 0.0045 * dx : F32), F32.clamp((pit - 0.0045 * dy : F32), (0.0 - 1.45 : F32), 1.45),
+    vy, held, edge, sel, res, clock, bag}}
 
 # takes the keys of the mask that went down since it was last asked: a frame
 # may take no step, which clears the rest (main.bend's switches, F and T)
 def pressed(g: Game, +bits: U32) -> Game & U32:
-  G{w, px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag} = g
-  (G{w, px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(bits) : U32), sel, res, clock, bag}, (edge .&. bits : U32))
+  G{w, Me{px, py, pz, yaw, pit, vy, held, +edge, sel, res, clock, bag}} = g
+  (G{w, Me{px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(bits) : U32), sel, res, clock, bag}}, (edge .&. bits : U32))
 
 def quit_now(g: Game) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  G{w, px, py, pz, yaw, pit, vy, held, (edge .|. 4096 : U32), sel, res, clock, bag}
+  G{w, Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+  G{w, Me{px, py, pz, yaw, pit, vy, held, (edge .|. 4096 : U32), sel, res, clock, bag}}
 
 def feed(evs: List<Event>, g: Game) -> Game:
   match evs:
@@ -277,75 +275,67 @@ def ax2(+held: U32, +negbit: U32, +posbit: U32) -> F32:
 def io_edges(edge: U32) -> U32:
   (edge .&. 4352 : U32)
 
-def step_done(px: F32, py: F32, pz: F32, vy: F32, yaw: F32, pit: F32,
-              held: U32, edge: U32, sel: U32, res: U32, clock: U32,
-              r: World.World & List<&2, Nat>) -> Game:
+def step_done(me: Me, r: World.World & List<&2, Nat>) -> Game:
+  Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, had} = me
   (w, bag) = r
-  G{w, px, py, pz, yaw, pit, vy, held, io_edges(edge), sel, res, clock, bag}
+  G{w, Me{px, py, pz, yaw, pit, vy, held, io_edges(edge), sel, res, clock, bag}}
 
-def step_edit(+npx: F32, +npy: F32, +npz: F32, nvy: F32, nyaw: F32, npit: F32,
-              held: U32, +edge: U32, +sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, w: World.World, ph: U32 & U32) -> Game:
+def step_edit(+me: Me, w: World.World, ph: U32 & U32) -> Game:
+  Me{+px, +py, +pz, yaw, pit, vy, held, +edge, +sel, res, clock, bag} = me
   (+prev, +hit) = ph
   +got = (hit > 0 : U32)
   +tgt = (prev - 1 : U32)
-  +onme = U32.is_eq(World.ix_x(tgt), F32.to_u32(npx)) && U32.is_eq(World.ix_z(tgt), F32.to_u32(npz))
-    && (World.ix_y(tgt) >= F32.to_u32((npy - eye() : F32)) : U32) && (World.ix_y(tgt) <= F32.to_u32((npy + 0.2 : F32)) : U32)
+  +onme = U32.is_eq(World.ix_x(tgt), F32.to_u32(px)) && U32.is_eq(World.ix_z(tgt), F32.to_u32(pz))
+    && (World.ix_y(tgt) >= F32.to_u32((py - eye() : F32)) : U32) && (World.ix_y(tgt) <= F32.to_u32((py + 0.2 : F32)) : U32)
   +pail_on = U32.is_eq(sel, 8)
   +brk = got && Util.on(edge, 1024)
   +use = got && (prev > 0 : U32) && Util.on(edge, 2048)
   +put = use && Bool.not(onme)
-  step_done(npx, npy, npz, nvy, nyaw, npit, held, edge, sel, res, clock,
+  step_done(me,
     edit_world(put && (sel < 8 : U32), tgt, True{}, sel,
       torch_put(use && U32.is_eq(sel, Torch.slot()), tgt,
         edit_world(brk && Bool.not(pail_on), (hit - 1 : U32), False{}, 0,
           pail(pail_on && (brk || put), put, tgt, (w, bag))))))
 
-def step_aim(+npx: F32, +npy: F32, +npz: F32, nvy: F32, nyaw: F32, npit: F32,
-             held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>, r: World.World & (U32 & U32)) -> Game:
+def step_aim(me: Me, r: World.World & (U32 & U32)) -> Game:
   (w, ph) = r
-  step_edit(npx, npy, npz, nvy, nyaw, npit, held, edge, sel, res, clock, bag, w, ph)
+  step_edit(me, w, ph)
 
-def step_bump(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, +land: Bool, bank: Bool,
-              +nyaw: F32, +npit: F32, +held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-              r: World.World & Bool) -> Game:
+def step_bump(me: Me, +npx: F32, +npz: F32, +ty: F32, below: Bool, bank: Bool, r: World.World & Bool) -> Game:
+  Me{px, +py, pz, +yaw, +pit, +vy, +held, edge, sel, res, clock, bag} = me
   (w, above) = r
-  +bump = (vy1 > 0.0 : F32) && above
+  +land = (vy < 0.0 : F32) && below
+  +bump = (vy > 0.0 : F32) && above
   +feet = (ty - eye() : F32)
   +npy = F32.clamp(Bool.pick(F32, land, (F32.floor(feet) + 1.0 + eye() : F32),
                              Bool.pick(F32, bump, py, ty)), eye(), 31.5)
   +nvy = Bool.pick(F32, (land && Util.on(held, 8192)) || bank, 0.2,
-                   Bool.pick(F32, land || bump, 0.0, vy1))
+                   Bool.pick(F32, land || bump, 0.0, vy))
   +cx = F32.to_u32(npx)
   +cz = F32.to_u32(npz)
   +lx = (npx - U32.to_f32(cx) + 64.0 : F32)
   +lz = (npz - U32.to_f32(cz) + 64.0 : F32)
-  step_aim(lx, npy, lz, nvy, nyaw, npit, held, edge, sel, res, clock, bag,
+  step_aim(Me{lx, npy, lz, yaw, pit, nvy, held, edge, sel, res, clock, bag},
            aim(World.follow(U32.to_nat(Util.apart(cz, 64)), False{}, (cz > 64 : U32),
                 World.follow(U32.to_nat(Util.apart(cx, 64)), True{}, (cx > 64 : U32), w)),
-                Util.Line{lx, npy, lz, Render.look_x(nyaw, npit), Render.look_y(npit), Render.look_z(nyaw, npit)}))
+                Util.Line{lx, npy, lz, Render.look_x(yaw, pit), Render.look_y(pit), Render.look_z(yaw, pit)}))
 
-def step_land(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, bank: Bool,
-              nyaw: F32, npit: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-              r: World.World & Bool) -> Game:
+def step_land(me: Me, +npx: F32, +npz: F32, +ty: F32, bank: Bool, r: World.World & Bool) -> Game:
   (w, below) = r
-  step_bump(npx, py, npz, ty, vy1, (vy1 < 0.0 : F32) && below, bank, nyaw, npit, held, edge, sel, res, clock, bag,
-            World.wsolid(w, npx, (ty + 0.2 : F32), npz))
+  step_bump(me, npx, npz, ty, below, bank, World.wsolid(w, npx, (ty + 0.2 : F32), npz))
 
-def step_z(+npx: F32, +py: F32, +pz: F32, +tz: F32, +vy1: F32, swim: Bool, bx: Bool,
-           nyaw: F32, npit: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-           r: World.World & Bool) -> Game:
+def step_z(+me: Me, +npx: F32, +tz: F32, swim: Bool, bx: Bool, r: World.World & Bool) -> Game:
+  Me{px, +py, +pz, yaw, pit, +vy, held, edge, sel, res, clock, bag} = me
   (w, +bz) = r
   +npz = Bool.pick(F32, bz, pz, tz)
-  +ty = (py + vy1 : F32)
-  step_land(npx, py, npz, ty, vy1, swim && (bx || bz), nyaw, npit, held, edge, sel, res, clock, bag,
-            World.wsolid(w, npx, (ty - eye() : F32), npz))
+  +ty = (py + vy : F32)
+  step_land(me, npx, npz, ty, swim && (bx || bz), World.wsolid(w, npx, (ty - eye() : F32), npz))
 
-def step_x(+px: F32, +py: F32, +pz: F32, +tx: F32, +tz: F32, +vy1: F32, swim: Bool,
-           nyaw: F32, npit: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-           r: World.World & Bool) -> Game:
+def step_x(+me: Me, +tx: F32, +tz: F32, swim: Bool, r: World.World & Bool) -> Game:
+  Me{+px, +py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
   (w, +bx) = r
   +npx = Bool.pick(F32, bx, px, tx)
-  step_z(npx, py, pz, tz, vy1, swim, bx, nyaw, npit, held, edge, sel, res, clock, bag, blocked(w, npx, py, tz))
+  step_z(me, npx, tz, swim, bx, blocked(w, npx, py, tz))
 
 # In water at the waist the player swims: the water's lift nearly balances
 # gravity, so they sink slowly and the water drags; space swims up, to a
@@ -353,8 +343,8 @@ def step_x(+px: F32, +py: F32, +pz: F32, +tx: F32, +tz: F32, +vy1: F32, swim: Bo
 # wall met swimming is a bank: the player pushes off it as off the ground,
 # a push the water's clamp holds down until the waist is out, where it
 # carries them over the bank. Out of water, the walk and the fall.
-def step_swim(+px: F32, +py: F32, +pz: F32, yaw: F32, pit: F32, +vy: F32, +held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-              r: World.World & Bool) -> Game:
+def step_swim(me: Me, r: World.World & Bool) -> Game:
+  Me{+px, +py, +pz, yaw, pit, +vy, +held, edge, sel, res, clock, bag} = me
   (w, +swim) = r
   +nyaw = (yaw + 0.055 * ax2(held, 64, 128) : F32)
   +npit = F32.clamp((pit + 0.045 * ax2(held, 32, 16) : F32), (0.0 - 1.45 : F32), 1.45)
@@ -368,15 +358,20 @@ def step_swim(+px: F32, +py: F32, +pz: F32, yaw: F32, pit: F32, +vy: F32, +held:
   +vy1 = Bool.pick(F32, swim,
     F32.clamp((vy * 0.85 + Bool.pick(F32, Util.on(held, 8192), 0.008, (0.0 - 0.003 : F32)) : F32), (0.0 - 0.08 : F32), 0.06),
     F32.max((vy - 0.012 : F32), (0.0 - 0.9 : F32)))
-  step_x(px, py, pz, tx, tz, vy1, swim, nyaw, npit, held, edge, sel, res, clock, bag, blocked(w, tx, py, pz))
+  step_x(Me{px, py, pz, nyaw, npit, vy1, held, edge, sel, res, clock, bag}, tx, tz, swim, blocked(w, tx, py, pz))
 
 def step(g: Game) -> Game:
-  G{w, +px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  step_swim(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, World.wet_at(w, px, (py - 0.8 : F32), pz))
+  G{w, +me} = g
+  Me{+px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
+  step_swim(me, World.wet_at(w, px, (py - 0.8 : F32), pz))
 
 # where the player stands, or stood
 type Spot is Data:
   Spot{x: F32, y: F32, z: F32}
+
+def spot(me: Me) -> Spot:
+  Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
+  Spot{px, py, pz}
 
 # n steps, and where the player stood before the last of them
 def steps(n: Nat, from: Spot, g: Game) -> Spot & Game:
@@ -384,8 +379,8 @@ def steps(n: Nat, from: Spot, g: Game) -> Spot & Game:
     case 0n:
       (from, g)
     case 1n+m:
-      G{w, +px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-      steps(m, Spot{px, py, pz}, step(G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}))
+      G{w, +me} = g
+      steps(m, spot(me), step(G{w, me}))
 
 # x or z a part `a` of the way from the last step's start to its end; a step
 # is under half a block, and one that crossed into the next column took the
@@ -399,14 +394,10 @@ def between(from: Spot, to: Spot, +a: F32) -> Spot:
   Spot{tx, +ty, tz} = to
   Spot{along(x, tx, a), (ty - (1.0 - a) * (ty - y) : F32), along(z, tz, a)}
 
-def spot(g: Game) -> Game & Spot:
-  G{w, +px, +py, +pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-  (G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}, Spot{px, py, pz})
-
-def put(g: Game, at: Spot) -> Game:
-  G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
+def moved(me: Me, at: Spot) -> Me:
+  Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
   Spot{x, y, z} = at
-  G{w, x, y, z, yaw, pit, vy, held, edge, sel, res, clock, bag}
+  Me{x, y, z, yaw, pit, vy, held, edge, sel, res, clock, bag}
 
 # the world's array, its words past the light's plane enough for a render's pixels
 def ring_for(+res: U32) -> Array<U32>:
@@ -415,7 +406,7 @@ def ring_for(+res: U32) -> Array<U32>:
 # the world's corner starts far from zero, so walking west never wraps it
 def start_at(+res: U32) -> Game:
   G{World.load_world(World.W{ring_for(res), World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512),
-    64.5, 30.0, 64.5, 0.0, (0.0 - 0.55 : F32), 0.0, 0, 0, 0, res, Day.morning(), Inventory.empty()}
+    Me{64.5, 30.0, 64.5, 0.0, (0.0 - 0.55 : F32), 0.0, 0, 0, 0, res, Day.morning(), Inventory.empty()}}
 
 def start() -> Game:
   start_at(res512())
