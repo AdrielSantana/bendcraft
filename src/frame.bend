@@ -1,5 +1,6 @@
 import Base
 import ./world.bend as World
+import ./looks.bend as Looks
 import ./render.bend as Render
 import ./util.bend as Util
 import ./screen.bend as Screen
@@ -181,26 +182,26 @@ def view_w(~draw: Screen.Draw(), old: Image, +px: F32, +py: F32, +pz: F32, +yaw:
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   view_fin(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, meta,
-           cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Render.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock))))
+           cast_seen(~draw, old, Render.sighted(ring, Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Looks.with_partial(more, (np > 0 : U32)), sel, fl, rw, rh, clock))))
 
 # the frame with the render's flags (Render.Cam), all looks on for the game;
-# `more` holds the looks the flags word has no room for (Render.looks_base).
+# `more` holds the looks the flags word has no room for (Looks.all_base).
 # `old` is the image it takes the place of, given back to the heap
 def view_more(old: Image, g: Player.Game, +fl: U32, more: U32) -> Player.Game & Image:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
   view_w(~Screen.pixel, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, fl, more, w)
 
 def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
-  view_more(Pix{0}, g, fl, Render.looks_base())
+  view_more(Pix{0}, g, fl, Looks.all_base())
 
 def view_in(wet: Bool, old: Image, g: Player.Game) -> Player.Game & Image:
   match wet:
     case False{}:
       Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-      view_w(~Screen.dry, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Render.looks(), Render.looks_base(), w)
+      view_w(~Screen.dry, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Looks.all(), Looks.all_base(), w)
     case True{}:
       Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = g
-      view_w(~Screen.wet, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Render.looks(), Render.looks_base(), w)
+      view_w(~Screen.wet, old, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, Looks.all(), Looks.all_base(), w)
 
 # the game's own, over the last image
 def view_over(old: Image, g: Player.Game) -> Player.Game & Image:

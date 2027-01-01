@@ -1,6 +1,7 @@
 import Base
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/looks.bend as Looks
 import ../src/water.bend as Water
 import ../src/wet.bend as Wet
 import ../src/render.bend as Render
@@ -208,7 +209,7 @@ def no_silhouette(+fl: U32, +sun_y: F32) -> Bool:
 def surface_ray_w(+fl: U32, +under: Bool, w: World.World) -> U32:
   World.W{ring, meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
-  pixel(Render.shoot(ring, Render.with_partial(0, (np > 0 : U32)), 0, Wet.now(0), 64.5, Bool.pick(F32, under, 10.5, 14.5), 64.5,
+  pixel(Render.shoot(ring, Looks.with_partial(0, (np > 0 : U32)), 0, Wet.now(0), 64.5, Bool.pick(F32, under, 10.5, 14.5), 64.5,
     0.0, (0.0 - 1.0 : F32), 0.0, Util.rgb(130, 170, 235), fl, 0.48, 0.8, 0.36, 0))
 
 def surface_ray(fl: U32, under: Bool, blocked: Bool) -> U32:
@@ -279,8 +280,8 @@ def main() -> IO(Unit):
       && U32.is_eq(voxel_of(World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, 3), 64, 10, 64), 8)
       && U32.is_eq(amount(World.pour(World.edit(empty(), 64, 64, 10, True{}, 2), 64, 10, 64, 5), 64, 10, 64), 0),
       "an amount poured reads back, is capped at 255, sets the mask's bit exactly when over zero, and a solid cell holds none")
-    Lib.expect(U32.is_ne(surface_ray_w(Render.looks(), False{}, World.pour(surface_pool(), 64, 10, 64, 128)), surface_ray_w(Render.looks(), False{}, surface_pool()))
-      && U32.is_eq(surface_ray_w(Render.looks(), False{}, World.pour(surface_pool(), 64, 10, 64, 255)), surface_ray_w(Render.looks(), False{}, surface_pool())),
+    Lib.expect(U32.is_ne(surface_ray_w(Looks.all(), False{}, World.pour(surface_pool(), 64, 10, 64, 128)), surface_ray_w(Looks.all(), False{}, surface_pool()))
+      && U32.is_eq(surface_ray_w(Looks.all(), False{}, World.pour(surface_pool(), 64, 10, 64, 255)), surface_ray_w(Looks.all(), False{}, surface_pool())),
       "a half-full top cell renders another surface; a full one the same")
     Lib.expect(F32.is_eq(Water.fresnel(True{}, (0.0 - 1.0 : F32)), 1.0)
       && F32.is_eq(Water.fresnel(True{}, 2.0), 0.02), "Fresnel clamps its angular input")
@@ -288,13 +289,13 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(surface_ray(31457280, True{}, False{}), surface_ray(14680064, True{}, False{}))
       && U32.is_eq(surface_ray(31457280, False{}, True{}), surface_ray(14680064, False{}, True{})), "reflection leaves submerged eyes and foreground banks unchanged")
     Lib.expect(U32.is_eq(emerged_ray(31457288, 0.8, 40), emerged_ray(14680072, 0.8, 40)), "upward water exit does not acquire a sky mirror")
-    Lib.expect(U32.is_eq(surface_ray(Render.looks(), True{}, False{}), surface_ray((Render.looks() .&. U32.not(1048576) : U32), True{}, False{}))
-      && U32.is_eq(surface_ray(Render.looks(), False{}, True{}), surface_ray((Render.looks() .&. U32.not(1048576) : U32), False{}, True{})),
+    Lib.expect(U32.is_eq(surface_ray(Looks.all(), True{}, False{}), surface_ray((Looks.all() .&. U32.not(1048576) : U32), True{}, False{}))
+      && U32.is_eq(surface_ray(Looks.all(), False{}, True{}), surface_ray((Looks.all() .&. U32.not(1048576) : U32), False{}, True{})),
       "ripples preserve submerged eyes and foreground banks")
-    Lib.expect(U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), Render.looks(), 15.5, (0.0 - 0.1 : F32)), far_surface_w(pool(88n, empty(), 40, 128), (Render.looks() .&. U32.not(8) : U32), 15.5, (0.0 - 0.1 : F32)))
-      && U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), Render.looks(), 15.5, (0.0 - 0.1 : F32)), Util.rgb(100, 140, 180)),
+    Lib.expect(U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), Looks.all(), 15.5, (0.0 - 0.1 : F32)), far_surface_w(pool(88n, empty(), 40, 128), (Looks.all() .&. U32.not(8) : U32), 15.5, (0.0 - 0.1 : F32)))
+      && U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), Looks.all(), 15.5, (0.0 - 0.1 : F32)), Util.rgb(100, 140, 180)),
       "air fog dims a reflecting water top 45 blocks off and leaves it in view")
-    Lib.expect(U32.is_eq(far_surface_w(low_pool(), Render.looks(), 5.5, (0.0 - 0.05 : F32)), Util.rgb(100, 140, 180)), "the mist hides a reflecting water top 50 blocks off in low ground: the exact sky")
+    Lib.expect(U32.is_eq(far_surface_w(low_pool(), Looks.all(), 5.5, (0.0 - 0.05 : F32)), Util.rgb(100, 140, 180)), "the mist hides a reflecting water top 50 blocks off in low ground: the exact sky")
     Lib.expect(no_silhouette(2157969416, 0.8) && no_silhouette(2157969416, 0.0)
       && no_silhouette(2157969416, (0.0 - 1.0 : F32)), "an emerged ray in low ground: the mist hides a wall 54 blocks off whole, the sky through the same water, in daytime, twilight and night, and keeps a nearby wall")
     Lib.expect(no_silhouette(2153775112, 0.8), "the same with the water fog off")

@@ -1,6 +1,6 @@
 import Base
 import ../src/world.bend as World
-import ../src/render.bend as Render
+import ../src/looks.bend as Looks
 import ../src/player.bend as Player
 import ../src/frame.bend as Frame
 import ../src/torch.bend as Torch
@@ -68,49 +68,49 @@ type Run is Type:
 
 # a look turned off: the flags' bits and the base's it clears
 def off(name: String, +fl: U32, +more: U32) -> Run:
-  Run{name, 1, (Render.looks() .&. U32.not(fl) : U32), (Render.looks_base() .&. U32.not(more) : U32)}
+  Run{name, 1, (Looks.all() .&. U32.not(fl) : U32), (Looks.all_base() .&. U32.not(more) : U32)}
 
 # the renders, in order: a warm-up, all on, each look off, the rays alone,
 # the hits, the steps
 def plan() -> List<Run>:
-  [Run{"warm-up, the GPU program loads", 0, Render.looks(), Render.looks_base()},
+  [Run{"warm-up, the GPU program loads", 0, Looks.all(), Looks.all_base()},
    off("all on           ", 0, 0),
-   off("shadow off       ", 1, 0),
-   off("occlusion off    ", 2, 0),
-   off("texture off      ", 4, 0),
-   off("distance fog off ", 8, 0),
-   off("day cycle off    ", 33554432, 0),
-   off("sky gradient off ", 67108864, 0),
-   off("sun disc off     ", 134217728, 0),
-   off("horizon glow off ", 268435456, 0),
-   off("stars off        ", 536870912, 0),
-   off("moon off         ", 1073741824, 0),
-   off("height fog off   ", 2147483648, 0),
-   off("water off        ", 2097152, 0),
-   off("water fog off    ", 4194304, 0),
-   off("Fresnel off      ", 8388608, 0),
-   off("sky reflection off", 16777216, 0),
-   off("ripples off      ", 1048576, 0),
-   off("clouds off       ", 128, 0),
-   off("cloud shadows off", 256, 0),
-   off("rain off         ", 512, 0),
-   off("wet off          ", 1024, 0),
-   off("meadow off       ", 2048, 0),
-   off("leaves' holes off", 4096, 0),
-   off("leaf light off   ", 8192, 0),
-   off("leaf wind off    ", 16384, 0),
-   off("underside off    ", 32768, 0),
-   off("mirror meadow off", 65536, 0),
-   off("light colour off ", 131072, 0),
-   off("sun halo off     ", 262144, 0),
-   off("lens off         ", 524288, 0),
-   off("world mirror off ", 0, 134217728),
-   off("caustic off      ", 0, 268435456),
-   off("shafts off       ", 0, 1073741824),
-   off("torch light off  ", 0, 2147483648),
+   off("shadow off       ", Looks.shadow(), 0),
+   off("occlusion off    ", Looks.occlusion(), 0),
+   off("texture off      ", Looks.texture(), 0),
+   off("distance fog off ", Looks.fog(), 0),
+   off("day cycle off    ", Looks.day(), 0),
+   off("sky gradient off ", Looks.gradient(), 0),
+   off("sun disc off     ", Looks.sun(), 0),
+   off("horizon glow off ", Looks.horizon(), 0),
+   off("stars off        ", Looks.stars(), 0),
+   off("moon off         ", Looks.moon(), 0),
+   off("height fog off   ", Looks.height_fog(), 0),
+   off("water off        ", Looks.water(), 0),
+   off("water fog off    ", Looks.water_fog(), 0),
+   off("Fresnel off      ", Looks.fresnel(), 0),
+   off("sky reflection off", Looks.sky_mirror(), 0),
+   off("ripples off      ", Looks.ripples(), 0),
+   off("clouds off       ", Looks.clouds(), 0),
+   off("cloud shadows off", Looks.cloud_shadow(), 0),
+   off("rain off         ", Looks.rain(), 0),
+   off("wet off          ", Looks.wet(), 0),
+   off("meadow off       ", Looks.meadow(), 0),
+   off("leaves' holes off", Looks.holes(), 0),
+   off("leaf light off   ", Looks.leaf_light(), 0),
+   off("leaf wind off    ", Looks.leaf_wind(), 0),
+   off("underside off    ", Looks.underside(), 0),
+   off("mirror meadow off", Looks.mirror_meadow(), 0),
+   off("light colour off ", Looks.hue(), 0),
+   off("sun halo off     ", Looks.halo(), 0),
+   off("lens off         ", Looks.lens(), 0),
+   off("world mirror off ", 0, Looks.world_mirror()),
+   off("caustic off      ", 0, Looks.caustic()),
+   off("shafts off       ", 0, Looks.shafts()),
+   off("torch light off  ", 0, Looks.torches()),
    Run{"rays alone       ", 1, 0, 0},
-   Run{"hits             ", 2, 64, Render.looks_base()},
-   Run{"steps           ", 3, 32, Render.looks_base()}]
+   Run{"hits             ", 2, Looks.hits(), Looks.all_base()},
+   Run{"steps           ", 3, Looks.steps(), Looks.all_base()}]
 
 def dec(+t: U32) -> String:
   U32.show((t / 10 : U32)) ++ "." ++ U32.show((t % 10 : U32))

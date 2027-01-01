@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./looks.bend as Looks
 import ./sky.bend as Sky
 
 # THE TORCH: the hotbar's tenth slot, key 0, infinite for now. In the
@@ -16,16 +17,16 @@ def slot() -> U32: 9
 
 def reach() -> F32: 14.0
 
-def held(+base: U32) -> Bool: Util.on(base, 67108864)
+def held(+base: U32) -> Bool: Util.on(base, Looks.held())
 
 # the torches' look, bit 31: the light in the hand and the placed ones'
-def lights(+base: U32) -> Bool: Util.on(base, 2147483648)
+def lights(+base: U32) -> Bool: Util.on(base, Looks.torches())
 
 def chosen(+sel: U32) -> Bool: U32.is_eq((sel % 16 : U32), slot())
 
 # the camera's base with the torch in hand when the choice is its slot
 def in_hand(+base: U32, +sel: U32) -> U32:
-  Bool.pick(U32, chosen(sel) && lights(base), (base .|. 67108864 : U32), base)
+  Bool.pick(U32, chosen(sel) && lights(base), (base .|. Looks.held() : U32), base)
 
 # how bright the flame burns at the clock ck: three waves, each whole in a
 # minute, so the loop never jumps

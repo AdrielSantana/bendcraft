@@ -124,7 +124,7 @@ fastest frames, swapping the order every round (the build that runs
 second reads slower on a busy machine), never by one run: the small sizes read twice as slow on a
 busy or cold machine. The user's machine is often busy.
 - **A look is a flag.** Whatever a pixel can do without (shadow, fog,
-water's reflection, clouds) gets a bit in `Cam.fl` and a line in
+water's reflection, clouds) gets a bit in `src/looks.bend` and a line in
 `test/profile.bend`, from its first commit, and its cost goes in
 `docs/engine.md`'s "What costs what".
 - **A rule is a law.** Whatever the game promises (a count never under
@@ -252,10 +252,10 @@ noise.
 
 ## The code's fixed points
 
-- `Cam.fl`: 1 shadow, 2 occlusion, 4 texture, 8 fog; 32 and 64 are the profile's debug renders; 128 the clouds, 256 their shadows, 512 the rain, 1024 the wet, 2048 the meadow, 4096 the leaves' holes, 8192 the sun through them, 16384 the leaves in the wind, 32768 the surface seen from under the water, 65536 the meadow in the water's mirrors, 131072 the light's colour, 262144 the sun's halo, 524288 the lens; 16 is spare.
-Bit 20 is ripples, bit 21 water, bit 22 water fog,
-bit 23 Fresnel and bit 24 sky reflection. Bits 25..31 enable day cycle, sky gradient, sun disc,
-horizon glow, stars, moon and height fog (`Render.looks()`); the moon's bit is its disc, its sky and its light on the world once the sun has set (`Sky.side`). Test flags by mask (`Util.on`), never by `<`.
+- The looks are `src/looks.bend`'s, a bit each of `Cam.fl` or of `Cam.base`'s
+high bits; of `fl` the bit 16 is spare. Name them (`Util.on(fl,
+Looks.meadow())`), never a number, never by `<`. The moon's is its disc, its
+sky and its light on the world once the sun has set (`Sky.side`).
 - `Cam.far`: the far map's corner mod 256, x's over z's
 (`World.far_cam`); the device walks the map in the window's coordinates
 plus 64, plus those remainders, plus 256 (`Render.run_far`).
@@ -266,13 +266,12 @@ read it. `Cam.weather` and `Cam.wet` are what it says of the weather and
 of the wet (`Clouds.weather`, `Wet.left`), found on the host once a frame;
 the render hands the three about as one record, `Clouds.Now`, which
 `Wet.now` makes of a clock.
-- `Cam.base`: low 14 bits address the ring, and the camera keeps only
-those of the corner's word (`Water.with_looks`). Bits 27..31 are the
-looks `Cam.fl` has no room for: `Render.looks_base()` holds the ones on
-by default and `Water.with_looks` puts them in; 27 is the world in the
-water's mirror, 28 the caustic on its bed, 29 says the window holds
-partial water (`Render.with_partial`, from `World.partials`; the DDA is
-specialized on it, `~partial`), 30 the shafts, the sun's light in the haze (`src/shafts.bend`), 31 the torches' light, in the hand and placed; bit 26 says the eye holds the torch (`Torch.in_hand`, from the choice, with bit 31 on). Bits 14..25 are spare.
+- `Cam.base`: the low 14 bits address the ring, and the camera keeps only
+those of the corner's word; `Looks.in_base` puts in the looks `Cam.fl` has no
+room for, bits 27..31, all taken. One is no look: the window holds partial
+water (`Looks.partial`, from `World.partials`; the DDA is specialized on it,
+`~partial`), and so is bit 26, the eye holds the torch (`Torch.in_hand`, from
+the choice). Bits 14..25 are spare, and `in_base` lets none through.
 - A walk's fuel is a bound, not a cost: it ends at its answer, and only the
 SIMD groups with a ray that goes on pay (the eye's 60 steps and the far
 walk's, under 1 ms at 735x462; the last 16 of the mirror's 32, 0.25 where there

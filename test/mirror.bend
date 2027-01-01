@@ -3,6 +3,7 @@ import ./lib.bend as Lib
 import ../src/water.bend as Water
 import ../src/wet.bend as Wet
 import ../src/render.bend as Render
+import ../src/looks.bend as Looks
 import ../src/world.bend as World
 import ../src/player.bend as Player
 
@@ -70,5 +71,5 @@ def main() -> IO(Unit):
       "the mirror shows the sky behind it byte for byte where it meets nothing, a near block over it, and one at its reach's end faded into it")
     Lib.expect(U32.is_ne(shows(lawned(Player.start()), 67584, 55.5, 30.2), 123456) && U32.is_eq(shows(lawned(Player.start()), 2048, 55.5, 30.2), 123456),
       "the mirror skimming a row of grass tops meets the meadow's blades, and passes over the bare tops with bit 16 off")
-    Lib.expect(Water.mirror_on(Water.with_looks(16383, Render.looks_base()))
-      && Bool.not(Water.mirror_on(Water.with_looks(4294967295, 0))), "the look rides in the base's bit 27 and nowhere else")
+    Lib.expect(Water.mirror_on(Looks.in_base(16383, Looks.all_base()))
+      && Bool.not(Water.mirror_on(Looks.in_base(4294967295, 0))), "the look rides in the base's bit 27 and nowhere else")

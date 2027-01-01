@@ -8,6 +8,7 @@
 
 import Base
 import ./src/util.bend as Util
+import ./src/looks.bend as Looks
 import ./src/world.bend as World
 import ./src/player.bend as Player
 import ./src/render.bend as Render
@@ -429,7 +430,7 @@ law water_fog_has_its_own_flag:
   {Water.fog_on(2097152) == False{} : Bool}
 
 law water_fog_is_on_by_default:
-  {Water.fog_on(Render.looks()) == True{} : Bool}
+  {Water.fog_on(Looks.all()) == True{} : Bool}
 
 # Every hit word the eye's walk can hold, a face's code in bits 0 and 1,
 # whether the ray came wet in bit 9 and a torch in bit 10: the water-top
@@ -454,7 +455,7 @@ law water_fresnel_has_its_own_flag:
   {(Water.fresnel_on(8388608), Water.fresnel_on(16777216)) == (True{}, False{}) : Bool & Bool}
 
 law water_surface_looks_are_on_by_default:
-  {(Water.reflection_on(Render.looks()), Water.fresnel_on(Render.looks())) == (True{}, True{}) : Bool & Bool}
+  {(Water.reflection_on(Looks.all()), Water.fresnel_on(Looks.all())) == (True{}, True{}) : Bool & Bool}
 
 law ripple_clock_returns_after_a_turn:
   for t: U32
@@ -467,7 +468,7 @@ law ripple_lattice_follows_recentering:
   {(Water.lattice(16383, 65, 64), Water.lattice((16383 + 129 : U32), 64, 63)) == (8383, 8383) : U32 & U32}
 
 law ripple_flag_is_independent:
-  {(Water.ripples_on(1048576), Water.ripples_on(25165824), Water.ripples_on(Render.looks())) == (True{}, False{}, True{}) : Bool & (Bool & Bool)}
+  {(Water.ripples_on(1048576), Water.ripples_on(25165824), Water.ripples_on(Looks.all())) == (True{}, False{}, True{}) : Bool & (Bool & Bool)}
 
 # --- the world in the water's mirror ------------------------------------------
 # Its look rides in bit 27 of the camera's base: it reads back, it is off
@@ -475,19 +476,19 @@ law ripple_flag_is_independent:
 # ring's address.
 
 law mirror_look_reads_back:
-  {Water.mirror_on(Water.with_looks(16383, Render.looks_base())) == True{} : Bool}
+  {Water.mirror_on(Looks.in_base(16383, Looks.all_base())) == True{} : Bool}
 
 law mirror_look_is_off_unasked:
-  {Water.mirror_on(Water.with_looks(4294967295, 0)) == False{} : Bool}
+  {Water.mirror_on(Looks.in_base(4294967295, 0)) == False{} : Bool}
 
 law mirror_look_keeps_the_ring:
-  {(World.col_at(Water.with_looks(4294967295, 4294967295), 127, 127) % 262144 : U32) == (World.col_at(4294967295, 127, 127) % 262144 : U32) : U32}
+  {(World.col_at(Looks.in_base(4294967295, 4294967295), 127, 127) % 262144 : U32) == (World.col_at(4294967295, 127, 127) % 262144 : U32) : U32}
 
 law caustic_look_reads_back:
-  {Water.caustic_on(Water.with_looks(16383, Render.looks_base())) == True{} : Bool}
+  {Water.caustic_on(Looks.in_base(16383, Looks.all_base())) == True{} : Bool}
 
 law caustic_look_is_off_unasked:
-  {Water.caustic_on(Water.with_looks(4294967295, 134217728)) == False{} : Bool}
+  {Water.caustic_on(Looks.in_base(4294967295, 134217728)) == False{} : Bool}
 
 # --- the flow: one transfer ----------------------------------------------
 # (what moves is a function of two amounts, down what fits (World.fits

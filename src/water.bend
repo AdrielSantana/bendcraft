@@ -2,17 +2,12 @@ import Base
 import ./sky.bend as Sky
 import ./util.bend as Util
 import ./clouds.bend as Clouds
+import ./looks.bend as Looks
 
-# Array indices wrap at 2^18 words: only 14 column-address bits matter.
-# Bits 27..31 are looks the flags word has no room for, put there by the
-# camera (27: the world in the water's mirror, 28: the caustic on its
-# bed); none of them changes a world load. The ripples loop every 8.192
-# seconds of the game's clock.
+# the ripples loop every 8.192 seconds of the game's clock
 def phase(t: U32) -> U32: (t .&. 8191 : U32)
-def mirror_on(base: U32) -> Bool: Util.on(base, 134217728)
-def caustic_on(base: U32) -> Bool: Util.on(base, 268435456)
-def with_looks(base: U32, more: U32) -> U32:
-  ((base .&. 16383) .|. (more .&. 4160749568) : U32)
+def mirror_on(base: U32) -> Bool: Util.on(base, Looks.world_mirror())
+def caustic_on(base: U32) -> Bool: Util.on(base, Looks.caustic())
 def lattice(base: U32, x: U32, z: U32) -> U32:
   ((base + x * 128 + z) .&. 16383 : U32)
 
@@ -100,10 +95,10 @@ def opacity(from_air: Bool, +depth: F32) -> F32:
 def lit_path(depth: F32, dy: F32) -> F32:
   (depth * (1.0 + F32.max((0.0 - dy : F32), 0.0)) : F32)
 
-def fog_on(fl: U32) -> Bool: Util.on(fl, 4194304)
-def fresnel_on(fl: U32) -> Bool: Util.on(fl, 8388608)
-def reflection_on(fl: U32) -> Bool: Util.on(fl, 16777216)
-def ripples_on(fl: U32) -> Bool: Util.on(fl, 1048576)
+def fog_on(fl: U32) -> Bool: Util.on(fl, Looks.water_fog())
+def fresnel_on(fl: U32) -> Bool: Util.on(fl, Looks.fresnel())
+def reflection_on(fl: U32) -> Bool: Util.on(fl, Looks.sky_mirror())
+def ripples_on(fl: U32) -> Bool: Util.on(fl, Looks.ripples())
 
 # Hash the same world lattice as the ring, so integer recentering cannot
 # move the pattern. Offsetting both coordinates keeps floor inputs positive.

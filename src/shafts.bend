@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./looks.bend as Looks
 import ./sky.bend as Sky
 import ./clouds.bend as Clouds
 
@@ -112,7 +113,7 @@ def over(h: Haze, +prof: U32, +air: U32, +c: U32) -> U32:
 # the look is on while the sun or the moon is up, and not for the
 # profile's counts
 def on(+fl: U32, +base: U32, +ly: F32) -> Bool:
-  Util.on(base, 1073741824) && Bool.not(Util.on(fl, 96)) && (Sky.up(Sky.moon_on(fl), ly) > 0.0 : F32)
+  Util.on(base, Looks.shafts()) && Bool.not(Util.on(fl, Looks.counts())) && (Sky.up(Sky.moon_on(fl), ly) > 0.0 : F32)
 
 # how far a ray the window's walk let go on crosses the haze: to the
 # clouds, or as far as the points reach

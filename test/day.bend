@@ -4,6 +4,7 @@ import ../src/day.bend as Day
 import ../src/inventory.bend as Inventory
 import ../src/sky.bend as Sky
 import ../src/render.bend as Render
+import ../src/looks.bend as Looks
 import ../src/world.bend as World
 import ../src/player.bend as Player
 import ../src/save.bend as Save
@@ -60,7 +61,7 @@ def hazed(+ly: F32, +prof: U32, +tr: F32, +d: F32, +blades: F32) -> U32:
 # the shafts along the ray from an eye at y 20 of the world w straight
 # ahead, level, under the fixed sun, the clouds' shadows off
 def shafts_in(w: Array<U32>) -> U32:
-  shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Render.looks_base(), 0, 0, 64, 64, 0), w, 32, 32))
+  shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Looks.all_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
 def clock(g: Player.Game) -> U32:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag} = g
@@ -273,14 +274,14 @@ def dry(+sum: U32) -> Bool:
 # the clock t
 def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
   shown(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), 0, 0, Wet.now(t), x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
-    Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Render.looks(), 0.48, 0.8, 0.36, ([word : U32^20n], 6789)))
+    Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Looks.all(), 0.48, 0.8, 0.36, ([word : U32^20n], 6789)))
 
 # the same face, a puddle's, in the second morning's rain, beside a pillar
 # standing a column along x from it (over z 64 and 65), with the looks in
 # the camera's base: what it shows
 def by_pillar(+more: U32, +x: F32) -> U32:
-  shown(Render.soak(True{}, False{}, Wet.left(1203323), Water.with_looks(0, more), 0, Wet.now(1203323), x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
-    Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Render.looks(), 0.48, 0.8, 0.36,
+  shown(Render.soak(True{}, False{}, Wet.left(1203323), Looks.in_base(0, more), 0, Wet.now(1203323), x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
+    Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Looks.all(), 0.48, 0.8, 0.36,
     (Array.set(U32, Array.set(U32, [0 : U32^20n], World.col_at(0, (F32.to_u32(x) + 1 : U32), 64), 4294967295),
       World.col_at(0, (F32.to_u32(x) + 1 : U32), 65), 4294967295), 6789)))
 
@@ -299,8 +300,8 @@ def ringed(n: Nat, +x: F32, +word: U32, +count: U32) -> U32:
       count
     case 1n+k:
       ringed(k, (x + 0.07 : F32), word, (count + Bool.pick(U32,
-        F32.is_eq(bent(Render.mirrored(True{}, False{}, 0, Wet.now(1203323), 1.0, Render.looks(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0))),
-          bent(Render.mirrored(True{}, False{}, 0, Wet.now(1203323), 0.0, Render.looks(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0)))), 0, 1) : U32))
+        F32.is_eq(bent(Render.mirrored(True{}, False{}, 0, Wet.now(1203323), 1.0, Looks.all(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0))),
+          bent(Render.mirrored(True{}, False{}, 0, Wet.now(1203323), 0.0, Looks.all(), 0, x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0, 4.0, 0.48, 0.8, 0.36, ([word : U32^20n], 0)))), 0, 1) : U32))
 
 # the first x along z = 64.5 from x where a puddle of the wettest ground
 # covers the whole top
@@ -351,7 +352,7 @@ def looks_of(cam: Render.Cam) -> U32:
   fl
 
 def looks_at(+t: U32) -> U32:
-  looks_of(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Render.looks(), 64, 64, t))
+  looks_of(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Looks.all(), 64, 64, t))
 
 def same_cam(a: Render.Cam, r: Array<U32> & Render.Cam) -> Bool:
   Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = a
@@ -408,8 +409,8 @@ def main() -> IO(Unit):
       "the drops are the world's: the same when the window moves a column under the eye, others when the eye moves through them")
     Lib.expect(shared(0.00584, 0.00584) && shared((0.0 - 0.00584 : F32), 0.00584) && shared(0.00584, (0.0 - 0.00584 : F32)) && shared((0.0 - 0.00584 : F32), (0.0 - 0.00584 : F32)),
       "the drops gathered about a tile's middle are those its corners' rays would find")
-    Lib.expect(U32.is_eq(looks_at(1203323), Render.looks()) && U32.is_eq(looks_at(1769472), Render.looks())
-      && U32.is_eq((looks_at(Day.morning()) .|. Render.rainy() : U32), Render.looks()) && Bool.not(Util.on(looks_at(Day.morning()), Render.rainy())),
+    Lib.expect(U32.is_eq(looks_at(1203323), Looks.all()) && U32.is_eq(looks_at(1769472), Looks.all())
+      && U32.is_eq((looks_at(Day.morning()) .|. Looks.rainy() : U32), Looks.all()) && Bool.not(Util.on(looks_at(Day.morning()), Looks.rainy())),
       "a dry world's camera leaves out the looks of the rain and of the wet, a wet one's keeps them after the rain too")
     Lib.expect((Wet.left(1203323) > 0.5 : F32) && F32.is_eq(Rain.amount(Clouds.weather(1769472)), 0.0) && (Wet.left(1769472) > 0.0 : F32)
       && F32.is_eq(Wet.left(2293760), 0.0) && F32.is_eq(Wet.left(3145728), 0.0) && F32.is_eq(Wet.left(Day.morning()), 0.0)
@@ -422,7 +423,7 @@ def main() -> IO(Unit):
     Lib.expect((puddles(512n, 0.5, 1.0, 0) > 51 : U32) && (puddles(512n, 0.5, 1.0, 0) < 307 : U32)
       && (puddles(512n, 0.5, 0.4, 0) < puddles(512n, 0.5, 1.0, 0) : U32) && U32.is_eq(puddles(512n, 0.5, 0.0, 0), 0),
       "puddles cover some of the ground's tops in the rain, less as it dries, and none on dry ground")
-    Lib.expect(U32.is_ne(by_pillar(Render.looks_base(), puddled(512n, 0.5)), by_pillar(0, puddled(512n, 0.5))),
+    Lib.expect(U32.is_ne(by_pillar(Looks.all_base(), puddled(512n, 0.5)), by_pillar(0, puddled(512n, 0.5))),
       "a puddle mirrors a pillar standing by it with the world in the mirror, the sky alone without")
     Lib.expect((ringed(64n, 64.0, 0, 0) > 0 : U32) && U32.is_eq(ringed(64n, 64.0, 33554432, 0), 0),
       "the rain rings water under the open sky, and none under a roof")
@@ -450,8 +451,8 @@ def main() -> IO(Unit):
       && U32.is_eq(night_sky(False{}, 0.0, 1.0, 0.0, (0.0 - 1.0 : F32)), 1315860)
       && U32.is_eq(night_sky(True{}, 0.0, 1.0, 0.0, 1.0), 1315860),
       "the full moon lifts the night's sky, most around it, and leaves the day's, and the sky with its look off")
-    Lib.expect(Torch.held(Torch.in_hand(Water.with_looks(0, Render.looks_base()), Torch.slot()))
-      && Bool.not(Torch.held(Torch.in_hand(Water.with_looks(0, Render.looks_base()), 8)))
+    Lib.expect(Torch.held(Torch.in_hand(Looks.in_base(0, Looks.all_base()), Torch.slot()))
+      && Bool.not(Torch.held(Torch.in_hand(Looks.in_base(0, Looks.all_base()), 8)))
       && Bool.not(Torch.held(Torch.in_hand(0, Torch.slot()))),
       "the torch is in hand when its slot is chosen with its look on, and not otherwise")
     Lib.expect((Torch.over(True{}, 0, 2.0, 1.0, 0.5) > Torch.over(True{}, 0, 8.0, 1.0, 0.5) : F32)
@@ -501,7 +502,7 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(Sky.moon(False{}, 123, (0.0 - 1.0 : F32), 0.0, 1.0, 0.0, (0.0 - 1.0 : F32)), 123), "moon flag")
     Lib.expect(probe(69, 10, 64, 1.0, 0.0, 0.0), "shadow +x")
     Lib.expect(probe(59, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0), "shadow -x")
-    Lib.expect(cam_reads_back(Render.camera(64.43, 20.71, 0.5, (0.0 - 0.7 : F32), (0.0 - 0.55 : F32), 12345, 678, Render.looks_base(), 9, Render.looks(), 735, 462, (1048576 + 300000 : U32))), "the camera reads back from the world's array")
+    Lib.expect(cam_reads_back(Render.camera(64.43, 20.71, 0.5, (0.0 - 0.7 : F32), (0.0 - 0.55 : F32), 12345, 678, Looks.all_base(), 9, Looks.all(), 735, 462, (1048576 + 300000 : U32))), "the camera reads back from the world's array")
     Lib.expect(probe(64, 15, 64, 0.0, 1.0, 0.0), "shadow +y")
     Lib.expect(probe(64, 10, 69, 0.0, 0.0, 1.0), "shadow +z")
     Lib.expect(probe(64, 10, 59, 0.0, 0.0, (0.0 - 1.0 : F32)), "shadow -z")

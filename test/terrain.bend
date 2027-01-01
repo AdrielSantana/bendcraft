@@ -1,6 +1,7 @@
 import Base
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/looks.bend as Looks
 import ../src/util.bend as Util
 import ../src/render.bend as Render
 import ../src/sky.bend as Sky
@@ -147,7 +148,7 @@ def apart(+a: U32, +b: U32) -> U32:
 def part(+a: U32, +b: U32) -> U32:
   U32.max(U32.max(apart((a / 65536 : U32), (b / 65536 : U32)), apart((a / 256 % 256 : U32), (b / 256 % 256 : U32))), apart((a % 256 : U32), (b % 256 : U32)))
 
-def looks() -> U32: (Render.looks() .&. U32.not((1048576 + 2048 + 4096 + 8192 : U32)) : U32)
+def looks() -> U32: (Looks.all() .&. U32.not((1048576 + 2048 + 4096 + 8192 : U32)) : U32)
 
 def eye_base() -> U32: ((1048512 * 128 + 1048512 : U32) .&. 16383 .|. 134217728 : U32)
 

@@ -3,6 +3,7 @@ import ./lib.bend as Lib
 import ../src/water.bend as Water
 import ../src/clouds.bend as Clouds
 import ../src/world.bend as World
+import ../src/looks.bend as Looks
 
 def same(a: Water.Reflection, b: Water.Reflection, +epsilon: F32) -> Bool:
   Water.Reflection{ax, ay, az, ac} = a
@@ -27,7 +28,7 @@ def addresses(n: Nat, +i: U32) -> Bool:
   match n:
     case 0n: True{}
     case 1n+k:
-      +b = Water.with_looks(i, 4294967295)
+      +b = Looks.in_base(i, 4294967295)
       U32.is_eq((World.col_at(b, 127, 127) % 262144 : U32), (World.col_at(i, 127, 127) % 262144 : U32))
         && U32.is_eq((b % 16384 : U32), i)
         && addresses(k, (i + 1 : U32))

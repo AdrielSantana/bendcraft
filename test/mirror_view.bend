@@ -1,7 +1,7 @@
 import Base
 import ../src/player.bend as Player
+import ../src/looks.bend as Looks
 import ../src/frame.bend as Frame
-import ../src/render.bend as Render
 import ./profile.bend as Profile
 import ./sky.bend as Export
 
@@ -17,7 +17,7 @@ def low(g: Player.Game, yaw: F32) -> Player.Game:
   Player.G{w, 45.5, 14.6, 66.5, yaw, (0.0 - 0.06 : F32), vy, held, edge, sel, res, 300000, bag}
 
 def off(g: Player.Game) -> Player.Game & Image:
-  Frame.view_more(Pix{0}, g, Render.looks(), (Render.looks_base() .&. U32.not(134217728) : U32))
+  Frame.view_more(Pix{0}, g, Looks.all(), (Looks.all_base() .&. U32.not(134217728) : U32))
 
 def main() -> IO(Unit):
   do IO<Unit>:

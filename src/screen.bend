@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./looks.bend as Looks
 import ./shafts.bend as Shafts
 import ./render.bend as Render
 import ./rain.bend as Rain
@@ -76,12 +77,12 @@ def pixel(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<
   Render.shade_px(cam, w, x, y, place(airs(g), x, y))
 
 # the game's own, whose looks the compiler knows: a program for a wet world
-# and one for a dry one (Render.rainy)
+# and one for a dry one (Looks.rainy)
 def wet(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
   pixel(Render.plain(0, cam), g, x, y, w)
 
 def dry(+cam: Render.Cam, +g: Grid, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & U32:
-  pixel(Render.plain(Render.rainy(), cam), g, x, y, w)
+  pixel(Render.plain(Looks.rainy(), cam), g, x, y, w)
 
 def kept(+at: U32, r: Array<U32> & U32) -> Array<U32>:
   (w, c) = r

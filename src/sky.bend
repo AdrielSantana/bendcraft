@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./looks.bend as Looks
 
 # Colours are functions of world ray direction and sun height, so turning
 # the camera never drags the horizon or the stars along with the screen.
@@ -40,7 +41,7 @@ def sun_colour(+sy: F32) -> U32: packed(sunshine(sy))
 
 # THE BODY that lights the world: the sun, or once it has set the moon
 # (with the moon's look on, Cam.fl bit 30), from opposite it
-def moon_on(+fl: U32) -> Bool: Util.on(fl, 1073741824)
+def moon_on(+fl: U32) -> Bool: Util.on(fl, Looks.moon())
 
 def moonlit(+sy: F32) -> Bool: (sy < (0.0 - 0.02) : F32)
 
@@ -101,7 +102,7 @@ def moonsky(on: Bool, c: Tint, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32,
 
 # The fog samples this atmosphere alone, never a sun, moon or star disc.
 def atmosphere(+fl: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: F32) -> Tint:
-  moonsky(moon_on(fl), halo(Util.on(fl, 262144), glow(Util.on(fl, 268435456), gradient(Util.on(fl, 67108864), dy, sy), dx, dy, dz, sx, sy, sz), dx, dy, dz, sx, sy, sz),
+  moonsky(moon_on(fl), halo(Util.on(fl, Looks.halo()), glow(Util.on(fl, Looks.horizon()), gradient(Util.on(fl, Looks.gradient()), dy, sy), dx, dy, dz, sx, sy, sz), dx, dy, dz, sx, sy, sz),
     dx, dy, dz, sx, sy, sz)
 
 # The light's colour (bit 17), a factor a channel of a lit colour: the
@@ -183,8 +184,8 @@ def moon(on: Bool, +c: U32, +dot: F32, +dx: F32, +dy: F32, +dz: F32, +sy: F32) -
 
 def bodies(+fl: U32, +c: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: F32) -> U32:
   +dot = (dx * sx + dy * sy + dz * sz : F32)
-  +field = stars(Util.on(fl, 536870912) && (sy < (0.0 - 0.08) : F32), c, dx, dy, dz, sy)
-  +sunlit = sun(Util.on(fl, 134217728), field, dot, dy, sy)
+  +field = stars(Util.on(fl, Looks.stars()) && (sy < (0.0 - 0.08) : F32), c, dx, dy, dz, sy)
+  +sunlit = sun(Util.on(fl, Looks.sun()), field, dot, dy, sy)
   moon(moon_on(fl) && (sy < 0.0 : F32), sunlit, dot, dx, dy, dz, sy)
 
 # The average endpoint density approximates a low mist layer. Its amount
@@ -202,6 +203,6 @@ def height_fog(on: Bool, +t: F32, +oy: F32, +hy: F32) -> F32:
 def reach() -> F32: 120.0
 
 def fog(+fl: U32, +t: F32, +oy: F32, +hy: F32) -> F32:
-  +d = Bool.pick(F32, Util.on(fl, 8), F32.clamp((t / reach() : F32), 0.0, 1.0), 0.0)
-  +h = height_fog(Util.on(fl, 2147483648), t, oy, hy)
+  +d = Bool.pick(F32, Util.on(fl, Looks.fog()), F32.clamp((t / reach() : F32), 0.0, 1.0), 0.0)
+  +h = height_fog(Util.on(fl, Looks.height_fog()), t, oy, hy)
   (1.0 - (1.0 - d * d) * (1.0 - h) : F32)
