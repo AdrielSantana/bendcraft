@@ -71,7 +71,7 @@ def cell_solid(+idx: U32, ok: Bool, solid: Bool, kind: U32, r: World.World & Boo
 def cell(g: Player.Game, xs: List<&2, Nat>, +idx: U32, solid: Bool, kind: U32) -> Bool:
   Player.G{w, px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, actual} = g
   cell_solid(idx, same(actual, xs), solid, kind,
-    World.wsolid(w, Util.u2f(World.ix_x(idx)), Util.u2f(World.ix_y(idx)), Util.u2f(World.ix_z(idx))))
+    World.wsolid(w, U32.to_f32(World.ix_x(idx)), U32.to_f32(World.ix_y(idx)), U32.to_f32(World.ix_z(idx))))
 
 def edited(r: World.World & List<&2, Nat>) -> Player.Game:
   (w, xs) = r

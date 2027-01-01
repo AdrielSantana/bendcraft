@@ -1,16 +1,7 @@
 import Base
 
-# Little helpers shared by every module: float and integer conversions,
-# bit tests, the smoothstep of the two noises, and colours as one word.
-
-def absf(+x: F32) -> F32:
-  F32.max(x, (0.0 - x : F32))
-
-def f2u(+x: F32) -> U32:
-  F32.to_u32(F32.max(x, 0.0))
-
-def u2f(+x: U32) -> F32:
-  U32.to_f32(x)
+# Little helpers shared by every module: bits, the start of a walk, the
+# noises' smoothstep and blend, colours as one word, and loops over columns.
 
 def on(+mask: U32, +bit: U32) -> Bool:
   ((mask .&. bit) > 0 : U32)
@@ -30,7 +21,7 @@ def sign(+d: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), 1.0, (0.0 - 1.0 : F32)
 
 # A ray's rate d along an axis as a walk divides by it: how fast it goes
 # either way, and the rate itself, neither ever 0
-def pace(+d: F32) -> F32: F32.max(absf(d), 0.00001)
+def pace(+d: F32) -> F32: F32.max(F32.abs(d), 0.00001)
 
 def rate(+d: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), F32.max(d, 0.00001), F32.min(d, (0.0 - 0.00001 : F32)))
 
@@ -96,7 +87,7 @@ def levels(+m: U32, +side: U32) -> Nat:
 # many of its parts of a whole it is. Bend tells a float's own bits, and
 # makes no float of them.
 def word(+one: F32, +x: F32) -> U32:
-  (F32.to_u32((absf(x) * one : F32)) + Bool.pick(U32, (x < 0.0 : F32), 2147483648, 0) : U32)
+  (F32.to_u32((F32.abs(x) * one : F32)) + Bool.pick(U32, (x < 0.0 : F32), 2147483648, 0) : U32)
 
 def unword(+one: F32, +x: U32) -> F32:
   (U32.to_f32((x .&. 2147483647 : U32)) * Bool.pick(F32, on(x, 2147483648), (0.0 - 1.0 / one : F32), (1.0 / one : F32)) : F32)

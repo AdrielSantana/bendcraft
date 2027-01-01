@@ -80,7 +80,7 @@ def blade(+on: Bool, +rx: F32, +rz: F32, +y: F32, +ih: F32, +tx: F32, +tz: F32, 
   +ec = F32.clamp(e, 0.0, 1.0)
   +s = (ec * (0.4 + 0.6 * ec) : F32)
   +a = Bool.pick(F32, on && (tm > 0.0 : F32) && (tm < t1 : F32) && (e >= 0.0 : F32) && (e <= 1.0 : F32),
-    cover(((0.026 * (1.0 - e) + 0.002) * wf : F32), (Util.absf(((vx + tx * s) * dz - (vz + tz * s) * dx : F32)) * qr : F32), ifp), 0.0)
+    cover(((0.026 * (1.0 - e) + 0.002) * wf : F32), (F32.abs(((vx + tx * s) * dz - (vz + tz * s) * dx : F32)) * qr : F32), ifp), 0.0)
   Tuft{a, a, (a * lit * (0.3 + 0.7 * ec * (0.6 + 0.4 * ec)) : F32), (a * ec : F32), 0.0, 0.0, (a * tm : F32)}
 
 # The wind's strength over x of the world, 0.2 to 1: its gusts are waves
@@ -92,7 +92,7 @@ def gusting(+xw: F32, +ck: U32, +zphase: F32) -> F32:
 # how far a gust pushes, 0.65 to 1.35 of its strength: a quiver back and
 # forth every second and a half, at a phase of 0 to 1
 def quiver(+ck: U32, +phase: F32) -> F32:
-  (0.65 + 1.4 * Util.absf((Util.fracf((U32.to_f32((ck % 1571 : U32)) * 0.00063654 + phase : F32)) - 0.5 : F32)) : F32)
+  (0.65 + 1.4 * F32.abs((Util.fracf((U32.to_f32((ck % 1571 : U32)) * 0.00063654 + phase : F32)) - 0.5 : F32)) : F32)
 
 # where the rain reaches the cell's floor (on), how deep into a puddle its
 # middle (x, z) lies, and the slope (Wet.pool); else in none
@@ -128,8 +128,8 @@ def stalk(+b: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +i
   +h = (tall * way4(v, 0.6, 0.8, 1.0, 1.2) : F32)
   +lx = ((nib((b / 1024 : U32)) - 0.5) * 0.4 * h : F32)
   +lz = ((nib((b / 16384 : U32)) - 0.5) * 0.4 * h : F32)
-  +rx = (x + 0.06 * sz + F32.max((0.0 - lx : F32), 0.0) + (0.88 * sz - Util.absf(lx)) * nib(b) : F32)
-  +rz = (z + 0.06 * sz + F32.max((0.0 - lz : F32), 0.0) + (0.88 * sz - Util.absf(lz)) * nib((b / 16 : U32)) : F32)
+  +rx = (x + 0.06 * sz + F32.max((0.0 - lx : F32), 0.0) + (0.88 * sz - F32.abs(lx)) * nib(b) : F32)
+  +rz = (z + 0.06 * sz + F32.max((0.0 - lz : F32), 0.0) + (0.88 * sz - F32.abs(lz)) * nib((b / 16 : U32)) : F32)
   +push = (wind * quiver(ck, nib((b / 262144 : U32))) : F32)
   blade((U32.to_f32((b / 67108864 : U32)) * 0.015625 < thin(rain, dense, pl, (rx - x - 0.5 * sz : F32), (rz - z - 0.5 * sz : F32)) : F32), rx, rz, y, (itall * way4(v, 1.6666667, 1.25, 1.0, 0.8333333) : F32),
     (F32.min((rx + lx + push : F32), (x + 0.96 * sz : F32)) - rx : F32), lz, (0.85 + 0.3 * nib((b / 4194304 : U32)) : F32), wf,
@@ -176,11 +176,11 @@ def on_cone(+c: U32, +qa: F32, +qb: F32, +qc: F32, +na: F32, +nb: F32, +t1: F32,
             +ifp: F32, +tc: F32, +stem: F32) -> Tuft:
   +disc = (qb * qb - qa * qc : F32)
   +sq = F32.sqrt(F32.max(disc, 0.0))
-  +iq = (1.0 / Bool.pick(F32, (Util.absf(qa) > 0.0001 : F32), qa, 0.0001) : F32)
+  +iq = (1.0 / Bool.pick(F32, (F32.abs(qa) > 0.0001 : F32), qa, 0.0001) : F32)
   +ta = ((0.0 - qb - sq) * iq : F32)
   +tb = ((sq - qb) * iq : F32)
   head_of(c, (disc >= 0.0 : F32), ta, tb, t1, (nb + na * ta : F32), (nb + na * tb : F32), vx, vz, dx, dz, nx, nz,
-    (ifp * F32.max(Util.absf(na), 0.35) : F32), tc, stem)
+    (ifp * F32.max(F32.abs(na), 0.35) : F32), tc, stem)
 
 # the flower's stem and heart, rooted at (vx, vz) off the eye on the floor
 # fy off it, top high, its tilt bits 24..31 of c
@@ -198,7 +198,7 @@ def flower_at(+c: U32, +vx: F32, +vz: F32, +fy: F32, +top: F32, +dx: F32, +dy: F
   +tc = (vx * dx + vy * dy + vz * dz : F32)
   on_cone(c, (1.49 * na * na - 0.49 : F32), (1.49 * na * nb + 0.49 * tc : F32), (1.49 * nb * nb - 0.49 * (vx * vx + vy * vy + vz * vz) : F32),
     na, nb, t1, vx, vz, dx, dz, nx, nz, ifp, tc,
-    Bool.pick(F32, (tn > 0.0 : F32) && (tn < t1 : F32) && (hn >= 0.0 : F32) && (hn <= top : F32), cover(0.003, (Util.absf((vx * dz - vz * dx : F32)) * qr : F32), ifp), 0.0))
+    Bool.pick(F32, (tn > 0.0 : F32) && (tn < t1 : F32) && (hn >= 0.0 : F32) && (hn <= top : F32), cover(0.003, (F32.abs((vx * dz - vz * dx : F32)) * qr : F32), ifp), 0.0))
 
 # a flower (where on) in the cell hashed c, sz wide, whose corner is
 # (x, z), somewhere in its middle (bits 16..23): a stem up from the floor
@@ -226,12 +226,12 @@ def rest(on: Bool, +c: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall
 # the hash of the window's cell (i, j), per of them a block, by its
 # place in the world's 256 blocks (fm, the far map's corner) and a seed
 def cell(+fm: U32, +per: F32, +seed: U32, +i: F32, +j: F32) -> U32:
-  +m = Util.f2u((256.0 * per - 1.0 : F32))
-  Sky.star_hash(((Util.f2u((Clouds.corner_x(fm) * per + i : F32)) .&. m) + seed : U32), (Util.f2u((Clouds.corner_z(fm) * per + j : F32)) .&. m : U32))
+  +m = F32.to_u32((256.0 * per - 1.0 : F32))
+  Sky.star_hash(((F32.to_u32((Clouds.corner_x(fm) * per + i : F32)) .&. m) + seed : U32), (F32.to_u32((Clouds.corner_z(fm) * per + j : F32)) .&. m : U32))
 
 # whether a column's block at y - 1 is solid and its cell at y air
 def floor_top(+mask: U32, +y: F32) -> Bool:
-  U32.is_eq((U32.shrn(mask, U32.to_nat(Util.f2u((y - 1.0 : F32)))) .&. 3 : U32), 1)
+  U32.is_eq((U32.shrn(mask, U32.to_nat(F32.to_u32((y - 1.0 : F32)))) .&. 3 : U32), 1)
 
 def daisy() -> U32: Util.rgb(236, 236, 226)
 
@@ -270,21 +270,21 @@ def patch_grass(grass: Bool, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +s
     case True{}:
       +xw = (bx + Clouds.corner_x(fm) : F32)
       patch_word(y, (xw + 0.5 : F32), ck, soak, ifp,
-        Array.get(U32, w, Meadow.map_at(Util.f2u(xw), Util.f2u((bz + Clouds.corner_z(fm) : F32)))))
+        Array.get(U32, w, Meadow.map_at(F32.to_u32(xw), F32.to_u32((bz + Clouds.corner_z(fm) : F32)))))
 
 def patch_type(+mask: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
   (w, +word) = r
-  patch_grass(floor_top(mask, y) && U32.is_eq(World.nib_get(word, Util.f2u((y - 1.0 : F32))), 0), bx, bz, y, fm, ck, Wet.reached(False{}, wet, y, mask), ifp, w)
+  patch_grass(floor_top(mask, y) && U32.is_eq(World.nib_get(word, F32.to_u32((y - 1.0 : F32))), 0), bx, bz, y, fm, ck, Wet.reached(False{}, wet, y, mask), ifp, w)
 
 def patch_mask(+base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
   (w, +mask) = r
   patch_type(mask, bx, bz, y, fm, ck, wet, ifp,
-    Array.get(U32, w, (World.col_at(base, Util.f2u(bx), Util.f2u(bz)) + 1 + Util.f2u((y - 1.0 : F32)) / 8 : U32)))
+    Array.get(U32, w, (World.col_at(base, F32.to_u32(bx), F32.to_u32(bz)) + 1 + F32.to_u32((y - 1.0 : F32)) / 8 : U32)))
 
 # the patch of the block column (bx, bz) over its floor at y, where the
 # ray comes over it t from the eye, in a world as wet as wet
 def patch(w: Array<U32>, +base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +t: F32) -> Array<U32> & Patch:
-  patch_mask(base, bx, bz, y, fm, ck, wet, (1.0 / ((t + 0.3) * pixel()) : F32), Array.get(U32, w, World.col_at(base, Util.f2u(bx), Util.f2u(bz))))
+  patch_mask(base, bx, bz, y, fm, ck, wet, (1.0 / ((t + 0.3) * pixel()) : F32), Array.get(U32, w, World.col_at(base, F32.to_u32(bx), F32.to_u32(bz))))
 
 def refetch(moved: Bool, w: Array<U32>, +base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +t: F32, +p: Patch) -> Array<U32> & Patch:
   match moved:
@@ -403,9 +403,9 @@ def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx:
             fm, per, seed, ix, iz, F32.clamp(((next - q0) * 0.5 : F32), 0.0, 1.0), wm, sz, (ix * sz : F32), (iz * sz : F32), py, tall, itall, dense, wind, rate, rain, soak, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)
           +on = (next < t1 : F32) && through(m)
           walk(~rain, f, on, lvl, nx, nz, nmx, nmz, ux, uz, nlv, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t1, qh, qr, m,
-            refetch(on && ((Util.absf((F32.floor((nx * sz : F32)) - F32.floor((ix * sz : F32)) : F32))
-                   + Util.absf((F32.floor((nz * sz : F32)) - F32.floor((iz * sz : F32)) : F32))
-                   + Util.absf((nlv - lv : F32)) > 0.5 : F32)),
+            refetch(on && ((F32.abs((F32.floor((nx * sz : F32)) - F32.floor((ix * sz : F32)) : F32))
+                   + F32.abs((F32.floor((nz * sz : F32)) - F32.floor((iz * sz : F32)) : F32))
+                   + F32.abs((nlv - lv : F32)) > 0.5 : F32)),
               w, base, F32.floor((nx * sz : F32)), F32.floor((nz * sz : F32)), nlv, fm, ck, wet, next, p))
 
 # The walk of level lvl from t0 to t1 (where on), on from what the ray

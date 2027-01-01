@@ -41,7 +41,7 @@ def fall(+t: F32) -> F32:
 
 # its light on a face t from the eye, which the ray meets at the cosine da
 def light(+ck: U32, +t: F32, +da: F32) -> F32:
-  (fall(t) * flicker(ck) * (0.55 + 0.45 * Util.absf(da)) : F32)
+  (fall(t) * flicker(ck) * (0.55 + 0.45 * F32.abs(da)) : F32)
 
 # a placed torch's light where the grid's level is l (World.light_at), as
 # the hand's 14 - l blocks away
@@ -139,12 +139,12 @@ def look(+ck: U32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -
   +t = F32.max(F32.max(ix, iy), iz)
   +side = F32.is_eq(t, ix)
   +up = Bool.not(side) && F32.is_eq(t, iy)
-  +row = Util.f2u(F32.clamp(((qy + dy * t) * 16.0 : F32), 0.0, 9.0))
+  +row = F32.to_u32(F32.clamp(((qy + dy * t) * 16.0 : F32), 0.0, 9.0))
   +across = Bool.pick(F32, side, (qz + dz * t : F32), (qx + dx * t : F32))
   +flame = (row >= 7 : U32)
-  Util.dim(texel(row, Util.f2u(F32.clamp(((across - lo()) * 16.0 : F32), 0.0, 1.0))),
+  Util.dim(texel(row, F32.to_u32(F32.clamp(((across - lo()) * 16.0 : F32), 0.0, 1.0))),
     Bool.pick(F32, flame, F32.min((flicker(ck) * 1.08 : F32), 1.0),
-      (Bool.pick(F32, side, 0.8, Bool.pick(F32, up, 1.0, 0.7)) * (0.55 + 0.45 * Util.u2f(row) / 6.0) : F32)))
+      (Bool.pick(F32, side, 0.8, Bool.pick(F32, up, 1.0, 0.7)) * (0.55 + 0.45 * U32.to_f32(row) / 6.0) : F32)))
 
 # the torch in the tenth slot's swatch, 16 px a side from its corner
 def icon(+lx: U32, +ly: U32) -> U32:

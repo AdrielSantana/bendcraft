@@ -113,8 +113,8 @@ def noise_at(base: U32, x: U32, z: U32) -> F32:
 # A smooth value noise and its slope, one cell differentiated analytically:
 # four hashes, with no finite-difference resampling or extra world reads.
 def slope(+base: U32, +x: F32, +z: F32) -> Clouds.Slope:
-  +ix = Util.f2u(x)
-  +iz = Util.f2u(z)
+  +ix = F32.to_u32(x)
+  +iz = F32.to_u32(z)
   +fx = (x - U32.to_f32(ix) : F32)
   +fz = (z - U32.to_f32(iz) : F32)
   +u = Util.smooth(fx)
@@ -129,7 +129,7 @@ def slope(+base: U32, +x: F32, +z: F32) -> Clouds.Slope:
 
 # a ridge where the noise crosses its middle: the bright thread of a caustic
 def thread(n: F32) -> F32:
-  (1.0 - Util.absf((2.0 * n - 1.0 : F32)) : F32)
+  (1.0 - F32.abs((2.0 * n - 1.0 : F32)) : F32)
 
 # The light on a lake's bed came down through the rippled surface, which
 # gathers it into bright threads here and takes it from there: a caustic.
@@ -206,7 +206,7 @@ def plus(a: Clouds.Slope, b: Clouds.Slope) -> Clouds.Slope:
 def rings(+base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32) -> Clouds.Slope:
   +sx = (x * 2.0 + 512.0 : F32)
   +sz = (z * 2.0 + 512.0 : F32)
-  +h = Sky.star_hash(lattice((base * 2 : U32), Util.f2u(sx), Util.f2u(sz)), 71)
+  +h = Sky.star_hash(lattice((base * 2 : U32), F32.to_u32(sx), F32.to_u32(sz)), 71)
   +o = (ck + h / 65536 % 256 * 3 : U32)
   +age = (U32.to_f32((o % 800 : U32)) * 0.00125 : F32)
   +falls = (U32.to_f32(((h / 16777216 + o / 800 * 97) % 256 : U32)) * 0.00390625 < rain : F32)
@@ -281,7 +281,7 @@ def fresnel(on: Bool, cosine: F32) -> F32:
 # Over the last quarter of that reach the mirror fades into the sky behind
 # (0 keeps the world, 1 the sky): nothing pops in where the walk ends.
 def reach(t: F32, dx: F32, dy: F32, dz: F32) -> F32:
-  F32.clamp((t * (Util.absf(dx) + Util.absf(dy) + Util.absf(dz)) / 7.0 - 3.0 : F32), 0.0, 1.0)
+  F32.clamp((t * (F32.abs(dx) + F32.abs(dy) + F32.abs(dz)) / 7.0 - 3.0 : F32), 0.0, 1.0)
 
 def reflected_colour(+fl: U32, c: U32, sky: U32, front: F32, m: Mirror) -> U32:
   Mirror{bottom, r, colour} = m

@@ -21,8 +21,8 @@ def glare(+d: F32) -> F32:
 def ghost(+u: F32, +v: F32, +su: F32, +sv: F32, +at: F32, +radius: F32, +k: F32) -> F32:
   +x = (u - su * at : F32)
   +y = (v - sv * at : F32)
-  +ax = Util.absf((0.966 * x - 0.259 * y : F32))
-  +ay = Util.absf((0.259 * x + 0.966 * y : F32))
+  +ax = F32.abs((0.966 * x - 0.259 * y : F32))
+  +ay = F32.abs((0.259 * x + 0.966 * y : F32))
   +d = (F32.max(ay, (0.866 * ax + 0.5 * ay : F32)) / radius : F32)
   (k * F32.clamp(((1.0 - d) * 5.0 : F32), 0.0, 1.0) * (0.55 + 0.45 * F32.min(d, 1.0)) : F32)
 
@@ -43,7 +43,7 @@ def flare(+u: F32, +v: F32, +su: F32, +sv: F32) -> Sky.Tint:
     hued(u, v, su, sv, (0.0 - 1.25 : F32), 0.22, 0.11, 0.47, 0.75, 1.0))
 
 def streak(+u: F32, +v: F32, +su: F32, +sv: F32) -> F32:
-  (0.28 * F32.exp((0.0 - Util.absf((v - sv : F32)) * 90.0 : F32)) * F32.exp((0.0 - Util.absf((u - su : F32)) * 1.2 : F32)) : F32)
+  (0.28 * F32.exp((0.0 - F32.abs((v - sv : F32)) * 90.0 : F32)) * F32.exp((0.0 - F32.abs((u - su : F32)) * 1.2 : F32)) : F32)
 
 # the glare g in the body's colour and the flare f, k of it, over c
 def lit(+c: U32, +g: F32, body: Sky.Tint, +k: F32, f: Sky.Tint) -> U32:

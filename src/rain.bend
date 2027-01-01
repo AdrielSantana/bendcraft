@@ -120,10 +120,10 @@ def about_fin(+rain: F32, +ck: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +d
   (w, +cloud) = r
   +fx = F32.floor(ox)
   +fz = F32.floor(oz)
-  +ux = (1.0 / F32.max(Util.absf(dx), 0.0001) : F32)
-  +uz = (1.0 / F32.max(Util.absf(dz), 0.0001) : F32)
-  +cx = Util.f2u(fx)
-  +cz = Util.f2u(fz)
+  +ux = (1.0 / F32.max(F32.abs(dx), 0.0001) : F32)
+  +uz = (1.0 / F32.max(F32.abs(dz), 0.0001) : F32)
+  +cx = F32.to_u32(fx)
+  +cz = F32.to_u32(fz)
   walk(10n, cx, cz,
     (Util.to_side(dx, ox, fx) * ux : F32),
     (Util.to_side(dz, oz, fz) * uz : F32),

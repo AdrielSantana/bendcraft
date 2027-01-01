@@ -127,7 +127,7 @@ def feed(evs: List<Event>, g: Game) -> Game:
 # is anything against a torch, met inside its cell.
 
 def pk(+x: F32, +y: F32, +z: F32) -> U32:
-  World.pk_u(Util.f2u(x), Util.f2u(y), Util.f2u(z))
+  World.pk_u(F32.to_u32(x), F32.to_u32(y), F32.to_u32(z))
 
 def cell(+x: F32, +y: F32, +z: F32) -> U32:
   Bool.pick(U32, World.inside(x, y, z), (1 + pk(x, y, z) : U32), 0)
@@ -185,7 +185,7 @@ def edit_if(act: Bool, +idx: U32, set: Bool, what: U32, r: World.World & List<&2
       r
     case True{}:
       (w, bag) = r
-      edit_solid(set, what, idx, bag, World.wsolid(w, Util.u2f(World.ix_x(idx)), Util.u2f(World.ix_y(idx)), Util.u2f(World.ix_z(idx))))
+      edit_solid(set, what, idx, bag, World.wsolid(w, U32.to_f32(World.ix_x(idx)), U32.to_f32(World.ix_y(idx)), U32.to_f32(World.ix_z(idx))))
 
 def edit_world(act: Bool, +idx: U32, set: Bool, what: U32, r: World.World & List<&2, Nat>) -> World.World & List<&2, Nat>:
   edit_if(act && (idx < 524288 : U32), idx, set, what, r)
@@ -200,7 +200,7 @@ def torch_fin(+idx: U32, bag: List<&2, Nat>, +open: U32, r: World.World & Bool) 
 
 def torch_open(+idx: U32, bag: List<&2, Nat>, r: World.World & U32) -> World.World & List<&2, Nat>:
   (w, open) = r
-  torch_fin(idx, bag, open, World.wsolid(w, Util.u2f(World.ix_x(idx)), (Util.u2f(World.ix_y(idx)) - 1.0 : F32), Util.u2f(World.ix_z(idx))))
+  torch_fin(idx, bag, open, World.wsolid(w, U32.to_f32(World.ix_x(idx)), (U32.to_f32(World.ix_y(idx)) - 1.0 : F32), U32.to_f32(World.ix_z(idx))))
 
 def torch_put(act: Bool, +idx: U32, r: World.World & List<&2, Nat>) -> World.World & List<&2, Nat>:
   match act:
@@ -287,8 +287,8 @@ def step_edit(+npx: F32, +npy: F32, +npz: F32, nvy: F32, nyaw: F32, npit: F32,
   (+prev, +hit) = ph
   +got = (hit > 0 : U32)
   +tgt = (prev - 1 : U32)
-  +onme = U32.is_eq(World.ix_x(tgt), Util.f2u(npx)) && U32.is_eq(World.ix_z(tgt), Util.f2u(npz))
-    && (World.ix_y(tgt) >= Util.f2u((npy - eye() : F32)) : U32) && (World.ix_y(tgt) <= Util.f2u((npy + 0.2 : F32)) : U32)
+  +onme = U32.is_eq(World.ix_x(tgt), F32.to_u32(npx)) && U32.is_eq(World.ix_z(tgt), F32.to_u32(npz))
+    && (World.ix_y(tgt) >= F32.to_u32((npy - eye() : F32)) : U32) && (World.ix_y(tgt) <= F32.to_u32((npy + 0.2 : F32)) : U32)
   +pail_on = U32.is_eq(sel, 8)
   +brk = got && Util.on(edge, 1024)
   +use = got && (prev > 0 : U32) && Util.on(edge, 2048)
@@ -314,10 +314,10 @@ def step_bump(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, +land: Bool, 
                              Bool.pick(F32, bump, py, ty)), eye(), 31.5)
   +nvy = Bool.pick(F32, (land && Util.on(held, 8192)) || bank, 0.2,
                    Bool.pick(F32, land || bump, 0.0, vy1))
-  +cx = Util.f2u(npx)
-  +cz = Util.f2u(npz)
-  +lx = (npx - Util.u2f(cx) + 64.0 : F32)
-  +lz = (npz - Util.u2f(cz) + 64.0 : F32)
+  +cx = F32.to_u32(npx)
+  +cz = F32.to_u32(npz)
+  +lx = (npx - U32.to_f32(cx) + 64.0 : F32)
+  +lz = (npz - U32.to_f32(cz) + 64.0 : F32)
   step_aim(lx, npy, lz, nvy, nyaw, npit, held, edge, sel, res, clock, bag,
            aim(World.follow(U32.to_nat(Util.apart(cz, 64)), False{}, (cz > 64 : U32),
                 World.follow(U32.to_nat(Util.apart(cx, 64)), True{}, (cx > 64 : U32), w)),

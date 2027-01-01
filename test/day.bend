@@ -281,8 +281,8 @@ def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
 def by_pillar(+more: U32, +x: F32) -> U32:
   shown(Render.soak(True{}, False{}, Wet.left(1203323), Water.with_looks(0, more), 0, Wet.now(1203323), x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, Render.looks(), 0.48, 0.8, 0.36,
-    (Array.set(U32, Array.set(U32, [0 : U32^20n], World.col_at(0, (Util.f2u(x) + 1 : U32), 64), 4294967295),
-      World.col_at(0, (Util.f2u(x) + 1 : U32), 65), 4294967295), 6789)))
+    (Array.set(U32, Array.set(U32, [0 : U32^20n], World.col_at(0, (F32.to_u32(x) + 1 : U32), 64), 4294967295),
+      World.col_at(0, (F32.to_u32(x) + 1 : U32), 65), 4294967295), 6789)))
 
 def bent(r: Array<U32> & Water.Mirror) -> F32:
   (w, m) = r

@@ -14,10 +14,10 @@ import ./player.bend as Player
 # they stay positive.
 
 def enc(+v: F32) -> U32:
-  Util.f2u(((v + 1000.0) * 1000.0 : F32))
+  F32.to_u32(((v + 1000.0) * 1000.0 : F32))
 
 def dec(+n: U32) -> F32:
-  (Util.u2f(n) / 1000.0 - 1000.0 : F32)
+  (U32.to_f32(n) / 1000.0 - 1000.0 : F32)
 
 def num(s: String) -> U32:
   Maybe.default(&2, U32, U32.read(s), 0)

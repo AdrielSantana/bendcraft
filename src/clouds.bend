@@ -184,7 +184,7 @@ def ramp(+e: F32) -> F32:
   (c * c * 0.5 + F32.max((e - 1.0 : F32), 0.0) : F32)
 
 def span(+a: F32, +b: F32) -> F32:
-  Bool.pick(F32, (Util.absf((b - a : F32)) < 0.001 : F32), F32.clamp((0.5 * (a + b) : F32), 0.0, 1.0), ((ramp(b) - ramp(a)) / (b - a) : F32))
+  Bool.pick(F32, (F32.abs((b - a : F32)) < 0.001 : F32), F32.clamp((0.5 * (a + b) : F32), 0.0, 1.0), ((ramp(b) - ramp(a)) / (b - a) : F32))
 
 def cover_fin(+u: F32, +v: F32, +b: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +word) = r
@@ -262,7 +262,7 @@ def puffed(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32,
   Puff{+tr, +w, +wl} = p
   +day = Sky.daylight(ly)
   +moon = ((1.0 - sg) * 0.5 : F32)
-  +warm = F32.clamp((1.0 - Util.absf(ly) * 3.0 : F32), 0.0, 1.0)
+  +warm = F32.clamp((1.0 - F32.abs(ly) * 3.0 : F32), 0.0, 1.0)
   +toward = F32.clamp((sg * (dx * lx + dy * ly + dz * lz) : F32), 0.0, 1.0)
   bright = Sky.blend(Sky.blend(Sky.blend(Sky.blend(Sky.Tint{58.0, 66.0, 92.0}, Sky.Tint{150.0, 162.0, 190.0}, moon), Sky.Tint{255.0, 253.0, 248.0}, day),
     Sky.blend(Sky.Tint{120.0, 62.0, 96.0}, Sky.Tint{255.0, 176.0, 118.0}, day), (warm * 0.8 : F32)), Sky.Tint{150.0, 156.0, 166.0}, (wx * 0.45 : F32))

@@ -24,13 +24,13 @@ import ./meadow.bend as Meadow
 def seed() -> U32: 7
 
 def hmix(+i: U32, +j: U32) -> F32:
-  (Util.u2f((Util.hash(i, j, seed()) % 256 : U32)) / 255.0 : F32)
+  (U32.to_f32((Util.hash(i, j, seed()) % 256 : U32)) / 255.0 : F32)
 
 def tnoise(+u: F32, +v: F32) -> F32:
-  +i = Util.f2u(u)
-  +j = Util.f2u(v)
-  +fu = Util.smooth((u - Util.u2f(i) : F32))
-  +fv = Util.smooth((v - Util.u2f(j) : F32))
+  +i = F32.to_u32(u)
+  +j = F32.to_u32(v)
+  +fu = Util.smooth((u - U32.to_f32(i) : F32))
+  +fv = Util.smooth((v - U32.to_f32(j) : F32))
   +a = hmix(i, j)
   +b = hmix((i + 1 : U32), j)
   +c = hmix(i, (j + 1 : U32))
@@ -95,8 +95,8 @@ def nib_get(+word: U32, +y: U32) -> U32:
 
 # hills, three octaves of the noise
 def terrain(+x: U32, +z: U32) -> U32:
-  +fx = Util.u2f(x)
-  +fz = Util.u2f(z)
+  +fx = U32.to_f32(x)
+  +fz = U32.to_f32(z)
   +n = (0.55 * tnoise((fx * 0.031 : F32), (fz * 0.031 : F32))
         + 0.3 * tnoise((fx * 0.09 + 17.0 : F32), (fz * 0.09 + 5.0 : F32))
         + 0.15 * tnoise((fx * 0.23 + 3.0 : F32), (fz * 0.23 + 11.0 : F32)) : F32)
@@ -814,7 +814,7 @@ def solid_at(ok: Bool, w: Array<U32>, +base: U32, +x: U32, +z: U32, +ybit: U32) 
       solid_bit(ybit, Array.get(U32, w, col_at(base, x, z)))
 
 def solid(w: Array<U32>, +base: U32, +vx: F32, +vy: F32, +vz: F32) -> Array<U32> & Bool:
-  solid_at(inside(vx, vy, vz), w, base, Util.f2u(vx), Util.f2u(vz), U32.shln(1, F32.to_nat(F32.max(vy, 0.0))))
+  solid_at(inside(vx, vy, vz), w, base, F32.to_u32(vx), F32.to_u32(vz), U32.shln(1, F32.to_nat(F32.max(vy, 0.0))))
 
 # the same, on the world
 def whole(-T: Type, meta: Meta, r: Array<U32> & T) -> World & T:
@@ -974,14 +974,14 @@ def edit(w: World, +lx: U32, +lz: U32, +y: U32, set: Bool, +what: U32) -> World:
 # the cell's plane (the player's physics, at the waist)
 def wet_fin(+y: F32, r: World & U32) -> World & Bool:
   (w, +a) = r
-  (w, (a > 0 : U32) && (Util.fracf(y) * 255.0 < Util.u2f(a) : F32))
+  (w, (a > 0 : U32) && (Util.fracf(y) * 255.0 < U32.to_f32(a) : F32))
 
 def wet_in(ok: Bool, w: World, +x: F32, +y: F32, +z: F32) -> World & Bool:
   match ok:
     case False{}:
       (w, False{})
     case True{}:
-      wet_fin(y, amount_at(w, Util.f2u(x), Util.f2u(y), Util.f2u(z)))
+      wet_fin(y, amount_at(w, F32.to_u32(x), F32.to_u32(y), F32.to_u32(z)))
 
 def wet_at(w: World, +x: F32, +y: F32, +z: F32) -> World & Bool:
   wet_in(inside(x, y, z), w, x, y, z)

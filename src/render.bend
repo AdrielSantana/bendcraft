@@ -23,13 +23,13 @@ import ./torch.bend as Torch
 # is a product, fine at the eight tile coordinates; the terrain's mixes
 # its bits, since a product is a ramp along each axis at any distance.
 def h01(+i: U32, +j: U32) -> F32:
-  (Util.u2f((U32.xor((i * 73856093 : U32), (j * 19349663 : U32)) / 256 % 256 : U32)) / 255.0 : F32)
+  (U32.to_f32((U32.xor((i * 73856093 : U32), (j * 19349663 : U32)) / 256 % 256 : U32)) / 255.0 : F32)
 
 def vnoise(+u: F32, +v: F32) -> F32:
-  +i = Util.f2u(u)
-  +j = Util.f2u(v)
-  +fu = Util.smooth((u - Util.u2f(i) : F32))
-  +fv = Util.smooth((v - Util.u2f(j) : F32))
+  +i = F32.to_u32(u)
+  +j = F32.to_u32(v)
+  +fu = Util.smooth((u - U32.to_f32(i) : F32))
+  +fv = Util.smooth((v - U32.to_f32(j) : F32))
   +a = h01(i, j)
   +b = h01((i + 1 : U32), j)
   +c = h01(i, (j + 1 : U32))
@@ -75,9 +75,9 @@ def gaps() -> U32: 30
 def sun_gaps(+fl: U32) -> U32: Bool.pick(U32, Util.on(fl, 8192), 40, 0)
 
 def hole(+axis: F32, +a: F32, +b: F32, +open: U32) -> Bool:
-  +i = Util.f2u(F32.min((a * 8.0 : F32), 7.0))
-  +j = Util.f2u(F32.min((b * 8.0 : F32), 7.0))
-  (Sky.star_hash((i + j * 8 + Util.f2u(axis) * 64 : U32), 4201) % 100 < open : U32)
+  +i = F32.to_u32(F32.min((a * 8.0 : F32), 7.0))
+  +j = F32.to_u32(F32.min((b * 8.0 : F32), 7.0))
+  (Sky.star_hash((i + j * 8 + F32.to_u32(axis) * 64 : U32), 4201) % 100 < open : U32)
 
 # where in its cell a ray of rate d along an axis is at t, m to the next side
 def along(+d: F32, +m: F32, +t: F32) -> F32:
@@ -98,7 +98,7 @@ def swayed(moving: Bool, +wind: U32, +open: U32, +s: U32, +vy: F32, +axis: F32, 
       hole(axis, a, b, open)
     case True{}:
       +d = (Grass.gusting((U32.to_f32(s) * 0.0078125 : F32), wind, (1.7 * F32.sin((U32.to_f32((s % 128 : U32)) * 0.23 : F32)) : F32))
-        * Grass.quiver(wind, (U32.to_f32((Sky.star_hash((s + Util.f2u(vy) * 16384 : U32), 4211) % 64 : U32)) * 0.015625 : F32)) * 0.2 : F32)
+        * Grass.quiver(wind, (U32.to_f32((Sky.star_hash((s + F32.to_u32(vy) * 16384 : U32), 4211) % 64 : U32)) * 0.015625 : F32)) * 0.2 : F32)
       hole(axis, Util.fracf((a - Bool.pick(F32, (axis < 0.5 : F32), 0.4, 1.0) * d : F32)), Util.fracf((b - Bool.pick(F32, (axis > 1.5 : F32), 0.4, 0.6) * d : F32)), open)
 
 # whether the texel at (fx, fy, fz) of the cell at height y of the column
@@ -125,7 +125,7 @@ def through(some: Bool, solid: Bool, +leaf: Bool, +wind: U32, +q: U32, +m: U32, 
     case True{}:
       match solid:
         case True{}:
-          Bool.pick(F32, leaf && open_texel(gaps(), wind, (q .&. 16383 : U32), height(m), Util.u2f((axis - 1 : U32)), along(dx, mx, t), along(dy, my, t), along(dz, mz, t)), (0.0 - 1.0 : F32), 0.0)
+          Bool.pick(F32, leaf && open_texel(gaps(), wind, (q .&. 16383 : U32), height(m), U32.to_f32((axis - 1 : U32)), along(dx, mx, t), along(dy, my, t), along(dz, mz, t)), (0.0 - 1.0 : F32), 0.0)
         case False{}:
           Torch.stick(dx, dy, dz, along(dx, mx, t), along(dy, my, t), along(dz, mz, t), ex, ey, ez)
 
@@ -158,7 +158,7 @@ def whole(solid: U32, water: U32, leaf: U32) -> Column:
 # (Water.crossed_top).
 def plane_fin(solid: U32, water: U32, leaf: U32, +y: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, word) = r
-  +frac = (Util.u2f(World.byte_get(word, y)) / 255.0 : F32)
+  +frac = (U32.to_f32(World.byte_get(word, y)) / 255.0 : F32)
   +sp = (my - Bool.pick(F32, up, (1.0 - frac : F32), frac) * ey : F32)
   (w, Column{solid, water, leaf, Bool.pick(F32, up, (0.0 - inf() : F32), sp), Bool.pick(F32, up, sp, inf())})
 
@@ -291,8 +291,8 @@ def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32
   +az = Util.pace(dz)
   +my = (t0 + Util.to_side(dy, py, vy) / ay : F32)
   +in = inside(128.0, vx, vz)
-  +m = Bool.pick(U32, in, Util.bit(Util.f2u(vy)), 0)
-  +q = place(in, (dx > 0.0 : F32), (dz > 0.0 : F32), base, Util.f2u(vx), Util.f2u(vz))
+  +m = Bool.pick(U32, in, Util.bit(F32.to_u32(vy)), 0)
+  +q = place(in, (dx > 0.0 : F32), (dz > 0.0 : F32), base, F32.to_u32(vx), F32.to_u32(vz))
   dda(~water, ~partial, fuel, True{}, go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), dx, dy, dz, (1.0 / ax : F32), (1.0 / ay : F32), (1.0 / az : F32), Util.on(fl, 4096), wind, q,
     (t0 + Util.to_side(dx, px, vx) / ax : F32), my,
     (t0 + Util.to_side(dz, pz, vz) / az : F32), m, 2, 0, t0, (0.0 - 1.0 : F32), 0.0, Water.no_water(),
@@ -314,10 +314,10 @@ def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32
 # shades, from a smooth noise sampled at its centre, so the shades come in
 # patches, as pixel art does
 def texture(+u: F32, +v: F32) -> F32:
-  +i = (Util.u2f(Util.f2u((Util.fracf(u) * 8.0 : F32))) + 0.5 : F32)
-  +j = (Util.u2f(Util.f2u((Util.fracf(v) * 8.0 : F32))) + 0.5 : F32)
+  +i = (U32.to_f32(F32.to_u32((Util.fracf(u) * 8.0 : F32))) + 0.5 : F32)
+  +j = (U32.to_f32(F32.to_u32((Util.fracf(v) * 8.0 : F32))) + 0.5 : F32)
   +n = (0.6 * vnoise((i * 0.55 : F32), (j * 0.55 : F32)) + 0.4 * vnoise((i * 1.3 + 5.0 : F32), (j * 1.3 + 9.0 : F32)) : F32)
-  (0.76 + 0.12 * Util.u2f(Util.f2u((n * 3.99 : F32))) : F32)
+  (0.76 + 0.12 * U32.to_f32(F32.to_u32((n * 3.99 : F32))) : F32)
 
 # the colour of a block type: 0 grass (dirt on the sides under a green
 # band), 1 dirt, 2 stone, 3 sand, 4 wood (rings on top), 5 leaves,
@@ -347,8 +347,8 @@ type Glance is Data:
 
 # the columns that n cells of a ray cross, the first and one more with them
 def columns(+n: F32, +dx: F32, +dy: F32, +dz: F32) -> Nat:
-  +h = (Util.absf(dx) + Util.absf(dz) : F32)
-  U32.to_nat(Util.f2u((1.0 + F32.min((1.0 + n * h / (h + dy) : F32), n) : F32)))
+  +h = (F32.abs(dx) + F32.abs(dz) : F32)
+  U32.to_nat(F32.to_u32((1.0 + F32.min((1.0 + n * h / (h + dy) : F32), n) : F32)))
 
 def looked_fin(+in: Bool, +open: U32, bits: U32, r: Array<U32> & U32) -> Array<U32> & Glance:
   (w, leaf) = r
@@ -419,10 +419,10 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
   +vz = F32.floor(oz)
   +ex = (1.0 / Util.pace(dx) : F32)
   +ez = (1.0 / Util.pace(dz) : F32)
-  +q = place(inside(128.0, vx, vz), (dx > 0.0 : F32), (dz > 0.0 : F32), base, Util.f2u(vx), Util.f2u(vz))
+  +q = place(inside(128.0, vx, vz), (dx > 0.0 : F32), (dz > 0.0 : F32), base, F32.to_u32(vx), F32.to_u32(vz))
   glance(columns(n, dx, dy, dz), go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), ex, ez, oy, dx, dy, dz, open, wind, q,
          (Util.to_side(dx, ox, vx) * ex : F32),
-         (Util.to_side(dz, oz, vz) * ez : F32), Util.bit(Util.f2u(oy)), Util.f2u((oy + n : F32)), False{},
+         (Util.to_side(dz, oz, vz) * ez : F32), Util.bit(F32.to_u32(oy)), F32.to_u32((oy + n : F32)), False{},
          looked(q, open, w))
 
 # ---------- the far walk: the columns beyond the window ----------
@@ -457,7 +457,7 @@ type Met is Data:
   Met{distant: Bool, word: U32, hit: U32, t: F32, water: Water.Trace}
 
 def far_read(w: Array<U32>, +cx: F32, +cz: F32) -> Array<U32> & U32:
-  Array.get(U32, w, World.far_at(Util.f2u(cx), Util.f2u(cz)))
+  Array.get(U32, w, World.far_at(F32.to_u32(cx), F32.to_u32(cz)))
 
 def far_end(+hit: U32, +word: U32, t: F32, tr: Water.Trace, r: Array<U32> & U32) -> Array<U32> & Met:
   (w, x) = r
@@ -483,9 +483,9 @@ def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32,
         case True{}:
           (w, +word) = r
           +sea = World.far_sea(word)
-          +run = Util.u2f(World.far_solid_top(word))
-          +lb = Util.u2f(World.field(word, 10n))
-          +lt = Util.u2f(World.field(word, 15n))
+          +run = U32.to_f32(World.far_solid_top(word))
+          +lb = U32.to_f32(World.field(word, 10n))
+          +lt = U32.to_f32(World.field(word, 15n))
           +kx = (F32.floor((cx * 0.25 : F32)) * 4.0 : F32)
           +kz = (F32.floor((cz * 0.25 : F32)) * 4.0 : F32)
           +tcx = ((cx + px1 - fox) * ix : F32)
@@ -496,7 +496,7 @@ def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32,
           +tk = F32.min(tkx, tkz)
           +y0 = (oy + dy * t : F32)
           +y1 = (oy + dy * tc : F32)
-          +skip = (F32.min(y0, (oy + dy * tk : F32)) >= Util.u2f(World.field(word, 20n)) : F32)
+          +skip = (F32.min(y0, (oy + dy * tk : F32)) >= U32.to_f32(World.field(word, 20n)) : F32)
           +side = Bool.not(skip) && ((y0 < run : F32) || ((y0 >= lb : F32) && (y0 < lt : F32)))
           +free = Bool.not(skip) && Bool.not(side)
           +roof = free && (y0 >= lt : F32) && (y1 < lt : F32) && (lt > lb : F32)
@@ -524,11 +524,11 @@ def window_exit(+ox: F32, +oz: F32, +dx: F32, +dz: F32) -> F32:
 
 # how far along a ray lie the blocks it crosses, counted along the axes
 def reach_of(+blocks: F32, +dx: F32, +dy: F32, +dz: F32) -> F32:
-  (blocks / (Util.absf(dx) + Util.absf(dy) + Util.absf(dz)) : F32)
+  (blocks / (F32.abs(dx) + F32.abs(dy) + F32.abs(dz)) : F32)
 
 # how far a coordinate lies from the grid's nearest plane
 def off_grid(+q: F32) -> F32:
-  Util.absf((q - F32.floor((q + 0.5 : F32)) : F32))
+  F32.abs((q - F32.floor((q + 0.5 : F32)) : F32))
 
 # from the window's walk's end, a hair on: the map's coordinates of the
 # eye and of the point's column. The window's walk ends on the plane it
@@ -537,8 +537,8 @@ def off_grid(+q: F32) -> F32:
 # (2 y, 1 x, 3 z, as its hit word has it), a top where the ray came down onto it
 def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +end: F32, +on: Bool, tr: Water.Trace) -> Array<U32> & Met:
   +t = (t0 + 0.001 : F32)
-  +bx = Util.u2f((fw / 256 + 256 : U32))
-  +bz = Util.u2f((fw % 256 + 256 : U32))
+  +bx = U32.to_f32((fw / 256 + 256 : U32))
+  +bz = U32.to_f32((fw % 256 + 256 : U32))
   +fox = (ox + 64.0 + bx : F32)
   +foz = (oz + 64.0 + bz : F32)
   +cx = F32.floor((fox + dx * (t + 0.002) : F32))
@@ -591,11 +591,11 @@ def face(+axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
 # moon, Sky.side), 0 for a face turned from it or with it under the horizon
 def facing(+da: F32, +ax: Bool, +ay: Bool, +lx: F32, +ly: F32, +lz: F32) -> F32:
   +l = Bool.pick(F32, ax, lx, Bool.pick(F32, ay, ly, lz))
-  Bool.pick(F32, (ly > 0.0 : F32) && ((da * l : F32) < 0.0 : F32), Util.absf(l), 0.0)
+  Bool.pick(F32, (ly > 0.0 : F32) && ((da * l : F32) < 0.0 : F32), F32.abs(l), 0.0)
 
 # the word holding the type of the block h: one read through the handle
 def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<U32> & U32:
-  Array.get(U32, w, (World.col_at(base, Util.f2u(hx), Util.f2u(hz)) + 1 + Util.f2u(hy) / 8 : U32))
+  Array.get(U32, w, (World.col_at(base, F32.to_u32(hx), F32.to_u32(hz)) + 1 + F32.to_u32(hy) / 8 : U32))
 
 # A block of the far map (distant) is shaded as the window's are: its
 # type from its column's word (World.far_type), its occlusion's cells
@@ -604,19 +604,19 @@ def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<
 # cell is solid under its column's solid top (World.far_solid_top) and in
 # its canopy.
 def far_solid(+y: F32, +word: U32) -> Bool:
-  (y < Util.u2f(World.far_solid_top(word)) : F32)
-    || ((y >= Util.u2f(World.field(word, 10n)) : F32) && (y < Util.u2f(World.field(word, 15n)) : F32))
+  (y < U32.to_f32(World.far_solid_top(word)) : F32)
+    || ((y >= U32.to_f32(World.field(word, 10n)) : F32) && (y < U32.to_f32(World.field(word, 15n)) : F32))
 
 def solid_word(+far: Bool, +y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +word) = r
-  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < 32.0 : F32) && Util.on(word, Util.bit(Util.f2u(y)))))
+  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < 32.0 : F32) && Util.on(word, Util.bit(F32.to_u32(y)))))
 
 # a cell past the window's side is the far map's, for a block near it too
 def solid_in(distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & Bool:
   +far = distant || Bool.not(inside(128.0, x, z))
   solid_word(far, y, Array.get(U32, w, Bool.pick(U32, far,
-    World.far_at(Util.f2u((x + 320.0 + Util.u2f((fm / 256 : U32)) : F32)), Util.f2u((z + 320.0 + Util.u2f((fm % 256 : U32)) : F32))),
-    World.col_at(base, Util.f2u(x), Util.f2u(z)))))
+    World.far_at(F32.to_u32((x + 320.0 + U32.to_f32((fm / 256 : U32)) : F32)), F32.to_u32((z + 320.0 + U32.to_f32((fm % 256 : U32)) : F32))),
+    World.col_at(base, F32.to_u32(x), F32.to_u32(z)))))
 
 # the word that holds the block's type: the window's, or the far column's own
 def type_fin(+distant: Bool, +word: U32, r: Array<U32> & U32) -> Array<U32> & U32:
@@ -683,7 +683,7 @@ def sw(+i: U32) -> F32:
 
 def vao(+s1: Bool, +s2: Bool, c: Bool) -> F32:
   +n = (Bool.pick(U32, s1, 1, 0) + Bool.pick(U32, s2, 1, 0) + Bool.pick(U32, c, 1, 0) : U32)
-  Bool.pick(F32, s1 && s2, 0.4, (1.0 - 0.2 * Util.u2f(n) : F32))
+  Bool.pick(F32, s1 && s2, 0.4, (1.0 - 0.2 * U32.to_f32(n) : F32))
 
 # The placed torches' light (World.light_at): the level of the cell
 # before a face and of the eight around it, in the order of the
@@ -697,8 +697,8 @@ def level_fin(+in: Bool, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, Bool.pick(U32, in, World.nib_get(word, y), 0))
 
 def level_at(w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & U32:
-  +yi = U32.min(Util.f2u(y), 31)
-  level_fin(World.inside(x, y, z), yi, Array.get(U32, w, (World.light_at(World.col_at(base, Util.f2u(x), Util.f2u(z))) + yi / 8 : U32)))
+  +yi = U32.min(F32.to_u32(y), 31)
+  level_fin(World.inside(x, y, z), yi, Array.get(U32, w, (World.light_at(World.col_at(base, F32.to_u32(x), F32.to_u32(z))) + yi / 8 : U32)))
 
 def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32,
            r: Array<U32> & U32) -> Array<U32> & U32:
@@ -709,15 +709,15 @@ def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F
     case 1n+k:
       (w, +l) = r
       +j = (i + 1 : U32)
-      +a = Bool.pick(F32, four, Util.u2f((j % 2 : U32)), su(j))
-      +b = Bool.pick(F32, four, Util.u2f((j / 2 : U32)), sw(j))
+      +a = Bool.pick(F32, four, U32.to_f32((j % 2 : U32)), su(j))
+      +b = Bool.pick(F32, four, U32.to_f32((j / 2 : U32)), sw(j))
       levels(k, four, base, (acc + U32.shln(l, World.nib_shift(i)) : U32), j, ox, oy, oz, ux, uz, ey, ez,
         level_at(w, base, (ox + a * ux : F32), (oy + b * ey : F32), (oz + a * uz + b * ez : F32)))
 
 def vertex(+lc: U32, +ls: U32, +a: U32, +b: U32, +c: U32, +sa: Bool, +sb: Bool, +sc: Bool) -> F32:
   +corner = Bool.not(sc || (sa && sb))
-  (Util.u2f((lc + World.nib_get(ls, a) + World.nib_get(ls, b) + Bool.pick(U32, corner, World.nib_get(ls, c), 0) : U32))
-    / Util.u2f((1 + Bool.pick(U32, sa, 0, 1) + Bool.pick(U32, sb, 0, 1) + Bool.pick(U32, corner, 1, 0) : U32)) : F32)
+  (U32.to_f32((lc + World.nib_get(ls, a) + World.nib_get(ls, b) + Bool.pick(U32, corner, World.nib_get(ls, c), 0) : U32))
+    / U32.to_f32((1 + Bool.pick(U32, sa, 0, 1) + Bool.pick(U32, sb, 0, 1) + Bool.pick(U32, corner, 1, 0) : U32)) : F32)
 
 def glow_fin(+lc: U32, +m8: U32, +fu: F32, +fw: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +ls) = r
@@ -746,7 +746,7 @@ def glow_read(+on: Bool, +base: U32, +m8: U32, +fu: F32, +fw: F32,
 # around it, blended as the face's vertices are.
 def quad_fin(+fx: F32, +fz: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +ls) = r
-  (w, Torch.glow(Util.across(Util.u2f(World.nib_get(ls, 0)), Util.u2f(World.nib_get(ls, 1)), Util.u2f(World.nib_get(ls, 2)), Util.u2f(World.nib_get(ls, 3)), fx, fz)))
+  (w, Torch.glow(Util.across(U32.to_f32(World.nib_get(ls, 0)), U32.to_f32(World.nib_get(ls, 1)), U32.to_f32(World.nib_get(ls, 2)), U32.to_f32(World.nib_get(ls, 3)), fx, fz)))
 
 def glow_quad(lit: Bool, w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & F32:
   match lit:
@@ -933,8 +933,8 @@ def glance_typed(+distant: Bool, +sky: U32, +fl: U32, +fm: U32, +hy: U32, +side:
 def glance_fin(+distant: Bool, +word: U32, +sky: U32, +fl: U32, +base: U32, +fm: U32, +hx: F32, +hy: F32, +hz: F32, +py: F32, +side: Bool, +u: F32, +wf: F32,
                +px: F32, +pz: F32, +t: F32, +tone: F32, +sun: F32, +tint: Sky.Tint, +unit: F32, +f: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, +lc) = r
-  glance_typed(distant, sky, fl, fm, Util.f2u(hy), side, Util.fracf(py), u, wf, px, pz, t, tone, sun, tint,
-    Bool.pick(F32, Torch.lights(base) && (lc > 0 : U32), Torch.glow(Util.u2f(lc)), 0.0), unit, f, type_of(distant, w, base, word, hx, hy, hz))
+  glance_typed(distant, sky, fl, fm, F32.to_u32(hy), side, Util.fracf(py), u, wf, px, pz, t, tone, sun, tint,
+    Bool.pick(F32, Torch.lights(base) && (lc > 0 : U32), Torch.glow(U32.to_f32(lc)), 0.0), unit, f, type_of(distant, w, base, word, hx, hy, hz))
 
 def glance_face(+distant: Bool, +word: U32, +sky: U32, +fl: U32, +base: U32, +fm: U32, +dx: F32, +dy: F32, +dz: F32,
                 +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +t: F32, w: Array<U32>, fc: Face) -> Array<U32> & U32:
@@ -950,7 +950,7 @@ def glance_face(+distant: Bool, +word: U32, +sky: U32, +fl: U32, +base: U32, +fm
 # colour v; its flame flickers at a phase of its column's slot, which the
 # window's moves keep
 def torch_seen(+base: U32, +ck: Clouds.Now, +v: U32, +f: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  Util.mix(Torch.look((Clouds.clock(ck) + World.col_at(base, Util.f2u(px), Util.f2u(pz)) * 61 : U32), px, py, pz, dx, dy, dz), v, f)
+  Util.mix(Torch.look((Clouds.clock(ck) + World.col_at(base, F32.to_u32(px), F32.to_u32(pz)) * 61 : U32), px, py, pz, dx, dy, dz), v, f)
 
 def torch_or(torch: Bool, +base: U32, +ck: Clouds.Now, +v: U32, +f: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   match torch:
@@ -1062,7 +1062,7 @@ def mirrored(go: Bool, +distant: Bool, +fm: U32, +ck: Clouds.Now, +rain: F32, +f
       +px = (ox + dx * entry : F32)
       +pz = (oz + dz * entry : F32)
       sheltered(distant, fm, ck, rain, fl, base, px, (oy + dy * entry : F32), pz, dx, dy, dz, entry, oy, lx, ly, lz, bottom,
-        Array.get(U32, w, World.col_at(base, Util.f2u(px), Util.f2u(pz))))
+        Array.get(U32, w, World.col_at(base, F32.to_u32(px), F32.to_u32(pz))))
 
 # ---------- the wet: what the rain leaves on a face (src/wet.bend) ----------
 # The air cell's column tells whether the rain reaches the face; a
@@ -1101,7 +1101,7 @@ def soak(on: Bool, +distant: Bool, +wet: F32, +base: U32, +fm: U32, +ck: Clouds.
     case True{}:
       (w, c) = r
       soaked(distant, wet, base, fm, ck, cx, cy, cz, puddly, x, z, t, oy, m, v, f, fl, lx, ly, lz, c,
-        Array.get(U32, w, World.col_at(base, Util.f2u(cx), Util.f2u(cz))))
+        Array.get(U32, w, World.col_at(base, F32.to_u32(cx), F32.to_u32(cz))))
 
 def facing_up(m: Water.Reflection) -> Bool:
   Water.Reflection{x, y, z, cosine} = m
@@ -1135,20 +1135,20 @@ def shade_face(+distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: Clouds.
   +nudge = Bool.pick(F32, (da > 0.0 : F32), (0.0 - 0.01 : F32), 0.01)
   +sg = Sky.side(Sky.moon_on(fl), ly)
   +level = Sky.level(Sky.moon_on(fl), ly)
-  typed(distant, v, fl, base, fm, ck, Util.f2u(hy), Bool.not(ay), Util.fracf(py), u, wf, (tone * level : F32), Sky.fog(fl, t, oy, py),
+  typed(distant, v, fl, base, fm, ck, F32.to_u32(hy), Bool.not(ay), Util.fracf(py), u, wf, (tone * level : F32), Sky.fog(fl, t, oy, py),
         cx, cy, cz, Bool.pick(F32, ax, 0.0, 1.0), Bool.pick(F32, ax, 1.0, 0.0), Bool.pick(F32, ay, 0.0, 1.0), Bool.pick(F32, ay, 1.0, 0.0),
         Util.fracf(u), Util.fracf(wf), lx, ly, lz, facing(da, ax, ay, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32)),
         Bool.pick(F32, ax, (px + nudge : F32), px),
         Bool.pick(F32, ay, (py + nudge : F32), py),
         Bool.pick(F32, Bool.not(ax) && Bool.not(ay), (pz + nudge : F32), pz),
         t, oy, (Torch.over(Torch.held(base), Clouds.clock(ck), t, da, level) * Torch.night(ly) : F32), (Torch.night(ly) / level : F32), Water.Reflection{Bool.pick(F32, ax, (0.0 - dx : F32), dx), Bool.pick(F32, ay, (0.0 - dy : F32), dy),
-          Bool.pick(F32, Bool.not(ax) && Bool.not(ay), (0.0 - dz : F32), dz), Util.absf(da)},
+          Bool.pick(F32, Bool.not(ax) && Bool.not(ay), (0.0 - dz : F32), dz), F32.abs(da)},
         type_of(distant, w, base, word, hx, hy, hz))
 
 # the sides the ray crosses from p to where it is a hair before t, and
 # the one at t: the steps of its walk there
 def sides(+p: F32, +d: F32, +t: F32) -> U32:
-  Util.f2u(Util.absf((F32.floor((p + d * (t - 0.0005) : F32)) - F32.floor(p) : F32)))
+  F32.to_u32(F32.abs((F32.floor((p + d * (t - 0.0005) : F32)) - F32.floor(p) : F32)))
 
 def steps_to(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
   (1 + sides(ox, dx, t) + sides(oy, dy, t) + sides(oz, dz, t) : U32)
@@ -1156,7 +1156,7 @@ def steps_to(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32
 # the water over the bed: the wet path's height for an eye in the air,
 # whole for a submerged one (its path starts at the eye, not the surface)
 def thickness(+entry: F32, +depth: F32, +dy: F32) -> F32:
-  Bool.pick(F32, (entry > 0.0 : F32), (depth * Util.absf(dy) : F32), 9.0)
+  Bool.pick(F32, (entry > 0.0 : F32), (depth * F32.abs(dy) : F32), 9.0)
 
 # the bed's light under the water: the caustic, on a block a wet ray met,
 # a look of its own (bit 28 of the camera's base). At night its factor is
@@ -1256,7 +1256,7 @@ def beyond(out: Bool, steps: Bool, hits: Bool, sky: Bool, +rain: F32, +fl: U32, 
       +px = (ox + dx * depth : F32)
       +pz = (oz + dz * depth : F32)
       surfaced(fw, ck, rain, fl, base, px, (oy + dy * depth : F32), pz, dx, dy, dz, depth, lx, ly, lz,
-        Array.get(U32, w, World.col_at(base, Util.f2u(px), Util.f2u(pz))))
+        Array.get(U32, w, World.col_at(base, F32.to_u32(px), F32.to_u32(pz))))
     case False{}:
       match steps:
         case True{}:
@@ -1637,11 +1637,11 @@ def from_air(air: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F
 
 def in_air(+near: Bool, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, solid) = r
-  from_air(near && Bool.not(Util.on(solid, Util.bit(Util.f2u(y)))), w, base, open, wind, x, y, z, lx, ly, lz)
+  from_air(near && Bool.not(Util.on(solid, Util.bit(F32.to_u32(y)))), w, base, open, wind, x, y, z, lx, ly, lz)
 
 def sunlit(+near: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32,
            +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
-  in_air(near && (y < 32.0 : F32) && inside(128.0, x, z), base, open, wind, x, y, z, lx, ly, lz, Array.get(U32, w, World.col_at(base, Util.f2u(x), Util.f2u(z))))
+  in_air(near && (y < 32.0 : F32) && inside(128.0, x, z), base, open, wind, x, y, z, lx, ly, lz, Array.get(U32, w, World.col_at(base, F32.to_u32(x), F32.to_u32(z))))
 
 def beamed(+q: U32, +bits: U32, +sun: F32, r: Array<U32> & F32) -> Array<U32> & U32:
   (w, +cloud) = r

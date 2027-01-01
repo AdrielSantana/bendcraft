@@ -68,8 +68,8 @@ def glow(on: Bool, c: Tint, +dx: F32, +dy: F32, +dz: F32,
     case False{}:
       c
     case True{}:
-      +h = F32.clamp((1.0 - Util.absf(dy) * 4.0 : F32), 0.0, 1.0)
-      +warm = F32.clamp((1.0 - Util.absf(sy) * 3.0 : F32), 0.0, 1.0)
+      +h = F32.clamp((1.0 - F32.abs(dy) * 4.0 : F32), 0.0, 1.0)
+      +warm = F32.clamp((1.0 - F32.abs(sy) * 3.0 : F32), 0.0, 1.0)
       +toward = F32.clamp((0.5 + 0.5 * (dx * sx + dz * sz) : F32), 0.0, 1.0)
       blend(c, blend(Tint{90.0, 38.0, 58.0}, Tint{255.0, 153.0, 83.0}, daylight(sy)), (h * h * warm * (0.18 + 0.72 * toward * toward) : F32))
 
@@ -116,7 +116,7 @@ def direct(+sy: F32) -> Tint:
 
 def skylight(+sy: F32) -> Tint:
   blend(blend(Tint{0.78, 0.88, 1.26}, Tint{0.9, 0.97, 1.14}, daylight(sy)), Tint{0.95, 0.9, 1.1},
-    (0.7 * F32.clamp((1.0 - Util.absf(sy) * 3.0 : F32), 0.0, 1.0) : F32))
+    (0.7 * F32.clamp((1.0 - F32.abs(sy) * 3.0 : F32), 0.0, 1.0) : F32))
 
 def light(on: Bool, +sun: F32, +sy: F32) -> Tint:
   match on:
@@ -161,7 +161,7 @@ def stars(on: Bool, +c: U32, +dx: F32, +dy: F32, +dz: F32, +sy: F32) -> U32:
     case True{}:
       +u = ((dx / (1.0 + F32.max(dy, 0.0)) + 1.0) * 110.0 : F32)
       +v = ((dz / (1.0 + F32.max(dy, 0.0)) + 1.0) * 110.0 : F32)
-      +h = star_hash(Util.f2u(u), Util.f2u(v))
+      +h = star_hash(F32.to_u32(u), F32.to_u32(v))
       +x = (Util.fracf(u) - (0.2 + 0.6 * U32.to_f32((h / 32 % 256 : U32)) / 255.0) : F32)
       +y = (Util.fracf(v) - (0.2 + 0.6 * U32.to_f32((h / 8192 % 256 : U32)) / 255.0) : F32)
       +spot = F32.clamp((1.0 - (x * x + y * y) * 32.0 : F32), 0.0, 1.0)
@@ -177,7 +177,7 @@ def moon(on: Bool, +c: U32, +dot: F32, +dx: F32, +dy: F32, +dz: F32, +sy: F32) -
       +disc = F32.clamp(((0.0 - dot - 0.9989) * 12000.0 : F32), 0.0, 1.0)
       +above = F32.clamp((dy * 500.0 : F32), 0.0, 1.0)
       +night = F32.clamp(((0.0 - sy) * 5.0 : F32), 0.0, 1.0)
-      +mark = star_hash(Util.f2u(((dx + 1.0) * 180.0 : F32)), Util.f2u(((dz + 1.0) * 180.0 : F32)))
+      +mark = star_hash(F32.to_u32(((dx + 1.0) * 180.0 : F32)), F32.to_u32(((dz + 1.0) * 180.0 : F32)))
       +colour = Util.mix(Util.rgb(153, 173, 196), Util.rgb(224, 231, 240), (U32.to_f32((mark % 256 : U32)) / 255.0 : F32))
       Util.mix(c, colour, (disc * above * night : F32))
 

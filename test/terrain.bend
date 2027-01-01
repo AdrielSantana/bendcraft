@@ -178,7 +178,7 @@ def parted(n: Nat, +i: U32, r: Array<U32> & U32) -> U32:
       acc
     case 1n+k:
       (ring, +acc) = r
-      parted(k, (i + 1 : U32), look_ray(ring, acc, (Util.u2f((i / 8 : U32)) * 0.2618 : F32), (0.0 - 0.08 - Util.u2f((i % 8 : U32)) * 0.06 : F32)))
+      parted(k, (i + 1 : U32), look_ray(ring, acc, (U32.to_f32((i / 8 : U32)) * 0.2618 : F32), (0.0 - 0.08 - U32.to_f32((i % 8 : U32)) * 0.06 : F32)))
 
 def parted_in(w: World.World) -> U32:
   World.W{ring, meta} = w
