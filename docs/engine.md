@@ -622,8 +622,8 @@ view 49% of the rays reach a block, and at the lake 76%. At 1470×796:
   within the noise each, or a little over it where they fill the view.
 - **Partial water** in the window 1 at a lake.
 
-On the host an edit takes 0.18 ms more for its torches' relighting, a shift
-of the window 0.06.
+On the host an edit takes 0.013 ms, its torches' relighting with it, a shift
+of the window 0.04, and 0.08 with 3000 columns edited, and the world's birth 8.
 
 `test/trace.py` goes one level down: it patches the emitted C so that the
 GPU's clock is read around each turn of the `!`, or around each of a turn's

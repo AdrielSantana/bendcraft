@@ -133,22 +133,23 @@ def tree_at(+x: U32, +z: U32) -> Bool:
 type Masks is Data:
   Masks{wood: U32, leaf: U32}
 
-# the tree at (tx, tz), d columns away: its bits in this column
-def tree_bits(grows: Bool, +d: U32, +corner: Bool, +th: U32, m: Masks) -> Masks:
+# the tree at (tx, tz), d columns away: its bits in this column, none where
+# its ground holds no tree
+def tree_bits(grows: Bool, +tx: U32, +tz: U32, +d: U32, +corner: Bool, m: Masks) -> Masks:
   match grows:
     case False{}:
       m
     case True{}:
       Masks{+wood, +leaf} = m
-      +low = U32.shln(1, U32.to_nat(th))
+      +th = terrain(tx, tz)
+      +low = Bool.pick(U32, tree_ground(th), U32.shln(1, U32.to_nat(th)), 0)
       Masks{Bool.pick(U32, U32.is_eq(d, 0), (wood .|. (low * 15 : U32) : U32), wood),
             (leaf .|. Bool.pick(U32, U32.is_eq(d, 0), (low * 48 : U32),
                        Bool.pick(U32, U32.is_eq(d, 1), (low * 28 : U32),
                        Bool.pick(U32, corner, 0, (low * 12 : U32)))) : U32)}
 
 def tree_here(+tx: U32, +tz: U32, +d: U32, +corner: Bool, m: Masks) -> Masks:
-  +th = terrain(tx, tz)
-  tree_bits(tree_at(tx, tz) && tree_ground(th), d, corner, th, m)
+  tree_bits(tree_at(tx, tz), tx, tz, d, corner, m)
 
 def canopy(n: Nat, +x: U32, +z: U32, +i: U32, m: Masks) -> Masks:
   match n:
@@ -337,10 +338,6 @@ def base(meta: Meta) -> U32:
   Meta{m, +ox, +oz, q, np, gone} = meta
   (ox * 128 + oz : U32)
 
-def edits(meta: Meta) -> Map<&2, Col>:
-  Meta{m, ox, oz, q, np, gone} = meta
-  m
-
 # a world from a written column: its count of partial cells follows
 def put_fin(meta: Meta, r: Array<U32> & U32) -> World:
   Meta{m, ox, oz, q, old, gone} = meta
@@ -428,13 +425,13 @@ def owned(n: Nat, ring: Array<U32>, +base: U32, +x0: U32, +z0: U32, +nz: U32, +i
       owned(k, own(slot, Array.get(U32, ring, slot)), base, x0, z0, nz, (i + 1 : U32))
 
 # A lit cell is a seed: its word (pk_u) times 16, plus its level.
-def seeds_word(n: Nat, +word: U32, +id: U32, +i: U32, +acc: List<&2, U32>) -> List<&2, U32>:
+def seeds_word(n: Nat, +word: U32, +id: U32, +i: U32, acc: List<&2, U32>) -> List<&2, U32>:
   match n:
     case 0n:
       acc
     case 1n+k:
       +l = nib_get(word, i)
-      seeds_word(k, word, id, (i + 1 : U32), Bool.pick(List<&2, U32>, (l > 0 : U32), (((id + i * 128) * 16 + l : U32) <> acc), acc))
+      seeds_word(k, word, id, (i + 1 : U32), queue_if((l > 0 : U32), ((id + i * 128) * 16 + l : U32), acc))
 
 def seeds_of(+id: U32, acc: List<&2, U32>, r: Array<U32> & U32) -> Array<U32> & List<&2, U32>:
   (ring, +word) = r
@@ -495,12 +492,12 @@ def round(f: List<&2, U32>, +base: U32, +l: U32, r: Array<U32> & List<&2, U32>) 
       round(t, base, l, spread(id, base, l, r))
 
 # the seeds at level l, into the frontier f
-def picked(s: List<&2, U32>, +l: U32, +f: List<&2, U32>) -> List<&2, U32>:
+def picked(s: List<&2, U32>, +l: U32, f: List<&2, U32>) -> List<&2, U32>:
   match s:
     case []:
       f
     case +h <> t:
-      picked(t, l, Bool.pick(List<&2, U32>, U32.is_eq((h % 16 : U32), l), ((h / 16 : U32) <> f), f))
+      picked(t, l, queue_if(U32.is_eq((h % 16 : U32), l), (h / 16 : U32), f))
 
 # the rounds from level 14 down to 2: a round's frontier is the cells the
 # one before lit and the seeds at its level, each giving one less
@@ -561,8 +558,9 @@ def load_go(ring: Array<U32>, meta: Meta, +x: U32, +z: U32, r: Map<&2, Col> & Bo
   load_had(had, ring, m, meta, x, z)
 
 def load(w: World, +x: U32, +z: U32) -> World:
-  W{ring, +meta} = w
-  load_go(ring, meta, x, z, Map.has(&2, Col, edits(meta), key(x, z)))
+  W{ring, meta} = w
+  Meta{m, ox, oz, q, np, gone} = meta
+  load_go(ring, Meta{Map.new(&2, Col), ox, oz, q, np, gone}, x, z, Map.has(&2, Col, m, key(x, z)))
 
 # ---------- the far map: the terrain beyond the window, a word a column ----------
 # Past the window a ray goes on over a map of 256 x 256 columns around

@@ -24,19 +24,20 @@ def num(s: String) -> U32:
 
 # --- writing ---------------------------------------------------------------
 
-def col_line(kv: Sigma<&2, &2, String, _ => World.Col>) -> String:
+# a column's line, before the lines after it
+def col_line(kv: Sigma<&2, &2, String, _ => World.Col>, rest: String) -> String:
   (k, c) = kv
   World.Col{m, a, b, cc, d, water, lv} = c
   World.Levels{l0, l1, l2, l3, l4, l5, l6, l7} = lv
   String.join([k, U32.show(m), U32.show(a), U32.show(b), U32.show(cc), U32.show(d), U32.show(water),
-    U32.show(l0), U32.show(l1), U32.show(l2), U32.show(l3), U32.show(l4), U32.show(l5), U32.show(l6), U32.show(l7)], " ")
+    U32.show(l0), U32.show(l1), U32.show(l2), U32.show(l3), U32.show(l4), U32.show(l5), U32.show(l6), U32.show(l7)], " ") ++ rest
 
 def col_lines(kvs: List<&2, Sigma<&2, &2, String, _ => World.Col>>) -> String:
   match kvs:
     case Nil{}:
       ""
     case Con{kv, rest}:
-      "\n" ++ col_line(kv) ++ col_lines(rest)
+      "\n" ++ col_line(kv, col_lines(rest))
 
 def counts_text(xs: List<&2, Nat>) -> String:
   match xs:
