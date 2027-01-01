@@ -64,7 +64,7 @@ def dry() -> Water.Trace:
   Water.Trace{0.0, 0.0}
 
 def run(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, tr: Water.Trace) -> Array<U32> & Render.Met:
-  Render.run_far(128n, map(), 0, ox, oy, oz, dx, dy, dz, t0, Sky.reach(), True{}, tr)
+  Render.run_far(128n, map(), 0, Util.Line{ox, oy, oz, dx, dy, dz}, t0, Sky.reach(), True{}, tr)
 
 def walk(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +hit: U32, +word: U32, t: F32) -> Bool:
   met(run(ox, oy, oz, dx, dy, dz, t0, dry()), hit, word, t)
@@ -81,14 +81,14 @@ def holds(r: Array<U32> & Bool) -> Bool:
 
 # the look of what a walk over the map met
 def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Render.Met) -> U32:
-  shown(Render.met_look(True{}, 0, 123456, fl, 0.5, 0.8, 0.0, base, 0, Wet.now(0), ox, oy, oz, dx, dy, dz, r))
+  shown(Render.met_look(True{}, 0, 123456, Render.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{ox, oy, oz, dx, dy, dz}, r))
 
 def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
   met_far(base, fl, ox, oy, oz, dx, dy, dz, (map(), Render.Met{True{}, word, (axis + 1 : U32), t, dry()}))
 
 # the far walk's pixel for a ray from the eye, walked over the map from t0
 def far_from(+t0: F32, +base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  met_far(base, fl, ox, oy, oz, dx, dy, dz, Render.after_walk(False{}, 0, fl, 0, ox, oy, oz, dx, dy, dz, t0, dry(), map()))
+  met_far(base, fl, ox, oy, oz, dx, dy, dz, Render.after_walk(False{}, 0, fl, 0, Util.Line{ox, oy, oz, dx, dy, dz}, t0, dry(), map()))
 
 def far_pixel(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
   far_from(0.0, base, fl, ox, oy, oz, dx, dy, dz)
@@ -127,7 +127,7 @@ def main() -> IO(Unit):
   do IO<Unit>:
     Lib.expect(walk(64.5, 16.5, 64.5, 1.0, 0.0, 0.0, 0.0, 1, tall(), 31.5), "the walk meets a tall column's x side at the plane it begins on")
     Lib.expect(walk(64.5, 16.5, 64.5, 0.0, (0.0 - 0.1 : F32), 1.0, 0.0, 2, flat(), 45.0), "a ray sloping down meets the flat ground's top where it drops under it")
-    Lib.expect(met(Render.run_far(12n, map(), 0, 64.5, 16.5, 64.5, 1.0, 0.0, 0.0, 0.0, Sky.reach(), True{}, dry()), 1, tall(), 31.5), "over cells whose tops it passes above, a step crosses a cell: twelve steps reach the tall column 32 columns off")
+    Lib.expect(met(Render.run_far(12n, map(), 0, Util.Line{64.5, 16.5, 64.5, 1.0, 0.0, 0.0}, 0.0, Sky.reach(), True{}, dry()), 1, tall(), 31.5), "over cells whose tops it passes above, a step crosses a cell: twelve steps reach the tall column 32 columns off")
     Lib.expect(met_wet(run(76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0, 0.0, dry()), 2, sea(), 8.5, 4.5, 4.0)
       && met_wet(run(76.5, 16.5, 64.5, 0.0, (0.0 - 0.205 : F32), 1.0, 0.0, dry()), 3, flat(), 22.5, 21.95122, 0.54878),
       "the sea is no block: a ray goes under its plane, kept as where it went wet, and on to the bed or to a bank it meets under the water")

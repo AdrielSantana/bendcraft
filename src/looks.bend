@@ -1,12 +1,12 @@
 import Base
 
 # THE LOOKS: what a pixel can do without, a bit each, so that the profile
-# (test/profile.bend) turns each off alone. Most are bits of the camera's
+# (test/profile.bend) turns each off alone. Most are bits of the scene's
 # fl and the rest high bits of its base, whose low 14 address the ring
-# (Render.Cam): a look's def says which by where it stands. Test one with
+# (Render.Scene): a look's def says which by where it stands. Test one with
 # Util.on.
 
-# ---------- of Cam.fl; bit 4 is spare ----------
+# ---------- of Scene.fl; bit 4 is spare ----------
 def shadow() -> U32: 1
 def occlusion() -> U32: 2
 def texture() -> U32: 4
@@ -60,7 +60,7 @@ def all() -> U32: 4294967183
 # what only a wet world shows: the camera leaves it out of a dry one's
 def rainy() -> U32: 1536
 
-# ---------- of Cam.base ----------
+# ---------- of Scene.base ----------
 # what the frame knows of the world: the torch in the eye's hand, and a
 # cell of partial water in the window, so the rays clip to planes
 def held() -> U32: 67108864

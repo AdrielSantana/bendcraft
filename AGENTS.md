@@ -243,31 +243,32 @@ costs a count a node a pixel, on every node of that type.
 - A word a task hands on is written and read again at every split down to
 it: the camera's 17, out of the tasks and into the array, gave 0.24 ms
 (`docs/perf.md`, 56). A new number with a meaning of its own gets a word of
-`Cam` (`Render.cam_put`, `cam_get`), not spare bits of another; measure. The
-game's clock (`Cam.clock`, 2026-09-27), handed through the fifteen defs
-from a ray to the clouds, read about 1 ms at 1470×796 and none at scale 2.
-How much of the sun or the moon the eye sees (`Cam.seen`, found on
+the camera's (`Render.cam_put`, `cam_get`) and a field of `Clouds.Now`, if
+every pixel's look may need it, or of `Cam`, not spare bits of another;
+measure. How much of the sun or the moon the eye sees (`Cam.seen`, found on
 the host by `Render.sighted` for the lens, 2026-09-29), read within the
 noise.
 
 ## The code's fixed points
 
-- The looks are `src/looks.bend`'s, a bit each of `Cam.fl` or of `Cam.base`'s
+- `Render.Scene` is what all the pixels of a frame share but the camera's
+place, and `Cam` holds one; a line of sight is a `Util.Line`. The defs of a
+pixel's look take the two whole and open what they use.
+- The looks are `src/looks.bend`'s, a bit each of `Scene.fl` or of `Scene.base`'s
 high bits; of `fl` the bit 16 is spare. Name them (`Util.on(fl,
 Looks.meadow())`), never a number, never by `<`. The moon's is its disc, its
 sky and its light on the world once the sun has set (`Sky.side`).
-- `Cam.far`: the far map's corner mod 256, x's over z's
+- `Scene.fm`: the far map's corner mod 256, x's over z's
 (`World.far_cam`); the device walks the map in the window's coordinates
 plus 64, plus those remainders, plus 256 (`Render.run_far`).
-- `Cam.clock`: the game's clock, milliseconds across the days
+- `Clouds.Now`, the scene's `ck`: the game's clock, milliseconds across the days
 (`Day.advance` no longer wraps a day; its word wraps after 4096); the
 wind (`Clouds.blown`) and the ripples' 8192-ms loop (`Water.phase`)
-read it. `Cam.weather` and `Cam.wet` are what it says of the weather and
-of the wet (`Clouds.weather`, `Wet.left`), found on the host once a frame;
-the render hands the three about as one record, `Clouds.Now`, which
-`Wet.now` makes of a clock.
-- `Cam.base`: the low 14 bits address the ring, and the camera keeps only
-those of the corner's word; `Looks.in_base` puts in the looks `Cam.fl` has no
+read it; and what it says of the weather and of the wet (`Clouds.weather`,
+`Wet.left`), found on the host once a frame (`Wet.now` makes the three of a
+clock).
+- `Scene.base`: the low 14 bits address the ring, and the camera keeps only
+those of the corner's word; `Looks.in_base` puts in the looks `fl` has no
 room for, bits 27..31, all taken. One is no look: the window holds partial
 water (`Looks.partial`, from `World.partials`; the DDA is specialized on it,
 `~partial`), and so is bit 26, the eye holds the torch (`Torch.in_hand`, from

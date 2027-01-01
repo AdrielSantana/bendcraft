@@ -12,8 +12,8 @@ import ./sky.bend as Sky
 # world's map of it (map_at) and, where there is cloud, one more a few
 # blocks towards the sun, which lights the side the sun sees; the ground
 # reads it once, where the sun's line from it crosses the slab's middle. The
-# clouds sit on the world's columns, not the window's: Cam.far holds the
-# window's corner mod 256. The weather, 0 clear to 1
+# clouds sit on the world's columns, not the window's: the far map's base holds
+# the window's corner mod 256. The weather, 0 clear to 1
 # overcast, from the clock's days, sets how much of the sky they cover and
 # how heavy they are, and greys the sky; the wind moves them along x.
 
@@ -283,12 +283,12 @@ def marched(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32
 # a sky pixel's clouds, over the sky it shows with its heavens, marched
 # from the slab's bottom, whose first read ends no step (e0 far under the
 # ramp); a ray too flat to reach the slab near enough has faded before it
-def over(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-         +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> Array<U32> & U32:
+def over(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ln: Util.Line, +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> Array<U32> & U32:
   match on:
     case False{}:
       (w, sky)
     case True{}:
+      Util.Line{ox, oy, oz, dx, dy, dz} = ln
       +wx = heavy(ck)
       +up = F32.max(dy, 0.02)
       +t0 = ((bottom() - oy) / up : F32)
@@ -365,9 +365,9 @@ def heavens(on: Bool, +fl: U32, +ck: Now, +s: U32, +dx: F32, +dy: F32, +dz: F32,
       Util.mix(Sky.bodies(fl, s, dx, dy, dz, lx, ly, lz), s, gloom(heavy(ck)))
 
 # what a sky pixel shows: v, the sky that way, with its heavens and clouds
-def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-          +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
-  over(Util.on(fl, Looks.clouds()) && ((bottom() - oy : F32) < (430.0 * F32.max(dy, 0.02) : F32) : F32), w, fm, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, Looks.clouds()), fl, ck, v, dx, dy, dz, lx, ly, lz))
+def above(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +v: U32, +ln: Util.Line, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
+  Util.Line{ox, oy, oz, dx, dy, dz} = ln
+  over(Util.on(fl, Looks.clouds()) && ((bottom() - oy : F32) < (430.0 * F32.max(dy, 0.02) : F32) : F32), w, fm, ck, v, ln, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, Looks.clouds()), fl, ck, v, dx, dy, dz, lx, ly, lz))
 
 # the clouds a mirror at (ox, oy, oz) shows along (dx, dy, dz), over the
 # sky it shows: one read of their broad coverage where the ray crosses
@@ -379,18 +379,19 @@ def glimpse_fin(+wx: F32, +v: U32, +up: F32, +t0: F32, +dx: F32, +dy: F32, +dz: 
   +tr = F32.exp((0.0 - sigma(wx) * c * (top() - bottom()) / up : F32))
   (w, puffed(v, sky, t0, wx, dx, dy, dz, lx, ly, lz, sg, Puff{tr, (1.0 - tr : F32), (0.6 * (1.0 - tr) : F32)}))
 
-def glimpsed(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-             +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> Array<U32> & U32:
+def glimpsed(on: Bool, w: Array<U32>, +fm: U32, +ck: Now, +v: U32, +ln: Util.Line, +lx: F32, +ly: F32, +lz: F32, +sg: F32, +sky: U32) -> Array<U32> & U32:
   match on:
     case False{}:
       (w, sky)
     case True{}:
+      Util.Line{ox, oy, oz, dx, dy, dz} = ln
       +up = F32.max(dy, 0.02)
       +t0 = ((middle() - oy) / up : F32)
       glimpse_fin(heavy(ck), v, up, t0, dx, dy, dz, lx, ly, lz, sg, sky, cover(w, fm, ck, ox, oz, (dx * t0 : F32), (dz * t0 : F32)))
 
 # what a mirror at (ox, oy, oz) shows of the sky along (dx, dy, dz): the
 # sky, its heavens and a glimpse of the clouds
-def mirrored(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
+def mirrored(w: Array<U32>, +fl: U32, +fm: U32, +ck: Now, +ln: Util.Line, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
+  Util.Line{ox, oy, oz, dx, dy, dz} = ln
   +s = sky(fl, ck, dx, dy, dz, lx, ly, lz)
-  glimpsed(Util.on(fl, Looks.clouds()), w, fm, ck, s, ox, oy, oz, dx, dy, dz, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, Looks.clouds()), fl, ck, s, dx, dy, dz, lx, ly, lz))
+  glimpsed(Util.on(fl, Looks.clouds()), w, fm, ck, s, ln, lx, ly, lz, Sky.side(Sky.moon_on(fl), ly), heavens(Util.on(fl, Looks.clouds()), fl, ck, s, dx, dy, dz, lx, ly, lz))

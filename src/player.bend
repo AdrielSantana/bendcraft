@@ -140,21 +140,22 @@ def aim_face(got: Bool, w: Array<U32>, fc: Render.Face) -> Array<U32> & (U32 & U
       Render.Face{px, py, pz, ax, ay, hx, hy, hz, cx, cy, cz, da, u, wf, tone} = fc
       (w, (cell(cx, cy, cz), cell(hx, hy, hz)))
 
-def aim_hit(torch: Bool, +c: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, w: Array<U32>) -> Array<U32> & (U32 & U32):
+def aim_hit(torch: Bool, +c: U32, +ln: Util.Line, +t: F32, w: Array<U32>) -> Array<U32> & (U32 & U32):
   match torch:
     case True{}:
+      Util.Line{ox, oy, oz, dx, dy, dz} = ln
       (w, (0, cell((ox + dx * t : F32), (oy + dy * t : F32), (oz + dz * t : F32))))
     case False{}:
-      aim_face((c > 0 : U32), w, Render.face((c - 1 : U32), ox, oy, oz, dx, dy, dz, t))
+      aim_face((c > 0 : U32), w, Render.face((c - 1 : U32), ln, t))
 
-def aim_fin(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Render.Ray) -> Array<U32> & (U32 & U32):
+def aim_fin(+ln: Util.Line, r: Array<U32> & Render.Ray) -> Array<U32> & (U32 & U32):
   (w, ray) = r
   Render.Ray{+code, t, rim, rim_end, tr} = ray
-  aim_hit(Util.on(code, 1024), (code % 4 : U32), ox, oy, oz, dx, dy, dz, t, w)
+  aim_hit(Util.on(code, 1024), (code % 4 : U32), ln, t, w)
 
-def aim(w: World.World, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> World.World & (U32 & U32):
+def aim(w: World.World, +ln: Util.Line) -> World.World & (U32 & U32):
   World.W{ring, +meta} = w
-  World.whole(U32 & U32, meta, aim_fin(ox, oy, oz, dx, dy, dz, Render.walk_from(~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ox, oy, oz, dx, dy, dz, 0.0)))
+  World.whole(U32 & U32, meta, aim_fin(ln, Render.walk_from(~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ln, 0.0)))
 
 def write_block(act: Bool, w: World.World, +idx: U32, set: Bool, +what: U32) -> World.World:
   match act:
@@ -321,7 +322,7 @@ def step_bump(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, +land: Bool, 
   step_aim(lx, npy, lz, nvy, nyaw, npit, held, edge, sel, res, clock, bag,
            aim(World.follow(U32.to_nat(Util.apart(cz, 64)), False{}, (cz > 64 : U32),
                 World.follow(U32.to_nat(Util.apart(cx, 64)), True{}, (cx > 64 : U32), w)),
-                lx, npy, lz, Render.look_x(nyaw, npit), Render.look_y(npit), Render.look_z(nyaw, npit)))
+                Util.Line{lx, npy, lz, Render.look_x(nyaw, npit), Render.look_y(npit), Render.look_z(nyaw, npit)}))
 
 def step_land(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, bank: Bool,
               nyaw: F32, npit: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,

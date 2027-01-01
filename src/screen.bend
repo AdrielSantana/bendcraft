@@ -1,4 +1,5 @@
 import Base
+import ./clouds.bend as Clouds
 import ./util.bend as Util
 import ./looks.bend as Looks
 import ./layout.bend as Layout
@@ -189,5 +190,5 @@ def t8(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   four_a(~t4, 4, s, x, y, t4(s, x, y, w))
 
 def tile(w: Array<U32>, +cam: Render.Cam, haze: Shafts.Haze, +x: U32, +y: U32) -> Array<U32> & Image:
-  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
   t8(Sheet{pixels(rw, rh), cam, haze, Util.Four{0, 0, 0, 0}, Rain.none()}, x, y, w)

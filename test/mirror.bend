@@ -1,4 +1,5 @@
 import Base
+import ../src/util.bend as Util
 import ./lib.bend as Lib
 import ../src/water.bend as Water
 import ../src/wet.bend as Wet
@@ -40,7 +41,7 @@ def met(r: Array<U32> & Render.Ray, +col: U32, t: F32) -> Bool:
 
 def walk(w: World.World, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +col: U32, t: F32) -> Bool:
   World.W{ring, +meta} = w
-  met(Render.walk_from(~False{}, ~False{}, 32n, ring, World.base(meta), 0, 0, ox, oy, oz, dx, dy, dz, 0.0), col, t)
+  met(Render.walk_from(~False{}, ~False{}, 32n, ring, World.base(meta), 0, 0, Util.Line{ox, oy, oz, dx, dy, dz}, 0.0), col, t)
 
 def colour(r: Array<U32> & U32) -> U32:
   (w, c) = r
@@ -50,7 +51,7 @@ def colour(r: Array<U32> & U32) -> U32:
 # with the looks fl and no fog
 def shows(w: World.World, +fl: U32, +ox: F32, +oy: F32) -> U32:
   World.W{ring, +meta} = w
-  colour(Render.mirror_walk(False{}, 123456, fl, World.base(meta), 0, Wet.now(0), ox, oy, 70.5, 1.0, 0.0, 0.0, 0.0, oy, 0.5, 0.8, 0.0, ring))
+  colour(Render.mirror_walk(False{}, 123456, Render.Scene{fl, World.base(meta), 0, Wet.now(0), 0.5, 0.8, 0.0}, ox, oy, 70.5, 1.0, 0.0, 0.0, 0.0, oy, ring))
 
 def main() -> IO(Unit):
   do IO<Unit>:

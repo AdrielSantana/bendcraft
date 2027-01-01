@@ -13,7 +13,7 @@ wet entry and the total wet distance. The look is a `match` after the
 walk: a glance toward the sun for shadows, a pixel-art tile of four
 shades per face, ambient occlusion per vertex from the eight cells around
 the hit, distance haze and a height fog into the sky along the ray. Every
-look is a bit, of `Cam.fl` or of the high bits of `Cam.base`, and with a
+look is a bit, of the camera's `fl` or of the high bits of its `base` (`src/looks.bend`), and with a
 look off every pixel takes the path it took before it, byte for byte;
 `make profile` measures each.
 

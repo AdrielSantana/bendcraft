@@ -1,4 +1,5 @@
 import Base
+import ./clouds.bend as Clouds
 import ./world.bend as World
 import ./looks.bend as Looks
 import ./render.bend as Render
@@ -25,7 +26,7 @@ def shares(~draw: Screen.Draw(), on: Bool, +cam: Render.Cam, +g: Screen.Grid, w:
 
 def lane(~draw: Screen.Draw(), +i: U32, r: Array<U32> & Render.Cam) -> Array<U32>:
   (w, +cam) = r
-  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, +rw, +rh, lx, +ly, lz, clock, weather, wet, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, +rw, +rh, seen, Render.Scene{+fl, +base, fm, Clouds.Now{clock, weather, wet}, lx, +ly, lz}} = cam
   shares(~draw, Shafts.on(fl, base, ly), cam, Screen.pixels(rw, rh), w, i)
 
 # The lanes that draw, in six splits, 2, 8 and 8 ways and again: the runtime
@@ -105,7 +106,7 @@ def opened(old: Image) -> Old:
 
 def tile(+x: U32, +y: U32, r: Array<U32> & Render.Cam) -> Array<U32> & Image:
   (w, +cam) = r
-  Render.Cam{px, py, pz, yaw, pit, +base, far, +fl, rw, rh, lx, +ly, lz, clock, weather, wet, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{+fl, +base, fm, Clouds.Now{clock, weather, wet}, lx, +ly, lz}} = cam
   Screen.tile(w, cam, Shafts.haze(Shafts.on(fl, base, ly), weather, ly), x, y)
 
 # The image of the pixels, by a binary tree: a node at f = 2k is a square of
@@ -161,7 +162,7 @@ def turns(~draw: Screen.Draw(), +rw: U32, +rh: U32, old: Image, w: Array<U32>) -
 
 @unsafe
 def cast(~draw: Screen.Draw(), +cam: Render.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
-  Render.Cam{px, py, pz, yaw, pit, base, far, fl, +rw, +rh, lx, ly, lz, clock, weather, wet, seen} = cam
+  Render.Cam{px, py, pz, yaw, pit, +rw, +rh, seen, Render.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
   turns!(~draw, rw, rh, old, Render.cam_put(Screen.fresh(rw, rh, w), cam))
 
 # the frame of a camera that saw the sun (Render.sighted)

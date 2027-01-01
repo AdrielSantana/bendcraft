@@ -29,6 +29,10 @@ def rate(+d: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), F32.max(d, 0.00001), F
 # ray of rate d leaves the cell by
 def to_side(+d: F32, +p: F32, +lo: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), (lo + 1.0 - p : F32), (p - lo : F32))
 
+# a line of sight: from o along d
+type Line is Data:
+  Line{ox: F32, oy: F32, oz: F32, dx: F32, dy: F32, dz: F32}
+
 # an angle modulo a turn
 def wrap(+a: F32) -> F32:
   (a - F32.floor((a / 6.2831853 : F32)) * 6.2831853 : F32)

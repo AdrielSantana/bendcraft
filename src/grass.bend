@@ -70,8 +70,9 @@ def both(p: Tuft, q: Tuft) -> Tuft:
 # nearest at tn (qh and qr: the inverse of its rate over the ground,
 # squared and not), and the blade a little along from there, tm, where it
 # passes the height it met at tn bent.
-def blade(+on: Bool, +rx: F32, +rz: F32, +y: F32, +ih: F32, +tx: F32, +tz: F32, +lit: F32, +wf: F32,
-          +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
+def blade(+on: Bool, +rx: F32, +rz: F32, +y: F32, +ih: F32, +tx: F32, +tz: F32, +lit: F32, +wf: F32, +ln: Util.Line, +t1: F32, +ifp: F32, +qh: F32,
+          +qr: F32) -> Tuft:
+  Util.Line{ox, oy, oz, dx, dy, dz} = ln
   +vx = (rx - ox : F32)
   +vz = (rz - oz : F32)
   +tn = ((vx * dx + vz * dz) * qh : F32)
@@ -123,8 +124,8 @@ def thin(rain: Bool, +share: F32, +pl: Clouds.Slope, +dx: F32, +dz: F32) -> F32:
 # its own phase (18..21), no further than the cell's side, and never its
 # root. Bits 22..25 make it brighter or darker; wf times as wide. In the
 # rain the cell's puddle pl thins them at their roots.
-def stalk(+b: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +rain: Bool, +pl: Clouds.Slope, +wind: F32, +ck: U32,
-          +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
+def stalk(+b: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +rain: Bool, +pl: Clouds.Slope, +wind: F32,
+          +ck: U32, +ln: Util.Line, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
   +v = (b / 256 % 4 : U32)
   +h = (tall * way4(v, 0.6, 0.8, 1.0, 1.2) : F32)
   +lx = ((nib((b / 1024 : U32)) - 0.5) * 0.4 * h : F32)
@@ -134,7 +135,7 @@ def stalk(+b: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +i
   +push = (wind * quiver(ck, nib((b / 262144 : U32))) : F32)
   blade((U32.to_f32((b / 67108864 : U32)) * 0.015625 < thin(rain, dense, pl, (rx - x - 0.5 * sz : F32), (rz - z - 0.5 * sz : F32)) : F32), rx, rz, y, (itall * way4(v, 1.6666667, 1.25, 1.0, 0.8333333) : F32),
     (F32.min((rx + lx + push : F32), (x + 0.96 * sz : F32)) - rx : F32), lz, (0.85 + 0.3 * nib((b / 4194304 : U32)) : F32), wf,
-    ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)
+    ln, t1, ifp, qh, qr)
 
 # The flower's head is a cup, its petals rising from the heart along a
 # cone 0.7 up for 1 out, tilted with its axis n; the ray meets the cone
@@ -204,25 +205,25 @@ def flower_at(+c: U32, +vx: F32, +vz: F32, +fy: F32, +top: F32, +dx: F32, +dy: F
 # a flower (where on) in the cell hashed c, sz wide, whose corner is
 # (x, z), somewhere in its middle (bits 16..23): a stem up from the floor
 # at y to 1.1 of the grass's height (tall), and its cup there
-def flower(on: Bool, +c: U32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-           +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
+def flower(on: Bool, +c: U32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +ln: Util.Line, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
   match on:
     case False{}:
       none()
     case True{}:
+      Util.Line{ox, oy, oz, dx, dy, dz} = ln
       flower_at(c, (x + (0.24 + 0.52 * nib((c / 65536 : U32))) * sz - ox : F32), (z + (0.24 + 0.52 * nib((c / 1048576 : U32))) * sz - oz : F32),
         (y - oy : F32), (tall * 1.1 + 0.03 : F32), dx, dy, dz, t1, ifp, qh, qr)
 
 # the cell's blades 4 to 6, wf times as wide (where on)
-def rest(on: Bool, +c: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +rain: Bool, +pl: Clouds.Slope, +wind: F32, +ck: U32,
-         +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
+def rest(on: Bool, +c: U32, +wf: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +rain: Bool, +pl: Clouds.Slope,
+         +wind: F32, +ck: U32, +ln: Util.Line, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Tuft:
   match on:
     case False{}:
       none()
     case True{}:
-      both(stalk(Sky.star_hash(c, 4), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr),
-           both(stalk(Sky.star_hash(c, 5), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr),
-                stalk(Sky.star_hash(c, 6), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)))
+      both(stalk(Sky.star_hash(c, 4), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr),
+           both(stalk(Sky.star_hash(c, 5), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr),
+                stalk(Sky.star_hash(c, 6), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr)))
 
 # the hash of the window's cell (i, j), per of them a block, by its
 # place in the world's 256 blocks (fm, the far map's corner) and a seed
@@ -342,8 +343,9 @@ def through(m: Meadow) -> Bool:
 # three of the blades thin away as the other three widen to 1.6 times,
 # and past that the ray meets those three alone. In the rain a puddle
 # thins them, and its flower, where the rain reaches the floor (soak).
-def blades(on: Bool, acc: Meadow, +f: F32, +hue: U32, +fm: U32, +per: F32, +seed: U32, +i: F32, +j: F32, +q: F32, +wm: F32, +sz: F32, +x: F32, +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +wind: F32, +rate: F32,
-           +rain: Bool, +soak: F32, +ck: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Meadow:
+def blades(on: Bool, acc: Meadow, +f: F32, +hue: U32, +fm: U32, +per: F32, +seed: U32, +i: F32, +j: F32, +q: F32, +wm: F32, +sz: F32, +x: F32,
+           +z: F32, +y: F32, +tall: F32, +itall: F32, +dense: F32, +wind: F32, +rate: F32, +rain: Bool, +soak: F32, +ck: U32, +ln: Util.Line,
+           +t1: F32, +ifp: F32, +qh: F32, +qr: F32) -> Meadow:
   match on:
     case False{}:
       acc
@@ -351,11 +353,11 @@ def blades(on: Bool, acc: Meadow, +f: F32, +hue: U32, +fm: U32, +per: F32, +seed
       +c = cell(fm, per, seed, i, j)
       +wf = (wm * (1.0 + 0.6 * q) : F32)
       +pl = pooled(rain && (soak > 0.0 : F32), fm, (x + 0.5 * sz : F32), (z + 0.5 * sz : F32), soak)
-      met(acc, f, hue, both(both(stalk(Sky.star_hash(c, 1), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr),
-                stalk(Sky.star_hash(c, 2), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)),
-           both(stalk(Sky.star_hash(c, 3), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr),
-                both(rest((q < 1.0 : F32), c, (wm * (1.0 - q) : F32), sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr),
-                  flower((byte((c / 256 : U32)) < thin(rain, rate, pl, 0.0, 0.0) : F32), c, sz, x, z, y, tall, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)))))
+      met(acc, f, hue, both(both(stalk(Sky.star_hash(c, 1), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr),
+                stalk(Sky.star_hash(c, 2), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr)),
+           both(stalk(Sky.star_hash(c, 3), wf, sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr),
+                both(rest((q < 1.0 : F32), c, (wm * (1.0 - q) : F32), sz, x, z, y, tall, itall, dense, rain, pl, wind, ck, ln, t1, ifp, qh, qr),
+                  flower((byte((c / 256 : U32)) < thin(rain, rate, pl, 0.0, 0.0) : F32), c, sz, x, z, y, tall, ln, t1, ifp, qh, qr)))))
 
 # the ray's lowest point where it passes a cell from ta to tb, and the
 # floor under it, a hair up for a point on a top
@@ -378,9 +380,8 @@ def walk_end(acc: Meadow, r: Array<U32> & Patch) -> Array<U32> & Meadow:
 # the patch is read again as it comes into another block column or over
 # another floor (r). In the rain (rain) a copy of its own thins the grass
 # over the puddles.
-def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx: F32, +mz: F32, +ux: F32, +uz: F32, +lv: F32,
-         +base: U32, +fm: U32, +ck: U32, +wet: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t1: F32, +qh: F32, +qr: F32,
-         +acc: Meadow, r: Array<U32> & Patch) -> Array<U32> & Meadow:
+def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx: F32, +mz: F32, +ux: F32, +uz: F32, +lv: F32, +base: U32, +fm: U32,
+         +ck: U32, +wet: F32, +ln: Util.Line, +t1: F32, +qh: F32, +qr: F32, +acc: Meadow, r: Array<U32> & Patch) -> Array<U32> & Meadow:
   match fuel:
     case 0n:
       walk_end(acc, r)
@@ -390,6 +391,7 @@ def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx:
           walk_end(acc, r)
         case True{}:
           Level{+sz, +per, +seed, +wm, +q0, +fi, +fo, +fk} = lvl
+          Util.Line{ox, oy, oz, dx, dy, dz} = ln
           (w, +p) = r
           Patch{+py, +tall, +itall, +dense, +wind, +rate, +phue, +soak, +ifp} = p
           +next = F32.min(mx, mz)
@@ -401,9 +403,9 @@ def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx:
           +nlv = level(lowest(oy, dy, next, F32.min(F32.min(nmx, nmz), t1)))
           +m = blades((py >= 0.0 : F32) && ((lowest(oy, dy, F32.max((mx - ux : F32), (mz - uz : F32)), F32.min(next, t1)) - py : F32) < (tall * 1.2 + 0.07 : F32) : F32),
             acc, (Util.ease(((next - fi) * 0.5 : F32)) * (1.0 - Util.ease(((next - fo) * fk : F32))) : F32), phue,
-            fm, per, seed, ix, iz, F32.clamp(((next - q0) * 0.5 : F32), 0.0, 1.0), wm, sz, (ix * sz : F32), (iz * sz : F32), py, tall, itall, dense, wind, rate, rain, soak, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)
+            fm, per, seed, ix, iz, F32.clamp(((next - q0) * 0.5 : F32), 0.0, 1.0), wm, sz, (ix * sz : F32), (iz * sz : F32), py, tall, itall, dense, wind, rate, rain, soak, ck, ln, t1, ifp, qh, qr)
           +on = (next < t1 : F32) && through(m)
-          walk(~rain, f, on, lvl, nx, nz, nmx, nmz, ux, uz, nlv, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t1, qh, qr, m,
+          walk(~rain, f, on, lvl, nx, nz, nmx, nmz, ux, uz, nlv, base, fm, ck, wet, ln, t1, qh, qr, m,
             refetch(on && ((F32.abs((F32.floor((nx * sz : F32)) - F32.floor((ix * sz : F32)) : F32))
                    + F32.abs((F32.floor((nz * sz : F32)) - F32.floor((iz * sz : F32)) : F32))
                    + F32.abs((nlv - lv : F32)) > 0.5 : F32)),
@@ -412,13 +414,13 @@ def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx:
 # The walk of level lvl from t0 to t1 (where on), on from what the ray
 # saw; it starts a hair past t0, in the block past a side the ray came in
 # by there.
-def march_at(~rain: Bool, on: Bool, +lvl: Level, +base: U32, +fm: U32, +ck: U32, +wet: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-             +t0: F32, +t1: F32, r: Array<U32> & Meadow) -> Array<U32> & Meadow:
+def march_at(~rain: Bool, on: Bool, +lvl: Level, +base: U32, +fm: U32, +ck: U32, +wet: F32, +ln: Util.Line, +t0: F32, +t1: F32, r: Array<U32> & Meadow) -> Array<U32> & Meadow:
   match on:
     case False{}:
       r
     case True{}:
       Level{+sz, +per, +seed, +wm, +q0, +fi, +fo, +fk} = lvl
+      Util.Line{ox, oy, oz, dx, dy, dz} = ln
       (w, acc) = r
       +ts = (t0 + 0.001 : F32)
       +px = (ox + dx * ts : F32)
@@ -433,7 +435,7 @@ def march_at(~rain: Bool, on: Bool, +lvl: Level, +base: U32, +fm: U32, +ck: U32,
       +mz = (ts + Util.to_side(dz, gz, iz) * uz : F32)
       +qh = (1.0 / F32.max((dx * dx + dz * dz : F32), 0.000001) : F32)
       +lv = level(lowest(oy, dy, ts, F32.min(F32.min(mx, mz), t1)))
-      walk(~rain, 64n, True{}, lvl, ix, iz, mx, mz, ux, uz, lv, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t1, qh, F32.sqrt(qh), acc,
+      walk(~rain, 64n, True{}, lvl, ix, iz, mx, mz, ux, uz, lv, base, fm, ck, wet, ln, t1, qh, F32.sqrt(qh), acc,
         patch(w, base, F32.floor(px), F32.floor(pz), lv, fm, ck, wet, ts))
 
 # the shade at the blades' feet where the ray ends on their floor, t1 from
@@ -458,21 +460,20 @@ def feet(~rain: Bool, on: Bool, +base: U32, +fm: U32, +ck: U32, +wet: F32, +x: F
 # The grass the ray from the eye passes from t0 to t1, over whatever
 # floors, in a world as wet as wet: the fine walk to 12 blocks, the
 # coarse one from 10 to 22, and the broad one from 20 to 40.
-def march_in(~rain: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: U32, +wet: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-             +t0: F32, +t1: F32) -> Array<U32> & Meadow:
+def march_in(~rain: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: U32, +wet: F32, +ln: Util.Line, +t0: F32, +t1: F32) -> Array<U32> & Meadow:
+  Util.Line{ox, oy, oz, dx, dy, dz} = ln
   feet(~rain, (t1 < 11.0 : F32), base, fm, ck, wet, (ox + dx * (t1 + 0.001) : F32), (oy + dy * t1 : F32), (oz + dz * (t1 + 0.001) : F32), t1,
-    march_at(~rain, (t1 > 20.0 : F32) && (t0 < 40.0 : F32), broad(), base, fm, ck, wet, ox, oy, oz, dx, dy, dz, F32.max(t0, 20.0), F32.min(t1, 40.0),
-      march_at(~rain, (t1 > 10.0 : F32) && (t0 < 22.0 : F32), coarse(), base, fm, ck, wet, ox, oy, oz, dx, dy, dz, F32.max(t0, 10.0), F32.min(t1, 22.0),
-        march_at(~rain, (t0 < 12.0 : F32), fine(), base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t0, F32.min(t1, 12.0), (w, Meadow{1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0})))))
+    march_at(~rain, (t1 > 20.0 : F32) && (t0 < 40.0 : F32), broad(), base, fm, ck, wet, ln, F32.max(t0, 20.0), F32.min(t1, 40.0),
+      march_at(~rain, (t1 > 10.0 : F32) && (t0 < 22.0 : F32), coarse(), base, fm, ck, wet, ln, F32.max(t0, 10.0), F32.min(t1, 22.0),
+        march_at(~rain, (t0 < 12.0 : F32), fine(), base, fm, ck, wet, ln, t0, F32.min(t1, 12.0), (w, Meadow{1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0})))))
 
 # the same where it rains, or the rain has left it wet (rain)
-def march(rain: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: U32, +wet: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-          +t0: F32, +t1: F32) -> Array<U32> & Meadow:
+def march(rain: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: U32, +wet: F32, +ln: Util.Line, +t0: F32, +t1: F32) -> Array<U32> & Meadow:
   match rain:
     case False{}:
-      march_in(~False{}, w, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t0, t1)
+      march_in(~False{}, w, base, fm, ck, wet, ln, t0, t1)
     case True{}:
-      march_in(~True{}, w, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t0, t1)
+      march_in(~True{}, w, base, fm, ck, wet, ln, t0, t1)
 
 # how dry the meadow is at (x, z) of the window
 def dryness(+fm: U32, +x: F32, +z: F32) -> F32:

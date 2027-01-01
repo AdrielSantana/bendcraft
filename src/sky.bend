@@ -40,7 +40,7 @@ def sunshine(+sy: F32) -> Tint:
 def sun_colour(+sy: F32) -> U32: packed(sunshine(sy))
 
 # THE BODY that lights the world: the sun, or once it has set the moon
-# (with the moon's look on, Cam.fl bit 30), from opposite it
+# (with the moon's look on, Looks.moon), from opposite it
 def moon_on(+fl: U32) -> Bool: Util.on(fl, Looks.moon())
 
 def moonlit(+sy: F32) -> Bool: (sy < (0.0 - 0.02) : F32)

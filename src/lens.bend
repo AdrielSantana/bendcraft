@@ -2,7 +2,7 @@ import Base
 import ./util.bend as Util
 import ./sky.bend as Sky
 
-# THE LENS: the sun in the camera (Cam.fl bit 19), and the moon once the
+# THE LENS: the sun in the camera (Looks.lens), and the moon once the
 # sun has set (Sky.side), over what a pixel shows, as much as the eye sees of it
 # (seen, 0 to 1, a third for the moon, Render.sighted). The glare is its
 # light spilled around it in the lens, in its colour, over what stands

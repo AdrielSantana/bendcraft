@@ -1,4 +1,5 @@
 import Base
+import ../src/util.bend as Util
 import ./lib.bend as Lib
 import ../src/world.bend as World
 import ../src/grass.bend as Grass
@@ -34,7 +35,7 @@ def seen(r: Array<U32> & Grass.Meadow) -> Grass.Meadow:
 
 # what a ray along z from (64.5, y, 40.5) sees of the grass over 20 blocks
 def along(+y: F32, w: Array<U32>) -> Grass.Meadow:
-  seen(Grass.march(False{}, w, 0, 0, 0, 0.0, 64.5, y, 40.5, 0.0, 0.0, 1.0, 0.0, 20.0))
+  seen(Grass.march(False{}, w, 0, 0, 0, 0.0, Util.Line{64.5, y, 40.5, 0.0, 0.0, 1.0}, 0.0, 20.0))
 
 def clear(m: Grass.Meadow) -> Bool:
   Grass.Meadow{tr, n, lit, s, head, heart, t, hue, low} = m
@@ -51,7 +52,7 @@ def met(m: Grass.Meadow) -> Bool:
 # a ray down onto the floor at (x + 0.1, z) from half a block over it, in
 # a world as wet as wet
 def down(+x: F32, +z: F32, +wet: F32, w: Array<U32>) -> Bool:
-  met(seen(Grass.march((wet > 0.0 : F32), w, 0, 0, 0, wet, x, 10.5, z, 0.1961161, (0.0 - 0.9805807 : F32), 0.0, 0.0, 0.5099020)))
+  met(seen(Grass.march((wet > 0.0 : F32), w, 0, 0, 0, wet, Util.Line{x, 10.5, z, 0.1961161, (0.0 - 0.9805807 : F32), 0.0}, 0.0, 0.5099020)))
 
 # the plateau of grass with a block at 15 over the column (55, 87)
 def roofed() -> Array<U32>:

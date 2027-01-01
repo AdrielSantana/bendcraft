@@ -1,4 +1,5 @@
 import Base
+import ../src/clouds.bend as Clouds
 import ../src/player.bend as Player
 import ../src/looks.bend as Looks
 import ../src/frame.bend as Frame
@@ -13,8 +14,8 @@ import ./sky.bend as Export
 # the clock runs their loop from the scene's own, whose weather it keeps,
 # and the wind moves the clouds four columns in it.
 def phase_camera(cam: Render.Cam, t: U32) -> Render.Cam:
-  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, +clock, weather, wet, seen} = cam
-  Render.Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, (clock - Water.phase(clock) + t : U32), weather, wet, seen}
+  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{+clock, weather, wet}, lx, ly, lz}} = cam
+  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{(clock - Water.phase(clock) + t : U32), weather, wet}, lx, ly, lz}}
 
 def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
   Player.G{w, +px, +py, +pz, +yaw, +pit, vy, held, edge, +sel, +res, +clock, bag} = g
