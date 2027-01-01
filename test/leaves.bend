@@ -1,6 +1,7 @@
 import Base
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/render.bend as Render
 
 def ring_of(w: World.World) -> Array<U32>:
@@ -81,7 +82,7 @@ def agreed(r: U32 & Bool) -> Bool:
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    Lib.expect(U32.is_eq(word(Array.get(U32, ring(), World.leaf_at(World.col_at(0, 64, 64)))), 1024),
+    Lib.expect(U32.is_eq(word(Array.get(U32, ring(), Layout.leaf_at(World.col_at(0, 64, 64)))), 1024),
       "a column's leaf mask lies in the leaf plane: the leaf block's bit, not the stone's")
     Lib.expect(agreed(texels(64n, 0, 0, True{})),
       "the eye's walk and its glance pass a leaf block where its face's texel is open, about 30 in a hundred, and walks that pierce nothing stop at it")

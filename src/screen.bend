@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./looks.bend as Looks
+import ./layout.bend as Layout
 import ./shafts.bend as Shafts
 import ./render.bend as Render
 import ./rain.bend as Rain
@@ -25,7 +26,7 @@ type Grid is Data:
 
 # past the camera's words (Render.cam_put)
 def pixels(+rw: U32, +rh: U32) -> Grid:
-  Grid{606272, ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
+  Grid{Layout.pixels(), ((rw + 7) / 8 : U32), ((rh + 3) / 4 : U32)}
 
 # The other two grids stand past the pixels' and a row of blocks more, which
 # no lane writes and the image's last tiles of 8x8 may reach: a word a pixel

@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./layout.bend as Layout
 import ./clouds.bend as Clouds
 import ./meadow.bend as Meadow
 
@@ -8,17 +9,12 @@ import ./meadow.bend as Meadow
 # `Array` in Bend is a `Type`: one owner. Since Bend 2.0.22 an `@unsafe` def
 # may hand one array to both sides of a fork anyway (two handles to one
 # block, `Array.join` gives it back), so the columns around the player live
-# in an `Array<U32>`: sixteen words a column, the first a mask whose bit
-# y says "there is a solid at height y", the next four the types of the
-# 32 blocks, four bits each, then a non-solid water mask at slot + 5, at
-# slots 6..13 the amount of water in each cell, 0 to 255 units in a
-# byte, at slot + 14 the leaves and the torches, at + 15 the cells
-# holding less than 255 units. A ray reads the masks through its handle at
-# every step, the type once, at the hit, and the amount where it is in a
-# cell not full of water; an edit is a few `Array.set` on the host; a
-# built world costs what an untouched one does. 32 heights in one word is
-# what makes this cheap: the ray reads a column as a machine word, and
-# break/place is one bit.
+# in an `Array<U32>` (src/layout.bend), sixteen words a column. A ray
+# reads a column's masks through its handle at every step, the type once,
+# at the hit, and the amount where it is in a cell not full of water; an
+# edit is a few `Array.set` on the host; a built world costs what an
+# untouched one does. 32 heights in one word is what makes this cheap: the
+# ray reads a column as a machine word, and break/place is one bit.
 
 # the terrain's noise
 def seed() -> U32: 7
@@ -45,18 +41,14 @@ def tnoise(+u: F32, +v: F32) -> F32:
 # to the ring's corner (ox, oz), which follows the player one column at a
 # time, loading the row that came into view. World column (x, z) sits at
 # slot (x * 128 + z) * 16 mod 2^18 (the array's low 2^18 words; the far
-# ring lives above them), so the loaded window is one-to-one with the
+# map lives above them), so the loaded window is one-to-one with the
 # slots and local column (lx, lz) is at (base + lx * 128 + lz) * 16, base
-# = ox * 128 + oz: the one word a reader
-# carries. Slot + 0 is the mask, + 1 + y / 8 the word with the type of
-# height y, in its nibble y % 8. Slot + 5 holds water occupancy, and
-# + 6 + y / 4 the amount of water at height y, in its byte. Slot + 14
-# is the leaf plane (leaf_at). The flow's mark, which no ray reads, lies
-# apart (mark_at): bit y says cell y is due a step, and the column's slot
-# is then in the world's queue, once, until the flow pops it. Slot
-# + 15 is the partial mask, bit y set when 0 < amount < 255, written with
-# the amounts; the world counts these cells over the window (partials),
-# and a frame with none walks the ray as if every wet cell were full.
+# = ox * 128 + oz: the one word a reader carries. A flow's mark, which no
+# ray reads (mark_at): bit y says cell y is due a step, and the column's
+# slot is then in the world's queue, once, until the flow pops it. The
+# partial mask, bit y set when 0 < amount < 255, is written with the
+# amounts; the world counts these cells over the window (partials), and a
+# frame with none walks the ray as if every wet cell were full.
 
 def col_at(+base: U32, +x: U32, +z: U32) -> U32:
   (((base + x * 128 + z) * 16) .&. 262143 : U32)
@@ -70,16 +62,9 @@ def ix_x(+i: U32) -> U32: (i / 4096 : U32)
 def ix_y(+i: U32) -> U32: (i / 128 % 32 : U32)
 def ix_z(+i: U32) -> U32: (i % 128 : U32)
 
-# the leaf plane of the column at a slot: bit y where its block is leaves,
-# or a torch where it is not solid; a ray reads it from the line of
-# memory the solid mask came in
-def leaf_at(+slot: U32) -> U32:
-  (slot + 14 : U32)
-
-# the flow's mark of the column at a slot: a word a column from 2^19 on,
-# past the meadow's map
+# the flow's mark of the column at a slot
 def mark_at(+slot: U32) -> U32:
-  (524288 + slot / 16 : U32)
+  (Layout.marks() + slot / 16 : U32)
 
 # the block types: 0 grass, 1 dirt, 2 stone, 3 sand, 4 wood, 5 leaves,
 # 6 brick, 7 snow; 8 is water, held in a separate non-solid mask; 9 a
@@ -304,7 +289,7 @@ def get_col(ring: Array<U32>, +slot: U32) -> Array<U32> & Col:
 # the partial word replaced, and the window's count of partial cells kept
 def put_partial(+np: U32, +slot: U32, +mask: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   (ring, +old) = r
-  (Array.set(U32, ring, (slot + 15 : U32), mask), (np - U32.from_nat(U32.popcount(old)) + U32.from_nat(U32.popcount(mask)) : U32))
+  (Array.set(U32, ring, Layout.partial_at(slot), mask), (np - U32.from_nat(U32.popcount(old)) + U32.from_nat(U32.popcount(mask)) : U32))
 
 def put_go(n: Nat, ring: Array<U32>, +slot: U32, +i: U32, +c: Col) -> Array<U32>:
   match n:
@@ -316,7 +301,7 @@ def put_go(n: Nat, ring: Array<U32>, +slot: U32, +i: U32, +c: Col) -> Array<U32>
 # a column written at a slot: the ring, and the count of partial cells
 def put_col(ring: Array<U32>, +slot: U32, +c: Col, +np: U32) -> Array<U32> & U32:
   put_partial(np, slot, partial_mask(levels(c)),
-    Array.get(U32, put_go(14n, Array.set(U32, ring, leaf_at(slot), plane(c)), slot, 0, c), (slot + 15 : U32)))
+    Array.get(U32, put_go(14n, Array.set(U32, ring, Layout.leaf_at(slot), plane(c)), slot, 0, c), Layout.partial_at(slot)))
 
 # The world is its ring and the rest beside it: the edited columns, the
 # corner, the flow's queue of marked slots, the window's count of partial
@@ -385,10 +370,9 @@ def mark_around(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
 # A cell's light from the torches, 0 to 14, as Minecraft's block light: a
 # torch's cell holds 14, and the light spreads through the cells that are
 # not solid, one less a step; a cell holds the most any path brings it.
-# A nibble a height, as the types are, four words a column from 540672
-# on, past the flow's marks.
+# A nibble a height, as the types are.
 def light_at(+slot: U32) -> U32:
-  (540672 + slot / 4 : U32)
+  (Layout.light() + slot / 4 : U32)
 
 # the nibbles of 14 under a byte's torches
 def lit_byte(n: Nat, +bits: U32, +i: U32, +acc: U32) -> U32:
@@ -409,7 +393,7 @@ def own_fin(+slot: U32, +solid: U32, r: Array<U32> & U32) -> Array<U32>:
 
 def own(+slot: U32, r: Array<U32> & U32) -> Array<U32>:
   (ring, +solid) = r
-  own_fin(slot, solid, Array.get(U32, ring, leaf_at(slot)))
+  own_fin(slot, solid, Array.get(U32, ring, Layout.leaf_at(slot)))
 
 # n columns of a box nz deep from local (x0, z0), the ith on
 def owned(n: Nat, ring: Array<U32>, +base: U32, +x0: U32, +z0: U32, +nz: U32, +i: U32) -> Array<U32>:
@@ -576,7 +560,7 @@ def far_corner(+o: U32) -> U32:
   (o - 64 : U32)
 
 def far_at(+x: U32, +z: U32) -> U32:
-  (262144 + (x .&. 255) * 256 + (z .&. 255) : U32)
+  (Layout.far() + (x .&. 255) * 256 + (z .&. 255) : U32)
 
 def far_word(+h: U32, +run: U32, +lb: U32, +lt: U32) -> U32:
   (h + 32 * run + 1024 * lb + 32768 * lt : U32)
@@ -836,11 +820,11 @@ def voxel_fin(meta: Meta, +y: U32, +solid: U32, water: U32, r: Array<U32> & U32)
 
 def voxel_water(meta: Meta, +y: U32, +slot: U32, +solid: U32, r: Array<U32> & U32) -> World & U32:
   (ring, water) = r
-  voxel_fin(meta, y, solid, water, Array.get(U32, ring, (slot + 1 + y / 8 : U32)))
+  voxel_fin(meta, y, solid, water, Array.get(U32, ring, Layout.type_at(slot, y)))
 
 def voxel_solid(meta: Meta, +y: U32, +slot: U32, r: Array<U32> & U32) -> World & U32:
   (ring, solid) = r
-  voxel_water(meta, y, slot, solid, Array.get(U32, ring, (slot + 5 : U32)))
+  voxel_water(meta, y, slot, solid, Array.get(U32, ring, Layout.water_at(slot)))
 
 def voxel(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
   W{ring, +meta} = w
@@ -860,7 +844,7 @@ def amount_fin(+y: U32, r: World & U32) -> World & U32:
   (w, byte_get(word, y))
 
 def amount_at(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
-  amount_fin(y, word_at(w, lx, lz, (6 + y / 4 : U32)))
+  amount_fin(y, word_at(w, lx, lz, Layout.amount_at(0, y)))
 
 # the light of a local cell, 0 to 14
 def light_fin(+y: U32, r: World & U32) -> World & U32:

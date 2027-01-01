@@ -69,8 +69,9 @@ water's mask, eight words of its amounts, a byte a cell, the leaves and
 torches and the mask of partial cells. Thirty-two heights in one word is what
 makes it cheap: the ray sees a column as a machine word, and break or
 place is one bit. Above the columns lie the far map, the clouds', the
-meadow's, the flow's marks, the light's, the frame's camera and its pixels. An edit is a few `Array.set` on
-the host; a built world costs what an untouched one does.
+meadow's, the flow's marks, the light's, the frame's camera and its pixels
+(`src/layout.bend`). An edit is a few `Array.set` on the host; a built world
+costs what an untouched one does.
 
 **It is endless.** The terrain is seeded value noise, three octaves, a pure
 function of `(x, z)`: sand on the lowest ground, dirt on the rest under
@@ -417,7 +418,7 @@ world's birth as the clouds' is and read once a block a walk.
 open, the same ones on every block; a ray that enters a leaf block through
 an open texel goes on through the block, so a canopy shows the sky and the
 leaves behind it through its gaps, and its edge is ragged. The eye's walk
-reads a column's leaf mask with its solid mask (`World.leaf_at`). The
+reads a column's leaf mask with its solid mask (`Layout.leaf_at`). The
 sun's glance sees 40 in a hundred: under a canopy it enters three or four
 leaf blocks, and at the eye's 30 a tree's shadow held almost no fleck of
 light, at 55 the shadow was lost among them. So a tree's shadow is

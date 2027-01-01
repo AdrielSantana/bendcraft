@@ -300,11 +300,10 @@ with an empty bag.
 back and fast, `Day.run`), 65536 T; F's and T's bits are also main.bend's
 switches (`Run.on`: the readout, full screen); C turns the weather on its press
 (`Wet.turn_key`).
-- The world: a ring of 128x128 columns in the low 2^18 words of one
-`Array<U32>` (2^20 words, more with the screen's, `Screen.room`), sixteen words a column (solid mask, four type words, water mask, eight
-words of water amounts 0..255 in bytes, the leaf plane at slot 14,
-`World.leaf_at`, the partial mask at 15, none spare, so the flow's marks
-and the light lie apart, `World.mark_at`, `World.light_at`); a local cell as one word is
+- The world's one `Array<U32>` is laid out in `src/layout.bend`, which alone
+knows where a part starts and what a column's sixteen words hold, none
+spare; it is 2^20 words, more with the screen's (`Screen.room`). First in it
+is a ring of 128x128 columns; a local cell as one word is
 `World.pk_u`, the pick's and the light's rounds'; the water mask's bit is set
 exactly when the amount is over zero (`World.pour` keeps both), the
 partial mask's exactly when it is 1..254 (`put_col` derives it and
@@ -314,7 +313,7 @@ noise; a save line has fourteen words, and nothing else loads. `World.W` is the 
 corner's word); the meta also carries the flow's
 queue of marked slots (`World.mark`; marks are on slots, so a mark on a
 column that left the window is spent harmlessly on the one at its slot).
-- The far map (`World.far_at`): above the ring's 2^18 words, 256x256
+- The far map (`World.far_at`): 256x256
 columns, world column (x, z) at (x mod 256, z mod 256), one word each
 (bits 0..4 the ground's height, 5..9 the top of the solid run from the
 floor: the ground, the trunk's wood over it or the sea's plane over a
@@ -352,7 +351,7 @@ The first far map was 64x64 cells of 4x4 columns, each its highest
 block: a tree made a pillar of leaves, and a cell near the window's edge
 looked four blocks wide. A coarser level belongs where its cell is a
 few pixels, not where the window's walk ends.
-- The clouds' map (`Clouds.map_at`): above the far map, 2^16 words of
+- The clouds' map (`Clouds.map_at`): 2^16 words of
 the broad octaves, a word a column mod 256 holding their byte (330 a
 unit) at its corner and at the three after it along x and z, so one
 read is a cell to blend; then 2^16 words of the fine ones.
@@ -360,7 +359,7 @@ read is a cell to blend; then 2^16 words of the fine ones.
 it: the wind and the window move the lookup alone.
 The march reads it, up to three words a step, and the ground's shadow, a
 mirror's glimpse and the rain a word each (`Clouds.cover`).
-- The meadow's map (`Meadow.map_at`): 2^16 words past the clouds' map, a
+- The meadow's map (`Meadow.map_at`): a
 word a column mod 256 (`Meadow.pack`: how wild the meadow grows in bits
 0..7, its flower 8..10, the wind's phase 16..23), filled with the
 clouds' at the world's birth; the grass's walks read it once a block.
@@ -380,18 +379,15 @@ walk none. The glance takes that count (0 opens none), the DDA a
 Bool; both take the clock as `wind` (0 for still leaves), and
 `Render.swayed` slides the texels by the grass's gust and quiver
 (`Grass.gusting`, `Grass.quiver`) over the column's slot, which a world
-column keeps whatever the window. The leaf plane (`World.leaf_at`): a
-word of the column's sixteen, bit y a leaf block or, where the
-cell is not solid, a torch (`World.plane`), written by `put_col`; every
-walk of the window reads it with the solid mask. The flow's marks
-(`World.mark_at`): a word a column past the meadow's map. The
-light plane (`World.light_at`): four words a column from 540672, a
-nibble a height, the torches' levels 0..14, which the host spreads in
+column keeps whatever the window. The leaf plane
+(`World.plane`), leaves and torches, is written by `put_col`, and every
+walk of the window reads it with the solid mask. The
+light plane (`World.light_at`) holds the torches' levels 0..14, which the host spreads in
 rounds (`World.relight`: an edit relights the 27x27 columns it can
 reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that
 cell is lit (`Render.glow_read`), and the day fades the light out
-(`Torch.night`). The array's words from 606208 are the frame's: 32 for
+(`Torch.night`). The array's last words are the frame's: 32 for
 the camera (`Render.cam_word`), 32 that count the blocks taken, then the
 pixels, a word each of their air (`Shafts.air`), then the
 corners' shafts after 32 counts of their own, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,

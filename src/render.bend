@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./looks.bend as Looks
+import ./layout.bend as Layout
 import ./world.bend as World
 import ./day.bend as Day
 import ./sky.bend as Sky
@@ -131,11 +132,10 @@ def through(some: Bool, solid: Bool, +leaf: Bool, +wind: U32, +q: U32, +m: U32, 
           Torch.stick(dx, dy, dz, along(dx, mx, t), along(dy, my, t), along(dz, mz, t), ex, ey, ez)
 
 # The column a ray is in: its solid cells, its water, its leaves and
-# torches (World.leaf_at), all of one line of memory, read as the ray
+# torches (Layout.leaf_at), all of one line of memory, read as the ray
 # enters each cell. The dry specialization keeps the water's load out of
-# the profile's off row. With partial water in the window (~partial, bit 29
-# of the base) it reads the partial mask too (slot + 15): bit y says the
-# cell holds less than 255 units, so it is water only under its plane, and
+# the profile's off row. With partial water in the window (~partial,
+# Looks.partial) it reads the partial mask too: bit y says the cell holds less than 255 units, so it is water only under its plane, and
 # the loop clips the wet segment to it. Only such a cell, rare, reads its
 # amount; the clip rides as two distances, lo and hi, the wet segment
 # being [max(t, lo), min(next, hi)). Without partial water the loop is the
@@ -169,7 +169,7 @@ def plane_if(part: Bool, w: Array<U32>, solid: U32, water: U32, leaf: U32, +slot
       (w, whole(solid, water, leaf))
     case True{}:
       +y = U32.from_nat(U32.log2(m))
-      plane_fin(solid, water, leaf, y, up, my, ey, Array.get(U32, w, (slot + 6 + y / 4 : U32)))
+      plane_fin(solid, water, leaf, y, up, my, ey, Array.get(U32, w, Layout.amount_at(slot, y)))
 
 def partial_fin(solid: U32, +water: U32, leaf: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, partial) = r
@@ -182,7 +182,7 @@ def water_fin(partial: Bool, solid: U32, leaf: U32, +slot: U32, +m: U32, +up: Bo
       (w, whole(solid, water, leaf))
     case True{}:
       (w, water) = r
-      partial_fin(solid, water, leaf, slot, m, up, my, ey, Array.get(U32, w, (slot + 15 : U32)))
+      partial_fin(solid, water, leaf, slot, m, up, my, ey, Array.get(U32, w, Layout.partial_at(slot)))
 
 def leaf_fin(water: Bool, partial: Bool, solid: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   match water:
@@ -191,11 +191,11 @@ def leaf_fin(water: Bool, partial: Bool, solid: U32, +slot: U32, +m: U32, +up: B
       (w, whole(solid, 0, leaf))
     case True{}:
       (w, leaf) = r
-      water_fin(partial, solid, leaf, slot, m, up, my, ey, Array.get(U32, w, (slot + 5 : U32)))
+      water_fin(partial, solid, leaf, slot, m, up, my, ey, Array.get(U32, w, Layout.water_at(slot)))
 
 def solid_fin(water: Bool, partial: Bool, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, solid) = r
-  leaf_fin(water, partial, solid, slot, m, up, my, ey, Array.get(U32, w, World.leaf_at(slot)))
+  leaf_fin(water, partial, solid, slot, m, up, my, ey, Array.get(U32, w, Layout.leaf_at(slot)))
 
 # the column at a slot as the ray enters the cell of it whose bit is m
 def column_words(~water: Bool, ~partial: Bool, w: Array<U32>, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32) -> Array<U32> & Column:
@@ -357,7 +357,7 @@ def looked_fin(+in: Bool, +open: U32, bits: U32, r: Array<U32> & U32) -> Array<U
 
 def looked_leaf(+in: Bool, +slot: U32, +open: U32, r: Array<U32> & U32) -> Array<U32> & Glance:
   (w, bits) = r
-  looked_fin(in, open, bits, Array.get(U32, w, World.leaf_at(slot)))
+  looked_fin(in, open, bits, Array.get(U32, w, Layout.leaf_at(slot)))
 
 # the next column's blocks and leaves, none past the window's sides
 def looked(+q: U32, +open: U32, w: Array<U32>) -> Array<U32> & Glance:
@@ -596,7 +596,7 @@ def facing(+da: F32, +ax: Bool, +ay: Bool, +lx: F32, +ly: F32, +lz: F32) -> F32:
 
 # the word holding the type of the block h: one read through the handle
 def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<U32> & U32:
-  Array.get(U32, w, (World.col_at(base, F32.to_u32(hx), F32.to_u32(hz)) + 1 + F32.to_u32(hy) / 8 : U32))
+  Array.get(U32, w, Layout.type_at(World.col_at(base, F32.to_u32(hx), F32.to_u32(hz)), F32.to_u32(hy)))
 
 # A block of the far map (distant) is shaded as the window's are: its
 # type from its column's word (World.far_type), its occlusion's cells
@@ -1382,7 +1382,7 @@ def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, m
 # A frame's camera is words of the world's array, 32 from here, which every
 # task of the frame reads for itself: a word more that a task hands on is
 # written and read again at each of the splits down to it.
-def cam_word() -> U32: 606208
+def cam_word() -> U32: Layout.camera()
 
 def cam_put(w: Array<U32>, cam: Cam) -> Array<U32>:
   Cam{px, py, pz, yaw, pit, base, far, fl, rw, rh, lx, ly, lz, clock, weather, wet, seen} = cam

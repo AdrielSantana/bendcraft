@@ -3,6 +3,7 @@ import ./lib.bend as Lib
 import ../src/inventory.bend as Inventory
 import ../src/player.bend as Player
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/render.bend as Render
 import ../src/save.bend as Save
 import ../src/torch.bend as Torch
@@ -29,7 +30,7 @@ def plane_fin(r: Array<U32> & U32) -> U32:
 
 def plane(w: World.World) -> U32:
   World.W{ring, meta} = w
-  plane_fin(Array.get(U32, ring, World.leaf_at(World.col_at(0, 64, 65))))
+  plane_fin(Array.get(U32, ring, Layout.leaf_at(World.col_at(0, 64, 65))))
 
 # what a walk from (x, 10.3, 63.5) along z meets: its code and distance
 def walked_fin(r: Array<U32> & Render.Ray) -> U32 & F32:

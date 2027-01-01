@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./layout.bend as Layout
 import ./sky.bend as Sky
 import ./clouds.bend as Clouds
 import ./meadow.bend as Meadow
@@ -279,7 +280,7 @@ def patch_type(+mask: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet
 def patch_mask(+base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
   (w, +mask) = r
   patch_type(mask, bx, bz, y, fm, ck, wet, ifp,
-    Array.get(U32, w, (World.col_at(base, F32.to_u32(bx), F32.to_u32(bz)) + 1 + F32.to_u32((y - 1.0 : F32)) / 8 : U32)))
+    Array.get(U32, w, Layout.type_at(World.col_at(base, F32.to_u32(bx), F32.to_u32(bz)), F32.to_u32((y - 1.0 : F32)))))
 
 # the patch of the block column (bx, bz) over its floor at y, where the
 # ray comes over it t from the eye, in a world as wet as wet

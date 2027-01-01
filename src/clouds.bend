@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./looks.bend as Looks
+import ./layout.bend as Layout
 import ./sky.bend as Sky
 
 # CLOUDS: cumulus in a slab over the world. A coverage over the ground's
@@ -128,7 +129,10 @@ def height(+n: F32, +b: F32) -> F32:
 # and z, so that one read is a cell to blend; the fine octaves' words are
 # 2^16 further. A byte is 330 a unit: the broad reach 0.77.
 def map_at(+x: U32, +z: U32) -> U32:
-  (327680 + x % 256 * 256 + z % 256 : U32)
+  (Layout.clouds() + x % 256 * 256 + z % 256 : U32)
+
+# the fine octaves' word of a column, from its broad ones'
+def fine_of(+i: U32) -> U32: (i + Layout.fine() - Layout.clouds() : U32)
 
 def byte(+v: F32) -> U32:
   Util.near((v * 330.0 : F32))
@@ -153,7 +157,7 @@ def load_line(n: Nat, w: Array<U32>, +x: U32, +z: U32, +b0: U32, +b1: U32, +f0: 
       +b3 = broad_at((x + 1 : U32), (z + 1 : U32))
       +f2 = fine_at(x, (z + 1 : U32))
       +f3 = fine_at((x + 1 : U32), (z + 1 : U32))
-      load_line(k, Array.set(U32, Array.set(U32, w, map_at(x, z), quad(b0, b1, b2, b3)), (map_at(x, z) + 65536 : U32), quad(f0, f1, f2, f3)),
+      load_line(k, Array.set(U32, Array.set(U32, w, map_at(x, z), quad(b0, b1, b2, b3)), fine_of(map_at(x, z)), quad(f0, f1, f2, f3)),
         x, (z + 1 : U32), b2, b3, f2, f3)
 
 def load(n: Nat, w: Array<U32>, +x: U32) -> Array<U32>:
@@ -232,7 +236,7 @@ def covered_fine(+n: F32, +u: F32, +v: F32, +ax: F32, +az: F32, +h: F32, +k: F32
 
 def covered_broad(+u: F32, +v: F32, +ax: F32, +az: F32, +h: F32, +k: F32, +detail: F32, +b: F32, +e0: F32, +i: U32, r: Array<U32> & U32) -> Array<U32> & Cover:
   (w, +word) = r
-  covered_fine(blend(word, u, v), u, v, ax, az, h, k, detail, b, e0, Array.get(U32, w, (i + 65536 : U32)))
+  covered_fine(blend(word, u, v), u, v, ax, az, h, k, detail, b, e0, Array.get(U32, w, fine_of(i)))
 
 def coverage(w: Array<U32>, +x: F32, +z: F32, +ax: F32, +az: F32, +h: F32, +k: F32, +detail: F32, +b: F32, +e0: F32) -> Array<U32> & Cover:
   +u = wrap(x)

@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./layout.bend as Layout
 import ./sky.bend as Sky
 import ./clouds.bend as Clouds
 
@@ -9,7 +10,7 @@ import ./clouds.bend as Clouds
 # the meadow grows there (bits 0..7), which flower blooms in its 8 by 8
 # blocks (8..10), and the wind's phase along z (16..23).
 def map_at(+x: U32, +z: U32) -> U32:
-  (458752 + x % 256 * 256 + z % 256 : U32)
+  (Layout.meadow() + x % 256 * 256 + z % 256 : U32)
 
 # how wild the meadow grows at (xw, zw) of the world, some 4 blocks
 # across: taller, thicker and flowering less
