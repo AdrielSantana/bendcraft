@@ -1,4 +1,7 @@
 import Base
+import ../src/camera.bend as Camera
+import ../src/block.bend as Block
+import ../src/walk.bend as Walk
 import ./lib.bend as Lib
 import ../src/world.bend as World
 import ../src/render.bend as Render
@@ -52,19 +55,19 @@ def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
 
 # a miss keeps walking, so its distance says nothing: only a hit's is
 # held, and the water the ray crossed, where it went in and how deep
-def met_wet(r: Array<U32> & Render.Met, +hit: U32, +word: U32, t: F32, +entry: F32, +depth: F32) -> Bool:
+def met_wet(r: Array<U32> & Walk.Met, +hit: U32, +word: U32, t: F32, +entry: F32, +depth: F32) -> Bool:
   (w, fr) = r
-  Render.Met{distant, at_word, h, at, tr} = fr
+  Walk.Met{distant, at_word, h, at, tr} = fr
   U32.is_eq(h, hit) && ((hit < 1 : U32) || (U32.is_eq((at_word % 1048576 : U32), word) && Lib.near(at, t, 0.001))) && crossed(tr, entry, depth)
 
-def met(r: Array<U32> & Render.Met, +hit: U32, +word: U32, t: F32) -> Bool:
+def met(r: Array<U32> & Walk.Met, +hit: U32, +word: U32, t: F32) -> Bool:
   met_wet(r, hit, word, t, 0.0, 0.0)
 
 def dry() -> Water.Trace:
   Water.Trace{0.0, 0.0}
 
-def run(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, tr: Water.Trace) -> Array<U32> & Render.Met:
-  Render.run_far(128n, map(), 0, Util.Line{ox, oy, oz, dx, dy, dz}, t0, Sky.reach(), True{}, tr)
+def run(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, tr: Water.Trace) -> Array<U32> & Walk.Met:
+  Walk.run_far(128n, map(), 0, Util.Line{ox, oy, oz, dx, dy, dz}, t0, Sky.reach(), True{}, tr)
 
 def walk(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +hit: U32, +word: U32, t: F32) -> Bool:
   met(run(ox, oy, oz, dx, dy, dz, t0, dry()), hit, word, t)
@@ -80,11 +83,11 @@ def holds(r: Array<U32> & Bool) -> Bool:
   b
 
 # the look of what a walk over the map met
-def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Render.Met) -> U32:
-  shown(Render.met_look(True{}, 0, 123456, Render.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{ox, oy, oz, dx, dy, dz}, r))
+def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Walk.Met) -> U32:
+  shown(Render.met_look(True{}, 0, 123456, Camera.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{ox, oy, oz, dx, dy, dz}, r))
 
 def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
-  met_far(base, fl, ox, oy, oz, dx, dy, dz, (map(), Render.Met{True{}, word, (axis + 1 : U32), t, dry()}))
+  met_far(base, fl, ox, oy, oz, dx, dy, dz, (map(), Walk.Met{True{}, word, (axis + 1 : U32), t, dry()}))
 
 # the far walk's pixel for a ray from the eye, walked over the map from t0
 def far_from(+t0: F32, +base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
@@ -127,7 +130,7 @@ def main() -> IO(Unit):
   do IO<Unit>:
     Lib.expect(walk(64.5, 16.5, 64.5, 1.0, 0.0, 0.0, 0.0, 1, tall(), 31.5), "the walk meets a tall column's x side at the plane it begins on")
     Lib.expect(walk(64.5, 16.5, 64.5, 0.0, (0.0 - 0.1 : F32), 1.0, 0.0, 2, flat(), 45.0), "a ray sloping down meets the flat ground's top where it drops under it")
-    Lib.expect(met(Render.run_far(12n, map(), 0, Util.Line{64.5, 16.5, 64.5, 1.0, 0.0, 0.0}, 0.0, Sky.reach(), True{}, dry()), 1, tall(), 31.5), "over cells whose tops it passes above, a step crosses a cell: twelve steps reach the tall column 32 columns off")
+    Lib.expect(met(Walk.run_far(12n, map(), 0, Util.Line{64.5, 16.5, 64.5, 1.0, 0.0, 0.0}, 0.0, Sky.reach(), True{}, dry()), 1, tall(), 31.5), "over cells whose tops it passes above, a step crosses a cell: twelve steps reach the tall column 32 columns off")
     Lib.expect(met_wet(run(76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0, 0.0, dry()), 2, sea(), 8.5, 4.5, 4.0)
       && met_wet(run(76.5, 16.5, 64.5, 0.0, (0.0 - 0.205 : F32), 1.0, 0.0, dry()), 3, flat(), 22.5, 21.95122, 0.54878),
       "the sea is no block: a ray goes under its plane, kept as where it went wet, and on to the bed or to a bank it meets under the water")
@@ -152,23 +155,23 @@ def main() -> IO(Unit):
       && holds(Render.solid_in(False{}, map(), 0, 0, 129.5, 13.0, 64.5)) && Bool.not(holds(Render.solid_in(False{}, map(), 0, 0, 127.5, 13.0, 64.5))),
       "past the window's side the far map goes on: a ray the window's walk took ten blocks on meets the column just past it as from the eye, a top by the side is in that column's shadow and lit with the sun behind it, and a cell past the side is the map's")
     Lib.expect(walk((0.0 - 35.5 : F32), 16.5, 64.5, 1.0, 0.0, 0.0, 100.0, 0, 0, 0.0), "the walk ends where the fog is whole: the tall column 131.5 blocks off is not met")
-    Lib.expect(U32.is_eq(look(0, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Render.blockcol(0, False{}, 0.0), day(1.0)))
-      && U32.is_eq(look(0, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Render.blockcol(2, True{}, 0.5), day(0.8)))
-      && U32.is_eq(look(0, tall(), 0, 23.9, 1.0, 0.0, 0.0, 31.5), Util.dim(Render.blockcol(0, True{}, 0.9), day(0.8)))
-      && U32.is_eq(look(0, tall(), 0, 23.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Render.blockcol(1, True{}, 0.5), day(0.8))),
+    Lib.expect(U32.is_eq(look(0, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Block.blockcol(0, False{}, 0.0), day(1.0)))
+      && U32.is_eq(look(0, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(2, True{}, 0.5), day(0.8)))
+      && U32.is_eq(look(0, tall(), 0, 23.9, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(0, True{}, 0.9), day(0.8)))
+      && U32.is_eq(look(0, tall(), 0, 23.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(1, True{}, 0.5), day(0.8))),
       "a far block is the window's: the grass top, stone deep in a side, the green band atop a grass block's side and the dirt under it")
-    Lib.expect(U32.is_eq(look(1, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Util.dim(Render.blockcol(2, True{}, 0.5), day(0.8)), 0.6))
-      && U32.is_eq(look(1, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Util.dim(Render.blockcol(0, False{}, 0.0), day(1.0)), 1.0)),
+    Lib.expect(U32.is_eq(look(1, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Util.dim(Block.blockcol(2, True{}, 0.5), day(0.8)), 0.6))
+      && U32.is_eq(look(1, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Util.dim(Block.blockcol(0, False{}, 0.0), day(1.0)), 1.0)),
       "with the shadow flag, a side turned from the sun is darker and the top it shines on is not")
     Lib.expect(U32.is_eq(look(8, tall(), 0, 16.5, 1.0, 0.0, 0.0, 10000.0), 123456), "the fog takes a far block into the sky at the reach")
     Lib.expect(U32.is_eq(top_at(2, 64.5, 109.5), top_at(0, 64.5, 109.5)) && darker(top_at(2, 95.5, 64.5), top_at(0, 95.5, 64.5)),
       "with the occlusion flag, a far top in the open is as it was, and one at the tall column's foot darkens")
     Lib.expect(U32.is_eq(top_at(6, (0.0 - 22.7 : F32), (0.0 - 43.6 : F32)), top_at(6, 97.3, 64.4)),
       "west and north of the window, where its coordinates are negative, a far top at a tall column's foot is textured and occluded as one east of it")
-    Lib.expect(U32.is_eq(top_at(1, 90.5, 64.5), Util.dim(Util.dim(Render.blockcol(0, False{}, 0.0), day(1.0)), 0.6))
-      && U32.is_eq(top_at(1, 90.5, 74.5), Util.dim(Util.dim(Render.blockcol(0, False{}, 0.0), day(1.0)), 1.0)),
+    Lib.expect(U32.is_eq(top_at(1, 90.5, 64.5), Util.dim(Util.dim(Block.blockcol(0, False{}, 0.0), day(1.0)), 0.6))
+      && U32.is_eq(top_at(1, 90.5, 74.5), Util.dim(Util.dim(Block.blockcol(0, False{}, 0.0), day(1.0)), 1.0)),
       "the far walk casts a far block's shadow: a top the tall column hides from the sun is the window's shade, one beside it is lit")
-    Lib.expect(U32.is_eq(far_pixel(0, 0, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0), Util.dim(Render.blockcol(1, False{}, 0.0), day(1.0)))
+    Lib.expect(U32.is_eq(far_pixel(0, 0, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0), Util.dim(Block.blockcol(1, False{}, 0.0), day(1.0)))
       && U32.is_eq(far_pixel(0, 2097152, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0),
                    water_over(far_pixel(0, 0, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0), 2097152, 16.5, (0.0 - 1.0 : F32), 8.5, 4.5)),
       "without the water the far sea shows its bed, dirt; with it, the window's water over that bed from where the ray went under")

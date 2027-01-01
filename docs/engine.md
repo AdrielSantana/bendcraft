@@ -18,7 +18,7 @@ look off every pixel takes the path it took before it, byte for byte;
 `make profile` measures each.
 
 The host writes the camera in the world's array, a word a number, and each
-task of the frame reads it there (`Render.cam_put`, `Render.cam_get`): handed
+task of the frame reads it there (`Camera.cam_put`, `Camera.cam_get`): handed
 from task to task it was copied at every split.
 
 The `!` takes two turns on the GPU, each a tree of tasks that starts
@@ -46,11 +46,11 @@ has the parts.
 A ray's walk stops at its hit, over the world's top, under its floor or at the window's side.
 Its state is small, since the loop carries it at every step: the column's
 slot and what is left to the window's sides in one word a step adds to
-(`Render.place`), the height as the one bit of a mask, and the distances to
+(`Walk.place`), the height as the one bit of a mask, and the distances to
 the next sides.
 
 The glance toward the sun, or the moon, steps a column and not a cell
-(`Render.glance`): the light never goes down, so the heights a ray passes
+(`Walk.glance`): the light never goes down, so the heights a ray passes
 in a column are a run of bits, and a block stands in its way where the
 column's mask meets that run. Every ray of a frame climbs at one rate, so
 all take one count of steps, whatever they meet.
@@ -93,10 +93,10 @@ a nibble in the ring and the whole column in the map, so it is there when
 you come back.
 
 **The far horizon.** A ray that met nothing goes on over the far map from
-where it left the window's columns (`Render.window_exit`): a word a column
+where it left the window's columns (`Walk.window_exit`): a word a column
 for 256×256 columns around the window, holding the column's run from the
 floor (its ground, a trunk or the sea over it), the canopy over that, and
-the highest top of the column's 4×4 cell. This walk (`Render.run_far`)
+the highest top of the column's 4×4 cell. This walk (`Walk.run_far`)
 takes 128 steps at most: a step crosses a cell where the ray stays over
 the cell's highest top, a column elsewhere, and it stops at its hit, at
 the map's edge, over the world's top, under its floor and where the fog is whole, 120
@@ -163,7 +163,7 @@ under the water is lifted back over it.
 
 **The world in the mirror.** A pixel that shows a water top walks the ring
 again from where it met the water, along the mirrored and rippled
-direction: the eye's own DDA, dry, for 32 steps (`Render.walk_from`), as
+direction: the eye's own DDA, dry, for 32 steps (`Walk.walk_from`), as
 the ray of the eye's image under the water, so its distances count from
 that image and the meadow's levels, the fog and a pixel's width read them
 as the eye's ray's; the blades it passes over stand upside down in the
@@ -209,7 +209,7 @@ passes, a ray under it meets the side face whole, and the reflection, the
 ripples, Fresnel, the mirror and the caustic happen on the plane. Between
 two neighbours' planes there is a step, a unit tall on a lake at rest,
 and a ray that crosses it enters the surface, not a wall
-(`Render.keep_wet`); from the air a side entry stays a wall, the wedge of
+(`Walk.keep_wet`); from the air a side entry stays a wall, the wedge of
 a stream. The loop is specialized on whether the window holds a partial
 cell (`World.partials`), so a frame without one pays nothing for them.
 
@@ -284,7 +284,7 @@ wide glow around it (`Sky.moonsky`).
 **The lens** (`src/lens.bend`) puts the sun in the camera, and the moon
 once the sun has set, a third as bright in a cool white. How much of it
 the eye sees, 0 to 1, is found on the host once a frame
-(`Render.sighted`, into `Cam.seen`): thirteen rays from the eye, to the
+(`Lens.sighted`, into `Cam.seen`): thirteen rays from the eye, to the
 body's middle and to two rings of six points within its disc, each walked
 as a pixel's ray is, through the window, the leaves' gaps and the water,
 and on over the far map, each clear one a thirteenth, so it fades in
@@ -303,7 +303,7 @@ the wind in the leaves' gaps, and the glare with it.
 every corner of the pixels' 4×4 tiles, once for the four tiles around it,
 eight points along the ray through it, out to 96
 blocks and denser near the eye, are tested against the sun
-(`Render.corner`): the clouds' shadow at each, and within the window a
+(`Shafts.corner`): the clouds' shadow at each, and within the window a
 glance over 15 cells towards it, through the leaves' gaps in the wind. A
 pixel weighs its tile's corners by its place and sums the haze it looks
 through to what it met, the far dimmed by the near (`Shafts.lit`), where
@@ -413,7 +413,7 @@ and thick its blades, how often they flower and in what, and the wind's
 phase, is a word of the meadow's map (`Meadow.map_at`), written at the
 world's birth as the clouds' is and read once a block a walk.
 
-**The leaves** have holes (`Render.through`). A leaf block's face is an
+**The leaves** have holes (`Walk.through`). A leaf block's face is an
 8×8 tile of texels, as its texture is, and 30 in a hundred of them are
 open, the same ones on every block; a ray that enters a leaf block through
 an open texel goes on through the block, so a canopy shows the sky and the
@@ -424,7 +424,7 @@ leaf blocks, and at the eye's 30 a tree's shadow held almost no fleck of
 light, at 55 the shadow was lost among them. So a tree's shadow is
 dappled. The mirror sees the eye's holes, picking none, and past the
 window the far walk's canopies are solid, where the fog has taken most of
-them. The wind sways them (`Render.swayed`): a leaf block's texels slide
+them. The wind sways them (`Walk.swayed`): a leaf block's texels slide
 along the wind with the gusts that push the grass, quivering at the
 block's own phase, over the column's slot in the world, so the sway never
 jumps as the window moves and the flecks of light under the trees dance.
@@ -452,7 +452,7 @@ neither mask: the player walks through it, it casts no shadow and darkens
 no corner, and the flow's water puts it out, as the break of the block
 under it takes it. Its bit rides the leaf plane where the cell is not
 solid (`World.plane`): a walk that comes into a torch's cell crosses the
-stick's box or goes on (`Render.through`), and a hit on the stick says so
+stick's box or goes on (`Walk.through`), and a hit on the stick says so
 in bit 10 of the hit word, with its distance inside the cell, so the
 meadow's blades before it stand over it. The picking is the eye's walk,
 so the crosshair finds a torch and a click on the ground behind it passes
@@ -637,11 +637,16 @@ Metal by hand").
 ```
 main.bend           the window's loop, the elapsed time, the steps due, the view
 src/frame.bend      the frame's two turns, its one `!` and the game's view: all that relies on @unsafe
-src/render.bend     the DDA, the sun, the texture, the occlusion, the mirror's walk, a pixel, the sun the eye sees, a corner's shafts
-src/screen.bend     how the lanes take the pixels, the pixels' words in the world's array, the image's tile read from them
+src/camera.bend     what the pixels of a frame share, the camera and its words in the world's array, a pixel's ray
+src/looks.bend      what a pixel can do without, a bit each, by name
+src/walk.bend       what a ray meets: the eye's DDA, the glance towards the sun, the far map's walk
+src/block.bend      a block's colour and the texture over it
+src/render.bend     a pixel's look: the face met, its light and occlusion, the wet, the mirror, under the water
+src/screen.bend     how the lanes take the pixels, their words in the world's array, the image's tile read from them, the rain over it
+src/layout.bend     where each part of the world's array starts, and what a column's words hold
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
 src/hud.bend        the HUD's image: the hotbar, the crosshair, the readout, the torch in the hand
-src/player.bend     Game, events, picking, physics, the step, where a frame sees the player
+src/player.bend     Game and Me, events, picking, physics, the step, where a frame sees the player
 src/flow.bend       the water's flow: marked cells stepped bottom up
 src/water.bend      wet intervals, tint, fog, Fresnel, reflected sky, ripples, the rain's rings, the mirror, the caustic
 src/sky.bend        the sky's gradient, sun, glow and halo, stars, moon, fogs, the light's colour
@@ -651,12 +656,12 @@ src/rain.bend       the rain's drops in the world
 src/wet.bend        how wet the world is, the puddles, their rings, the sheen
 src/meadow.bend     the meadow's map: how wild it grows, its flowers, the wind's phase
 src/grass.bend      the meadow's blades and flowers, the walks that meet them, the meadow from afar
-src/lens.bend       the sun in the camera: the glare and the flare
+src/lens.bend       the sun in the camera: the glare, the flare, how much of it the eye sees
 src/shafts.bend     the sun's light in the haze, from a tile's corners
 src/torch.bend      the torch in the hand and as a block, its light's fall, the day's fade
 src/inventory.bend  natural counts, conserved transfers, the HUD's packed counts
 src/save.bend       the save file, and the keys that write it
-src/util.bend       conversions, bit tests, smoothstep, a colour mixed, dimmed or lit
+src/util.bend       bit tests, a line of sight, the start of a walk, smoothstep, a colour mixed, dimmed or lit
 LAWS.bend           the rules the checker proves; PROOF.bend closes them
 test/lib.bend       what every windowless test needs: expect, ticks, one event, say; the benches' hash
 test/*.bend         the windowless tests, one file a part: physics, save, inventory, day, water,

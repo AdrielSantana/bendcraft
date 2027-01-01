@@ -3,7 +3,7 @@ import Base
 # THE LOOKS: what a pixel can do without, a bit each, so that the profile
 # (test/profile.bend) turns each off alone. Most are bits of the scene's
 # fl and the rest high bits of its base, whose low 14 address the ring
-# (Render.Scene): a look's def says which by where it stands. Test one with
+# (Camera.Scene): a look's def says which by where it stands. Test one with
 # Util.on.
 
 # ---------- of Scene.fl; bit 4 is spare ----------

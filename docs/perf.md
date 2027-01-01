@@ -169,7 +169,7 @@ glance's columns, all of them.
     towards the sun walked 24 cells, a branch on whether to read its
     column again at each. The light never goes down, so the heights a ray
     passes in a column are a run of bits, and one AND says whether a block
-    stands in it (`Render.glance`). The leaves' and torches' plane took the
+    stands in it (`Walk.glance`). The leaves' and torches' plane took the
     flow's marks' place among the column's sixteen words, so it comes in the
     line of memory the solid mask came in. Five alternated rounds, the mean
     of eight views at 735×462: 8.31 → 7.93 ms. The columns in reach are one
@@ -188,7 +188,7 @@ glance's columns, all of them.
 - **32. A lean walk for the eye** — kept (2026-12-30). The walk's state lost
     the cell's three floats, its axis as a float and the count of steps:
     the column's place in the ring and how far the window's sides are ride
-    in one word that a step moves by one sum (`Render.place`), and the
+    in one word that a step moves by one sum (`Walk.place`), and the
     height is the mask's own bit, 0 once the walk is over. The column's
     words, all in one line of memory, are read every step, with no match on
     whether they changed. Five alternated rounds, the mean of eight views:
@@ -199,7 +199,7 @@ glance's columns, all of them.
 - **34. One shading for both walks** — kept (2026-12-30), for the code. The
     window's hit and the far map's each had a copy of the shading, and so
     did the mirror's and each of the eye's three walks; what a walk met is
-    now a record (`Render.Met`) that one copy shades. The program is 40%
+    now a record (`Walk.Met`) that one copy shades. The program is 40%
     smaller, its build 8 s and not 23, and the picture the same: 7.53 → 7.55 ms
     at 735×462, 21.2 → 21.4 at 1470×924, which 35 took back.
 - **35. A cell's word read once, whichever map holds it** — kept
@@ -483,7 +483,7 @@ means revisiting that rule first. What the runtime allows:
     6.1 and 20.8 → 15.8, the meadow by torchlight 10.8 → 10.2 and 35.0 →
     31.3, the lake 0.1 slower and the lake in the rain 0.2 at the small size.
 - **28. Looks the compiler knows** — kept (2026-12-30). The game draws with
-    every look on, yet each pixel tested their bits. `Render.plain` spells
+    every look on, yet each pixel tested their bits. `Camera.plain` spells
     the looks out in the camera, and the compiler folds the tests away;
     only the profile and the tests, which turn looks off, run the program
     that asks (`Screen.pixel`). Eight alternated rounds, the mean of eight
@@ -600,7 +600,7 @@ means revisiting that rule first. What the runtime allows:
     that runs, at every split: the camera's 17 words and the haze's two were
     most of a task of the pixels (25 words) and of the image (30). They are
     words of the world's array now, written by the host before the `!`, and
-    a lane or a tile reads them once (`Render.cam_get`): 5.27 → 5.03 ms at
+    a lane or a tile reads them once (`Camera.cam_get`): 5.27 → 5.03 ms at
     735×462, 15.37 → 14.94 at 1470×924, half of it in each turn. Six of the
     eight pictures are the same bit for bit; at the two lakes some 300 of
     340 thousand pixels move, six by over 8 levels, since a yaw is now taken

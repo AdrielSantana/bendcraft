@@ -1,4 +1,6 @@
 import Base
+import ../src/camera.bend as Camera
+import ../src/walk.bend as Walk
 import ./lib.bend as Lib
 import ../src/day.bend as Day
 import ../src/inventory.bend as Inventory
@@ -26,7 +28,7 @@ def blocked(r: Array<U32> & Bool) -> Bool:
 # the ray must leave it behind.
 def probe(+x: U32, +y: U32, +z: U32, +dx: F32, +dy: F32, +dz: F32) -> Bool:
   w = Array.set(U32, [0 : U32^20n], World.col_at(0, x, z), U32.shln(1, U32.to_nat(y)))
-  blocked(Render.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Render.run_glance(23.0, w, 0, Util.Line{64.5, 10.5, 64.5, dx, dy, dz}, 0, 0)))
+  blocked(Walk.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Walk.run_glance(23.0, w, 0, Util.Line{64.5, 10.5, 64.5, dx, dy, dz}, 0, 0)))
 
 def white(t: Sky.Tint) -> Bool:
   Sky.Tint{r, g, b} = t
@@ -37,16 +39,16 @@ def warmth(t: Sky.Tint) -> F32:
   Sky.Tint{r, g, b} = t
   (r - b : F32)
 
-def seen_in(r: Array<U32> & Render.Cam) -> F32:
+def seen_in(r: Array<U32> & Camera.Cam) -> F32:
   (w, cam) = r
-  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
   seen
 
 # how much of the fixed sun (0.48, 0.8, 0.36) an eye at (64.5, 10.5, 64.5)
 # of the world w sees, the lens on with the flags more; with the day's
 # cycle (33554432) at night, of the moon, at the same place in the sky
 def eye_sun(w: Array<U32>, +more: U32) -> F32:
-  seen_in(Render.sighted(w, Render.camera(64.5, 10.5, 64.5, 0.0, 0.0, 0, 0, 0, 0,
+  seen_in(Lens.sighted(w, Camera.camera(64.5, 10.5, 64.5, 0.0, 0.0, 0, 0, 0, 0,
     (524288 + more : U32), 64, 64, (524288 + Day.morning() : U32))))
 
 def shafts_fin(r: Array<U32> & U32) -> U32:
@@ -61,7 +63,7 @@ def hazed(+ly: F32, +prof: U32, +tr: F32, +d: F32, +blades: F32) -> U32:
 # the shafts along the ray from an eye at y 20 of the world w straight
 # ahead, level, under the fixed sun, the clouds' shadows off
 def shafts_in(w: Array<U32>) -> U32:
-  shafts_fin(Render.corner(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Looks.all_base(), 0, 0, 64, 64, 0), w, 32, 32))
+  shafts_fin(Shafts.corner(Camera.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Looks.all_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
 def clock(g: Player.Game) -> U32:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
@@ -273,14 +275,14 @@ def dry(+sum: U32) -> Bool:
 # (x, 20, 64.5) of a world whose every word is `word`, seen at a slant at
 # the clock t
 def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
-  shown(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), Render.Scene{Looks.all(), 0, 0, Wet.now(t), 0.48, 0.8, 0.36}, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
+  shown(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), Camera.Scene{Looks.all(), 0, 0, Wet.now(t), 0.48, 0.8, 0.36}, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, ([word : U32^20n], 6789)))
 
 # the same face, a puddle's, in the second morning's rain, beside a pillar
 # standing a column along x from it (over z 64 and 65), with the looks in
 # the camera's base: what it shows
 def by_pillar(+more: U32, +x: F32) -> U32:
-  shown(Render.soak(True{}, False{}, Wet.left(1203323), Render.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
+  shown(Render.soak(True{}, False{}, Wet.left(1203323), Camera.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0,
     (Array.set(U32, Array.set(U32, [0 : U32^20n], World.col_at(0, (F32.to_u32(x) + 1 : U32), 64), 4294967295),
       World.col_at(0, (F32.to_u32(x) + 1 : U32), 65), 4294967295), 6789)))
@@ -300,8 +302,8 @@ def ringed(n: Nat, +x: F32, +word: U32, +count: U32) -> U32:
       count
     case 1n+k:
       ringed(k, (x + 0.07 : F32), word, (count + Bool.pick(U32,
-        F32.is_eq(bent(Render.mirrored(True{}, False{}, Render.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36}, 1.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^20n], 0))),
-          bent(Render.mirrored(True{}, False{}, Render.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36}, 0.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^20n], 0)))), 0, 1) : U32))
+        F32.is_eq(bent(Render.mirrored(True{}, False{}, Camera.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36}, 1.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^20n], 0))),
+          bent(Render.mirrored(True{}, False{}, Camera.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36}, 0.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^20n], 0)))), 0, 1) : U32))
 
 # the first x along z = 64.5 from x where a puddle of the wettest ground
 # covers the whole top
@@ -347,25 +349,25 @@ def haloed(on: Bool, +dx: F32, +dy: F32) -> U32:
   Sky.packed(Sky.halo(on, Sky.Tint{1.0, 226.0, 64.0}, dx, dy, 0.0, 0.6, 0.8, 0.0))
 
 # the looks the game's camera has at the clock t
-def looks_of(cam: Render.Cam) -> U32:
-  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+def looks_of(cam: Camera.Cam) -> U32:
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
   fl
 
 def looks_at(+t: U32) -> U32:
-  looks_of(Render.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Looks.all(), 64, 64, t))
+  looks_of(Camera.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Looks.all(), 64, 64, t))
 
-def same_cam(a: Render.Cam, r: Array<U32> & Render.Cam) -> Bool:
-  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = a
+def same_cam(a: Camera.Cam, r: Array<U32> & Camera.Cam) -> Bool:
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = a
   (w, b) = r
-  Render.Cam{qx, qy, qz, qyaw, qpit, qrw, qrh, qseen, Render.Scene{qfl, qbase, qfar, Clouds.Now{qclock, qweather, qwet}, qlx, qly, qlz}} = b
+  Camera.Cam{qx, qy, qz, qyaw, qpit, qrw, qrh, qseen, Camera.Scene{qfl, qbase, qfar, Clouds.Now{qclock, qweather, qwet}, qlx, qly, qlz}} = b
   Lib.near(px, qx, 0.0) && Lib.near(py, qy, 0.0) && Lib.near(pz, qz, 0.0) && Lib.near((yaw + 6.2831853 : F32), qyaw, 0.000001) && Lib.near(pit, qpit, 0.0)
     && U32.is_eq(base, qbase) && U32.is_eq(fm, qfar) && U32.is_eq(fl, qfl) && U32.is_eq(rw, qrw) && U32.is_eq(rh, qrh)
     && Lib.near(lx, qlx, 0.0) && Lib.near(ly, qly, 0.0) && Lib.near(lz, qlz, 0.0) && U32.is_eq(clock, qclock)
     && Lib.near(weather, qweather, 0.0) && Lib.near(wet, qwet, 0.0) && Lib.near(seen, qseen, 0.0)
 
 # a camera written in the world's array and read from it
-def cam_reads_back(+cam: Render.Cam) -> Bool:
-  same_cam(cam, Render.cam_get(Render.cam_put([0 : U32^20n], cam)))
+def cam_reads_back(+cam: Camera.Cam) -> Bool:
+  same_cam(cam, Camera.cam_get(Camera.cam_put([0 : U32^20n], cam)))
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -502,7 +504,7 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(Sky.moon(False{}, 123, (0.0 - 1.0 : F32), 0.0, 1.0, 0.0, (0.0 - 1.0 : F32)), 123), "moon flag")
     Lib.expect(probe(69, 10, 64, 1.0, 0.0, 0.0), "shadow +x")
     Lib.expect(probe(59, 10, 64, (0.0 - 1.0 : F32), 0.0, 0.0), "shadow -x")
-    Lib.expect(cam_reads_back(Render.camera(64.43, 20.71, 0.5, (0.0 - 0.7 : F32), (0.0 - 0.55 : F32), 12345, 678, Looks.all_base(), 9, Looks.all(), 735, 462, (1048576 + 300000 : U32))), "the camera reads back from the world's array")
+    Lib.expect(cam_reads_back(Camera.camera(64.43, 20.71, 0.5, (0.0 - 0.7 : F32), (0.0 - 0.55 : F32), 12345, 678, Looks.all_base(), 9, Looks.all(), 735, 462, (1048576 + 300000 : U32))), "the camera reads back from the world's array")
     Lib.expect(probe(64, 15, 64, 0.0, 1.0, 0.0), "shadow +y")
     Lib.expect(probe(64, 10, 69, 0.0, 0.0, 1.0), "shadow +z")
     Lib.expect(probe(64, 10, 59, 0.0, 0.0, (0.0 - 1.0 : F32)), "shadow -z")

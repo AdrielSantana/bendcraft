@@ -544,7 +544,7 @@ def load(w: World, +x: U32, +z: U32) -> World:
 
 # ---------- the far map: the terrain beyond the window, a word a column ----------
 # Past the window a ray goes on over a map of 256 x 256 columns around
-# it, at the array's word 2^18 and on (Render.run_far): a column's shape,
+# it, at the array's word 2^18 and on (Walk.run_far): a column's shape,
 # as Distant Horizons keeps its nearest level, not its blocks. A word:
 # bits 0..4 the ground's height h, the types under it as tnib gives them;
 # bits 5..9 the top of the solid run from the floor, h, or the trunk's

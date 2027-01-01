@@ -21,7 +21,7 @@ type Trace is Data:
 def no_water() -> Trace: Trace{0.0, 0.0}
 
 # A cell holding a units has its surface a / 255 up its height: the DDA
-# (Render.dda) clips the ray's wet segment in such a cell to the part
+# (Walk.dda) clips the ray's wet segment in such a cell to the part
 # under that plane, so the entry moves down a descending ray to the
 # plane, a ray over the water passes, and the reflection, the ripples,
 # Fresnel, the mirror and the caustic happen on the plane. A full cell's

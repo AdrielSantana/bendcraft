@@ -53,7 +53,7 @@ def weather(+t: U32) -> F32:
   (v * v : F32)
 
 # a frame's moment: the game's clock and what it says, found on the host
-# once a frame (Render.camera): the weather, and how wet the world is
+# once a frame (Camera.camera): the weather, and how wet the world is
 type Now is Data:
   Now{clock: U32, weather: F32, wet: F32}
 

@@ -1,10 +1,10 @@
 import Base
+import ../src/walk.bend as Walk
 import ./lib.bend as Lib
 import ../src/inventory.bend as Inventory
 import ../src/player.bend as Player
 import ../src/world.bend as World
 import ../src/layout.bend as Layout
-import ../src/render.bend as Render
 import ../src/save.bend as Save
 import ../src/torch.bend as Torch
 import ../src/util.bend as Util
@@ -33,14 +33,14 @@ def plane(w: World.World) -> U32:
   plane_fin(Array.get(U32, ring, Layout.leaf_at(World.col_at(0, 64, 65))))
 
 # what a walk from (x, 10.3, 63.5) along z meets: its code and distance
-def walked_fin(r: Array<U32> & Render.Ray) -> U32 & F32:
+def walked_fin(r: Array<U32> & Walk.Ray) -> U32 & F32:
   (ring, ray) = r
-  Render.Ray{code, t, rim, rim_end, tr} = ray
+  Walk.Ray{code, t, rim, rim_end, tr} = ray
   (code, t)
 
 def walked_in(+x: F32, w: World.World) -> U32 & F32:
   World.W{ring, meta} = w
-  walked_fin(Render.walk_from(~False{}, ~False{}, 60n, ring, 0, 0, 0, Util.Line{x, 10.3, 63.5, 0.0, 0.0, 1.0}, 0.0))
+  walked_fin(Walk.walk_from(~False{}, ~False{}, 60n, ring, 0, 0, 0, Util.Line{x, 10.3, 63.5, 0.0, 0.0, 1.0}, 0.0))
 
 def walked(+x: F32) -> U32 & F32:
   walked_in(x, lit())

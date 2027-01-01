@@ -7,11 +7,12 @@
 # not proved.
 
 import Base
+import ./src/camera.bend as Camera
+import ./src/walk.bend as Walk
 import ./src/util.bend as Util
 import ./src/looks.bend as Looks
 import ./src/world.bend as World
 import ./src/player.bend as Player
-import ./src/render.bend as Render
 import ./src/day.bend as Day
 import ./src/inventory.bend as Inventory
 import ./src/water.bend as Water
@@ -553,12 +554,12 @@ def place_checks(n: Nat, +q: U32, +go: U32, +base: U32, +x: U32, +z: U32, +sx: U
     case 0n: True{}
     case 1n+k:
       +in = (x < 128 : U32) && (z < 128 : U32)
-      Bool.not(Bool.xor(Render.within(q), in)) && (Bool.not(in) || U32.is_eq(Render.slot_of(q), World.col_at(base, x, z)))
+      Bool.not(Bool.xor(Walk.within(q), in)) && (Bool.not(in) || U32.is_eq(Walk.slot_of(q), World.col_at(base, x, z)))
         && place_checks(k, (q + go : U32), go, base, (x + sx : U32), (z + sz : U32), sx, sz)
 
 def place_check(+up: Bool, +along_x: Bool, +base: U32, +x: U32, +z: U32) -> Bool:
   +s = Bool.pick(U32, up, 1, (0 - 1 : U32))
-  place_checks(60n, Render.place(True{}, up, up, base, x, z), Bool.pick(U32, along_x, Render.go_x(up), Render.go_z(up)), base, x, z,
+  place_checks(60n, Walk.place(True{}, up, up, base, x, z), Bool.pick(U32, along_x, Walk.go_x(up), Walk.go_z(up)), base, x, z,
     Bool.pick(U32, along_x, s, 0), Bool.pick(U32, along_x, 0, s))
 
 law a_walk_s_place_is_its_column_s_slot_to_the_window_s_side:
@@ -598,8 +599,8 @@ law the_light_follows_the_flow_s_marks:
 # own, and the array has room for all: 2^21 words at the player's 735x462,
 # 2^22 with a ray for every point of the same screen.
 law the_screen_follows_the_light:
-  {(Render.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
-    == ((World.light_at(262128) + 4 : U32), (Render.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
+  {(Camera.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
+    == ((World.light_at(262128) + 4 : U32), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
 
 law the_array_holds_the_screen:
   {(Screen.room(735, 462), Screen.room(1470, 924)) == (21n, 22n) : Nat & Nat}

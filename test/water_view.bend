@@ -1,9 +1,9 @@
 import Base
+import ../src/camera.bend as Camera
 import ../src/clouds.bend as Clouds
 import ../src/player.bend as Player
 import ../src/looks.bend as Looks
 import ../src/frame.bend as Frame
-import ../src/render.bend as Render
 import ../src/world.bend as World
 import ../src/water.bend as Water
 import ../src/screen.bend as Screen
@@ -13,9 +13,9 @@ import ./sky.bend as Export
 # Hold the camera and sun fixed so the exported sequence isolates ripples:
 # the clock runs their loop from the scene's own, whose weather it keeps,
 # and the wind moves the clouds four columns in it.
-def phase_camera(cam: Render.Cam, t: U32) -> Render.Cam:
-  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{+clock, weather, wet}, lx, ly, lz}} = cam
-  Render.Cam{px, py, pz, yaw, pit, rw, rh, seen, Render.Scene{fl, base, fm, Clouds.Now{(clock - Water.phase(clock) + t : U32), weather, wet}, lx, ly, lz}}
+def phase_camera(cam: Camera.Cam, t: U32) -> Camera.Cam:
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{+clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{(clock - Water.phase(clock) + t : U32), weather, wet}, lx, ly, lz}}
 
 def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
   Player.G{World.W{ring, +meta}, +me} = g
@@ -23,7 +23,7 @@ def phase_view(g: Player.Game, t: U32) -> Player.Game & Image:
   +rw = (res / 65536 : U32)
   +rh = (res % 65536 : U32)
   Frame.view_back(me, Frame.view_fin(meta,
-    Frame.cast(~Screen.pixel, phase_camera(Render.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Looks.all_base(),
+    Frame.cast(~Screen.pixel, phase_camera(Camera.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta), Looks.all_base(),
       sel, Looks.all(), rw, rh, clock), t), Pix{0}, ring)))
 
 def motion(n: Nat, +i: U32, g: Player.Game) -> IO(Unit):

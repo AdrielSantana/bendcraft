@@ -243,15 +243,15 @@ costs a count a node a pixel, on every node of that type.
 - A word a task hands on is written and read again at every split down to
 it: the camera's 17, out of the tasks and into the array, gave 0.24 ms
 (`docs/perf.md`, 56). A new number with a meaning of its own gets a word of
-the camera's (`Render.cam_put`, `cam_get`) and a field of `Clouds.Now`, if
+the camera's (`Camera.cam_put`, `cam_get`) and a field of `Clouds.Now`, if
 every pixel's look may need it, or of `Cam`, not spare bits of another;
 measure. How much of the sun or the moon the eye sees (`Cam.seen`, found on
-the host by `Render.sighted` for the lens, 2026-09-29), read within the
+the host by `Lens.sighted` for the lens, 2026-09-29), read within the
 noise.
 
 ## The code's fixed points
 
-- `Render.Scene` is what all the pixels of a frame share but the camera's
+- `Camera.Scene` is what all the pixels of a frame share but the camera's
 place, and `Cam` holds one; a line of sight is a `Util.Line`. The defs of a
 pixel's look take the two whole and open what they use.
 - The looks are `src/looks.bend`'s, a bit each of `Scene.fl` or of `Scene.base`'s
@@ -260,7 +260,7 @@ Looks.meadow())`), never a number, never by `<`. The moon's is its disc, its
 sky and its light on the world once the sun has set (`Sky.side`).
 - `Scene.fm`: the far map's corner mod 256, x's over z's
 (`World.far_cam`); the device walks the map in the window's coordinates
-plus 64, plus those remainders, plus 256 (`Render.run_far`).
+plus 64, plus those remainders, plus 256 (`Walk.run_far`).
 - `Clouds.Now`, the scene's `ck`: the game's clock, milliseconds across the days
 (`Day.advance` no longer wraps a day; its word wraps after 4096); the
 wind (`Clouds.blown`) and the ripples' 8192-ms loop (`Water.phase`)
@@ -277,7 +277,7 @@ the choice). Bits 14..25 are spare, and `in_base` lets none through.
 SIMD groups with a ray that goes on pay (the eye's 60 steps and the far
 walk's, under 1 ms at 735x462; the last 16 of the mirror's 32, 0.25 where there
 is water; the glance towards the
-sun steps a column, not a cell, and takes all its steps, `Render.glance`).
+sun steps a column, not a cell, and takes all its steps, `Walk.glance`).
 What a hit reads and computes after it is most of a frame.
 - A copy of a walk for a case the frame knows (`~partial`, `~rain`) pays
 where it runs and is free where it does not: one copy for both cases cost
@@ -341,7 +341,7 @@ both walks' hits. It starts on the plane the window's walk last crossed,
 often inside a block, and names the face by that plane (`run_far`). A
 change to the window's look is a change to the far one; the parity test
 in test/terrain.bend says so. The far walk starts where the ray leaves
-the window (`Render.window_exit`), and a near block's shadow, mirror and
+the window (`Walk.window_exit`), and a near block's shadow, mirror and
 corners read the far map past the side too: the window holds nothing
 there. To judge the seam, render every pixel by the far walk from
 the eye: it holds the whole map and is the window's look within 4 a
@@ -366,19 +366,19 @@ word a column mod 256 (`Meadow.pack`: how wild the meadow grows in bits
 clouds' at the world's birth; the grass's walks read it once a block.
 The render's DDA marks a ray's rim, where it first came into air over a
 solid block low enough to meet the grass (`Grass.top()`), and its end
-(`Render.Ray`); the walks run between, to what the ray met. The grass
+(`Walk.Ray`); the walks run between, to what the ray met. The grass
 is throughput-bound, not tail-bound: cutting its skimming rays' work
 gave a millisecond at most (`docs/perf.md`, 5, 17 and 22). In a wet world a
 copy of the walks (`~rain`) thins the blades over the puddles, each by
 the puddle's depth at its root (`Grass.thin`, `Wet.pool`).
-- The leaves' holes (`Render.through`): a walk that enters a leaf block
-through an open texel of its face (8x8, `Render.hole`, the same on every
+- The leaves' holes (`Walk.through`): a walk that enters a leaf block
+through an open texel of its face (8x8, `Walk.hole`, the same on every
 block) goes through it. The eye's walk and the mirror see
-`Render.gaps()`, 30 in a hundred; the sun's glance `sun_gaps`, 40, since
+`Walk.gaps()`, 30 in a hundred; the sun's glance `sun_gaps`, 40, since
 it crosses three or four leaf blocks under a canopy; picking and the far
 walk none. The glance takes that count (0 opens none), the DDA a
 Bool; both take the clock as `wind` (0 for still leaves), and
-`Render.swayed` slides the texels by the grass's gust and quiver
+`Walk.swayed` slides the texels by the grass's gust and quiver
 (`Grass.gusting`, `Grass.quiver`) over the column's slot, which a world
 column keeps whatever the window. The leaf plane
 (`World.plane`), leaves and torches, is written by `put_col`, and every
@@ -389,7 +389,7 @@ reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that
 cell is lit (`Render.glow_read`), and the day fades the light out
 (`Torch.night`). The array's last words are the frame's: 32 for
-the camera (`Render.cam_word`), 32 that count the blocks taken, then the
+the camera (`Camera.cam_word`), 32 that count the blocks taken, then the
 pixels, a word each of their air (`Shafts.air`), then the
 corners' shafts after 32 counts of their own, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,
 `Screen.corners`), as deep an array as they need
@@ -404,7 +404,7 @@ edits and ask them a list of questions in one pass (`test/flow.bend`'s
 sand wood leaves brick snow. Water is type 8, outside the eight inventory
 slots; it is absent from solid collision, picking and shadow masks. The
 torch is type 9, in neither mask: its nibble in a cell that is not solid,
-on the leaf plane; the eye's walks meet its stick (`Render.through`, one match with the leaves' holes), and a hit on
+on the leaf plane; the eye's walks meet its stick (`Walk.through`, one match with the leaves' holes), and a hit on
 it sets bit 10 of the hit word; the picking is the eye's walk
 (`Player.aim`); a break under it and water in its cell take it
 (`World.unlit_col`). The

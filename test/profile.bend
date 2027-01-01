@@ -9,7 +9,7 @@ import ../src/torch.bend as Torch
 # start of the untouched world) is rendered five times with every look on,
 # then with each look off in turn, then with the rays alone; the time of
 # the `!` per frame, on the GPU. Two more renders give numbers instead of
-# colours (Render.Cam's flags 64 and 32): how many rays hit a block, and how
+# colours (Camera.Cam's flags 64 and 32): how many rays hit a block, and how
 # many DDA steps a ray walks to its hit, summed over the image by the same
 # walk as the bench's checksum. `make profile`.
 

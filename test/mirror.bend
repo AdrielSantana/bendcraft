@@ -1,4 +1,6 @@
 import Base
+import ../src/camera.bend as Camera
+import ../src/walk.bend as Walk
 import ../src/util.bend as Util
 import ./lib.bend as Lib
 import ../src/water.bend as Water
@@ -34,14 +36,14 @@ def lawned(g: Player.Game) -> World.World:
   lawn(10n, w, 58)
 
 # a miss's distance is where the walk ended: only a hit's is held
-def met(r: Array<U32> & Render.Ray, +col: U32, t: F32) -> Bool:
+def met(r: Array<U32> & Walk.Ray, +col: U32, t: F32) -> Bool:
   (w, ray) = r
-  Render.Ray{code, at, rim, rim_end, tr} = ray
+  Walk.Ray{code, at, rim, rim_end, tr} = ray
   U32.is_eq((code .&. 3 : U32), col) && ((col < 1 : U32) || Lib.near(at, t, 0.001))
 
 def walk(w: World.World, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +col: U32, t: F32) -> Bool:
   World.W{ring, +meta} = w
-  met(Render.walk_from(~False{}, ~False{}, 32n, ring, World.base(meta), 0, 0, Util.Line{ox, oy, oz, dx, dy, dz}, 0.0), col, t)
+  met(Walk.walk_from(~False{}, ~False{}, 32n, ring, World.base(meta), 0, 0, Util.Line{ox, oy, oz, dx, dy, dz}, 0.0), col, t)
 
 def colour(r: Array<U32> & U32) -> U32:
   (w, c) = r
@@ -51,7 +53,7 @@ def colour(r: Array<U32> & U32) -> U32:
 # with the looks fl and no fog
 def shows(w: World.World, +fl: U32, +ox: F32, +oy: F32) -> U32:
   World.W{ring, +meta} = w
-  colour(Render.mirror_walk(False{}, 123456, Render.Scene{fl, World.base(meta), 0, Wet.now(0), 0.5, 0.8, 0.0}, ox, oy, 70.5, 1.0, 0.0, 0.0, 0.0, oy, ring))
+  colour(Render.mirror_walk(False{}, 123456, Camera.Scene{fl, World.base(meta), 0, Wet.now(0), 0.5, 0.8, 0.0}, ox, oy, 70.5, 1.0, 0.0, 0.0, 0.0, oy, ring))
 
 def main() -> IO(Unit):
   do IO<Unit>:

@@ -1,8 +1,8 @@
 import Base
+import ./block.bend as Block
 import ./util.bend as Util
 import ./inventory.bend as Inventory
 import ./player.bend as Player
-import ./render.bend as Render
 import ./torch.bend as Torch
 
 # THE HUD: what lies over the scene, an image of its own that the window
@@ -134,7 +134,7 @@ def slot_col(+sel: U32, items: U32, +stat: U32, +slot: U32, +pxi: U32, +pyi: U32
   Bool.pick(U32, border, Bool.pick(U32, U32.is_eq(i, (sel % 16 : U32)), Util.rgb(255, 255, 255), Util.rgb(40, 40, 40)),
     Bool.pick(U32, U32.is_eq(i, Torch.slot()), Torch.icon((lx - 2 : U32), (ly - 2 : U32)),
       Bool.pick(U32, label, count_col(Bool.pick(U32, U32.is_eq(i, 8), stat_pail(stat), Inventory.hud_count(sel, items, i)), lx, ly),
-        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Render.blockcol(i, False{}, 1.0)))))
+        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Block.blockcol(i, False{}, 1.0)))))
 
 # the game's, on the same screen as the one before
 def of(was: Hud, stat: U32, me: Player.Me) -> Hud:

@@ -22,7 +22,7 @@ def marks() -> U32: (meadow() + 65536 : U32)
 # the torches' light, four words a column (World.light_at)
 def light() -> U32: (marks() + 16384 : U32)
 
-# a frame's camera, 32 words (Render.cam_put), then 32 that count the blocks
+# a frame's camera, 32 words (Camera.cam_put), then 32 that count the blocks
 # taken and the pixels, as many as the render needs (Screen.room)
 def camera() -> U32: (light() + 65536 : U32)
 def pixels() -> U32: (camera() + 64 : U32)

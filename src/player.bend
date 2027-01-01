@@ -1,4 +1,6 @@
 import Base
+import ./camera.bend as Camera
+import ./walk.bend as Walk
 import ./util.bend as Util
 import ./world.bend as World
 import ./flow.bend as Flow
@@ -118,7 +120,7 @@ def feed(evs: List<Event>, g: Game) -> Game:
       feed(rest, g)
 
 # ---------- picking the block under the crosshair ----------
-# The eye's walk, 40 steps (Render.walk_from), which meets a torch's stick
+# The eye's walk, 40 steps (Walk.walk_from), which meets a torch's stick
 # and no leaf's hole: the block hit and the air cell before it
 # (Render.face), as words 1 + (lx * 32 + y) * 128 + lz, 0 for none; a
 # cell past the window is none, so nothing is placed there, and neither
@@ -146,14 +148,14 @@ def aim_hit(torch: Bool, +c: U32, +ln: Util.Line, +t: F32, w: Array<U32>) -> Arr
     case False{}:
       aim_face((c > 0 : U32), w, Render.face((c - 1 : U32), ln, t))
 
-def aim_fin(+ln: Util.Line, r: Array<U32> & Render.Ray) -> Array<U32> & (U32 & U32):
+def aim_fin(+ln: Util.Line, r: Array<U32> & Walk.Ray) -> Array<U32> & (U32 & U32):
   (w, ray) = r
-  Render.Ray{+code, t, rim, rim_end, tr} = ray
+  Walk.Ray{+code, t, rim, rim_end, tr} = ray
   aim_hit(Util.on(code, 1024), (code % 4 : U32), ln, t, w)
 
 def aim(w: World.World, +ln: Util.Line) -> World.World & (U32 & U32):
   World.W{ring, +meta} = w
-  World.whole(U32 & U32, meta, aim_fin(ln, Render.walk_from(~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ln, 0.0)))
+  World.whole(U32 & U32, meta, aim_fin(ln, Walk.walk_from(~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ln, 0.0)))
 
 def write_block(act: Bool, w: World.World, +idx: U32, set: Bool, +what: U32) -> World.World:
   match act:
@@ -318,7 +320,7 @@ def step_bump(me: Me, +npx: F32, +npz: F32, +ty: F32, below: Bool, bank: Bool, r
   step_aim(Me{lx, npy, lz, yaw, pit, nvy, held, edge, sel, res, clock, bag},
            aim(World.follow(U32.to_nat(Util.apart(cz, 64)), False{}, (cz > 64 : U32),
                 World.follow(U32.to_nat(Util.apart(cx, 64)), True{}, (cx > 64 : U32), w)),
-                Util.Line{lx, npy, lz, Render.look_x(yaw, pit), Render.look_y(pit), Render.look_z(yaw, pit)}))
+                Util.Line{lx, npy, lz, Camera.look_x(yaw, pit), Camera.look_y(pit), Camera.look_z(yaw, pit)}))
 
 def step_land(me: Me, +npx: F32, +npz: F32, +ty: F32, bank: Bool, r: World.World & Bool) -> Game:
   (w, below) = r

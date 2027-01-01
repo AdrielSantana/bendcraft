@@ -190,7 +190,7 @@ def bodies(+fl: U32, +c: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, 
 
 # The average endpoint density approximates a low mist layer. Its amount
 # and distance haze compose as transmittances, staying in [0,1]. A 120-block
-# fade hides the far walk's end: the walk stops there (Render.far).
+# fade hides the far walk's end: the walk stops there (Walk.far).
 def height_fog(on: Bool, +t: F32, +oy: F32, +hy: F32) -> F32:
   match on:
     case False{}:
