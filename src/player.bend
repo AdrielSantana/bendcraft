@@ -151,7 +151,7 @@ def aim_hit(torch: Bool, +c: U32, +ln: Util.Line, +t: F32, w: Array<U32>) -> Arr
 def aim_fin(+ln: Util.Line, r: Array<U32> & Walk.Ray) -> Array<U32> & (U32 & U32):
   (w, ray) = r
   Walk.Ray{+code, t, rim, rim_end, tr} = ray
-  aim_hit(Util.on(code, 1024), (code % 4 : U32), ln, t, w)
+  aim_hit(Walk.torch_met(code), Walk.side_met(code), ln, t, w)
 
 def aim(w: World.World, +ln: Util.Line) -> World.World & (U32 & U32):
   World.W{ring, +meta} = w

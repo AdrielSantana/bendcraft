@@ -207,6 +207,10 @@ def seg_end(partial: Bool, +next: F32, +hi: F32) -> F32:
 type Ray is Data:
   Ray{hit: U32, t: F32, rim: F32, rim_end: F32, water: Water.Trace}
 
+# the face a hit word names, 0 for none, and whether the ray met a torch
+def side_met(+c: U32) -> U32: (c % 4 : U32)
+def torch_met(+c: U32) -> Bool: Util.on(c, 1024)
+
 # The hit word: bits 0 and 1 the face met, 0 none, 1 an x side, 2 a top
 # or an underside, 3 a z side; bit 8 the water's top met first
 # (Water.top); bit 10 a torch's stick, t then where the walk meets the

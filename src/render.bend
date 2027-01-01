@@ -457,10 +457,10 @@ def mirror_open(+distant: Bool, +sky: U32, +sc: Camera.Scene, +ln: Util.Line, +f
   Util.Line{ox, oy, oz, dx, dy, dz} = ln
   (w, ray) = r
   Walk.Ray{+code, +t, +rim, +rim_end, tr} = ray
-  +c = (code % 4 : U32)
+  +c = Walk.side_met(code)
   rimmed(Util.on(fl, Looks.meadow()) && Util.on(fl, Looks.mirror_meadow()) && (rim >= 0.0 : F32), Camera.Scene{(fl .&. U32.not(Looks.shadow()) : U32), base, fm, ck, lx, ly, lz}, eye, ln,
     rim, F32.min(t, rim_end), sky, 0, 0.0,
-    mirror_met(Util.on(code, 1024), sky, sc, ln, far, eye,
+    mirror_met(Walk.torch_met(code), sky, sc, ln, far, eye,
       glance_past((c < 1 : U32) && (distant || Bool.not(Walk.inside(128.0, (ox + dx * t : F32), (oz + dz * t : F32)))), fm, ln, far,
         (far + Bool.pick(F32, distant, 0.0, Walk.window_exit((ox + dx * far : F32), (oz + dz * far : F32), dx, dz)) : F32), c, t, w)))
 
@@ -665,7 +665,7 @@ def underside(+sc: Camera.Scene, +px: F32, +py: F32, +pz: F32, +rx: F32, +ry: F3
   Camera.Scene{fl, base, fm, ck, lx, ly, lz} = sc
   (w, ray) = r
   Walk.Ray{+code, +t, rim, rim_end, tr} = ray
-  +c = (code % 4 : U32)
+  +c = Walk.side_met(code)
   +down = Water.drop((py + ry * t : F32))
   +ink = Water.colour(ly)
   under_lit(Water.light(down), Water.opacity(False{}, t), Water.ink_at(ink, ly, down),
@@ -781,7 +781,7 @@ def from_far(+t0: F32, r: Array<U32> & Walk.Met) -> Array<U32> & Walk.Met:
 def after_walk(near: Bool, +c: U32, +fl: U32, +fm: U32, +ln: Util.Line, +t: F32, tr: Water.Trace, w: Array<U32>) -> Array<U32> & Walk.Met:
   match near:
     case True{}:
-      (w, Walk.Met{False{}, 0, (c % 4 : U32), t, tr})
+      (w, Walk.Met{False{}, 0, Walk.side_met(c), t, tr})
     case False{}:
       Util.Line{ox, oy, oz, dx, dy, dz} = ln
       from_far(t, Walk.run_far(128n, w, fm, ln, F32.min(t, Walk.window_exit(ox, oz, dx, dz)), Sky.reach(), Util.on(fl, Looks.water()), tr))
@@ -793,7 +793,7 @@ def met_look(+dry: Bool, +c: U32, +v: U32, +sc: Camera.Scene, +ln: Util.Line, r:
   Util.Line{ox, oy, oz, dx, dy, dz} = ln
   (w, m) = r
   Walk.Met{+distant, +word, +hit, +t, tr} = m
-  torch_or(Util.on(c, 1024), base, ck, v, Sky.fog(fl, t, oy, (oy + dy * t : F32)), ln, t,
+  torch_or(Walk.torch_met(c), base, ck, v, Sky.fog(fl, t, oy, (oy + dy * t : F32)), ln, t,
     seen(distant, distant && dry, word, hit, Water.top(c) || (distant && dry), v, sc, ln, t, tr, w))
 
 # The grass stands from the rim to its end, what the ray met or the
@@ -805,7 +805,7 @@ def shade(+v: U32, +sc: Camera.Scene, +ln: Util.Line, +spot: U32, r: Array<U32> 
   (w, ray) = r
   Walk.Ray{+c, +t, +rim, +rim_end, +tr} = ray
   Water.Trace{entry, depth} = tr
-  +met = ((c % 4 : U32) > 0 : U32)
+  +met = (Walk.side_met(c) > 0 : U32)
   +end = Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, met, t, Sky.reach()))
   rimmed(Util.on(fl, Looks.meadow()) && (rim >= 0.0 : F32),
     sc, oy, ln, rim, F32.min(rim_end, end), v, spot, end,

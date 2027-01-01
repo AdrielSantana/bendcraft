@@ -5,7 +5,6 @@ import ../src/player.bend as Player
 import ../src/world.bend as World
 import ../src/save.bend as Save
 import ../src/hud.bend as Hud
-import ../src/util.bend as Util
 
 def counts(e: Inventory.Edit, +i: Nat, n: Nat, changed: Bool) -> Bool:
   Inventory.Edit{xs, did} = e

@@ -98,7 +98,7 @@ def clear_ray(+fm: U32, +ln: Util.Line, r: Array<U32> & Walk.Ray) -> Array<U32> 
   Util.Line{ox, oy, oz, dx, dy, dz} = ln
   (w, ray) = r
   Walk.Ray{+code, +t, rim, rim_end, tr} = ray
-  +met = ((code % 4 : U32) > 0 : U32) || wet_path(tr)
+  +met = (Walk.side_met(code) > 0 : U32) || wet_path(tr)
   Walk.clear(Walk.shadow_past(Bool.not(met), met, 128n, w, fm, ox, oy, oz, dx, dy, dz, F32.min(t, Walk.window_exit(ox, oz, dx, dz)), Sky.reach()))
 
 def added(+sum: F32, r: Array<U32> & F32) -> Array<U32> & F32:
