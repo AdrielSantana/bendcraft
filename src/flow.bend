@@ -32,7 +32,7 @@ def side_take(+a: U32, +n: U32) -> U32:
 # k units from the cell, holding a, to a neighbour holding b
 def move(w: World.World, +lx: U32, +y: U32, +lz: U32, +a: U32, +nx: U32, +ny: U32, +nz: U32, +b: U32, +k: U32) -> World.World:
   World.mark(World.mark_around(World.pour(World.pour(w, lx, y, lz, (a - k : U32)), nx, ny, nz, (b + k : U32)), lx, y, lz),
-    nx, nz, U32.shln(1, U32.to_nat(ny)))
+    nx, nz, Util.bit(ny))
 
 def move_if(some: Bool, w: World.World, +lx: U32, +y: U32, +lz: U32, +a: U32, +nx: U32, +ny: U32, +nz: U32, +b: U32, +k: U32) -> World.World:
   match some:

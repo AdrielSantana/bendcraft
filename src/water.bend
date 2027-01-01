@@ -1,6 +1,7 @@
 import Base
 import ./sky.bend as Sky
 import ./util.bend as Util
+import ./clouds.bend as Clouds
 
 # Array indices wrap at 2^18 words: only 14 column-address bits matter.
 # Bits 27..31 are looks the flags word has no room for, put there by the
@@ -20,6 +21,9 @@ def lattice(base: U32, x: U32, z: U32) -> U32:
 # cannot stand in for the whole ray's distance when computing fog.
 type Trace is Data:
   Trace{entry: F32, depth: F32}
+
+# the trace of a ray that has met no water
+def no_water() -> Trace: Trace{0.0, 0.0}
 
 # A cell holding a units has its surface a / 255 up its height: the DDA
 # (Render.dda) clips the ray's wet segment in such a cell to the part
@@ -106,12 +110,9 @@ def ripples_on(fl: U32) -> Bool: Util.on(fl, 1048576)
 def noise_at(base: U32, x: U32, z: U32) -> F32:
   (U32.to_f32((Sky.star_hash(lattice(base, x, z), 47) % 256 : U32)) / 255.0 : F32)
 
-type Slope is Data:
-  Slope{x: F32, z: F32}
-
-# Differentiate one smooth value-noise cell analytically: four hashes,
-# with no finite-difference resampling or extra world reads.
-def slope(+base: U32, +x: F32, +z: F32) -> Slope:
+# A smooth value noise and its slope, one cell differentiated analytically:
+# four hashes, with no finite-difference resampling or extra world reads.
+def slope(+base: U32, +x: F32, +z: F32) -> Clouds.Slope:
   +ix = Util.f2u(x)
   +iz = Util.f2u(z)
   +fx = (x - U32.to_f32(ix) : F32)
@@ -122,21 +123,9 @@ def slope(+base: U32, +x: F32, +z: F32) -> Slope:
   +b = noise_at(base, (ix + 1 : U32), iz)
   +c = noise_at(base, ix, (iz + 1 : U32))
   +d = noise_at(base, (ix + 1 : U32), (iz + 1 : U32))
-  Slope{(6.0 * fx * (1.0 - fx) * ((b - a) * (1.0 - v) + (d - c) * v) : F32),
-        (6.0 * fz * (1.0 - fz) * ((c - a) * (1.0 - u) + (d - b) * u) : F32)}
-
-# the smooth value noise the slope above is the gradient of, at a point:
-# the same four hashes
-def value(+base: U32, +x: F32, +z: F32) -> F32:
-  +ix = Util.f2u(x)
-  +iz = Util.f2u(z)
-  +u = Util.smooth((x - U32.to_f32(ix) : F32))
-  +v = Util.smooth((z - U32.to_f32(iz) : F32))
-  +a = noise_at(base, ix, iz)
-  +b = noise_at(base, (ix + 1 : U32), iz)
-  +c = noise_at(base, ix, (iz + 1 : U32))
-  +d = noise_at(base, (ix + 1 : U32), (iz + 1 : U32))
-  ((a * (1.0 - u) + b * u) * (1.0 - v) + (c * (1.0 - u) + d * u) * v : F32)
+  Clouds.Slope{Util.across(a, b, c, d, u, v),
+    (6.0 * fx * (1.0 - fx) * ((b - a) * (1.0 - v) + (d - c) * v) : F32),
+    (6.0 * fz * (1.0 - fz) * ((c - a) * (1.0 - u) + (d - b) * u) : F32)}
 
 # a ridge where the noise crosses its middle: the bright thread of a caustic
 def thread(n: F32) -> F32:
@@ -163,8 +152,8 @@ def caustic(+base: U32, +ck: U32, +x: F32, +z: F32, +drop: F32, +dy: F32, sun_y:
   +angle = (U32.to_f32(phase(ck)) * (6.2831853 / 8192.0) : F32)
   +sx = (0.8 * F32.sin(angle) : F32)
   +sz = (0.8 * F32.cos(angle) : F32)
-  +a = thread(value((base * 2 : U32), (x * 2.0 + 512.0 + sx : F32), (z * 2.0 + 512.0 + sz : F32)))
-  +b = thread(value((base * 3 : U32), (x * 3.0 + 768.0 - sz : F32), (z * 3.0 + 768.0 - sx : F32)))
+  +a = thread(Clouds.value(slope((base * 2 : U32), (x * 2.0 + 512.0 + sx : F32), (z * 2.0 + 512.0 + sz : F32))))
+  +b = thread(Clouds.value(slope((base * 3 : U32), (x * 3.0 + 768.0 - sz : F32), (z * 3.0 + 768.0 - sx : F32))))
   +fade = (Sky.daylight(sun_y) * (1.0 - F32.clamp((drop / 6.0 : F32), 0.0, 1.0))
     * F32.clamp((0.0 - dy * 8.0 : F32), 0.0, 1.0) * F32.clamp((thick / 0.9 : F32), 0.0, 1.0) : F32)
   +t = (a * b : F32)
@@ -193,8 +182,8 @@ def lifted(+rx: F32, ry: F32, +rz: F32, cosine: F32) -> Reflection:
   +k = (1.0 / F32.sqrt((rx * rx + y * y + rz * rz : F32)) : F32)
   Reflection{(rx * k : F32), (y * k : F32), (rz * k : F32), F32.max(cosine, 0.0001)}
 
-def tilted(+dx: F32, +dy: F32, +dz: F32, +strength: F32, s: Slope) -> Reflection:
-  Slope{gx, gz} = s
+def tilted(+dx: F32, +dy: F32, +dz: F32, +strength: F32, s: Clouds.Slope) -> Reflection:
+  Clouds.Slope{h, gx, gz} = s
   +nx = (0.0 - strength * gx : F32)
   +nz = (0.0 - strength * gz : F32)
   +inv = (1.0 / F32.sqrt((nx * nx + 1.0 + nz * nz : F32)) : F32)
@@ -202,10 +191,10 @@ def tilted(+dx: F32, +dy: F32, +dz: F32, +strength: F32, s: Slope) -> Reflection
   lifted((dx + 2.0 * cosine * nx * inv : F32), (dy + 2.0 * cosine * inv : F32),
     (dz + 2.0 * cosine * nz * inv : F32), cosine)
 
-def plus(a: Slope, b: Slope) -> Slope:
-  Slope{ax, az} = a
-  Slope{bx, bz} = b
-  Slope{(ax + bx : F32), (az + bz : F32)}
+def plus(a: Clouds.Slope, b: Clouds.Slope) -> Clouds.Slope:
+  Clouds.Slope{av, ax, az} = a
+  Clouds.Slope{bv, bx, bz} = b
+  Clouds.Slope{(av + bv : F32), (ax + bx : F32), (az + bz : F32)}
 
 # The rain's rings on still water at (x, z): in every half of a block a
 # drop falls once in 0.8 seconds, in as many of them as it rains, at a
@@ -214,7 +203,7 @@ def plus(a: Slope, b: Slope) -> Slope:
 # elsewhere. The halves sit on the ripples' world lattice scaled by two,
 # as the caustic's octaves do, and the drops of a half take turns by a
 # step of 97 through their 256.
-def rings(+base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32) -> Slope:
+def rings(+base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32) -> Clouds.Slope:
   +sx = (x * 2.0 + 512.0 : F32)
   +sz = (z * 2.0 + 512.0 : F32)
   +h = Sky.star_hash(lattice((base * 2 : U32), Util.f2u(sx), Util.f2u(sz)), 71)
@@ -226,11 +215,11 @@ def rings(+base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32) -> Slope:
   +d = F32.max(F32.sqrt((ex * ex + ez * ez : F32)), 0.001)
   +s = F32.clamp(((d - 0.17 * age) * 33.333332 : F32), (0.0 - 1.0 : F32), 1.0)
   +k = Bool.pick(F32, falls, (12.0 * (1.0 - age) * s * (1.0 - s * s) / d : F32), 0.0)
-  Slope{(k * ex : F32), (k * ez : F32)}
+  Clouds.Slope{0.0, (k * ex : F32), (k * ez : F32)}
 
 # the surface's slope at (x, z): the ripples, drifting with their clock,
 # and the rain's rings as hard as it rains
-def waves(+base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32) -> Slope:
+def waves(+base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32) -> Clouds.Slope:
   +angle = (U32.to_f32(phase(ck)) * (6.2831853 / 8192.0) : F32)
   plus(slope(base, (x + 256.0 + 0.8 * F32.sin(angle) : F32), (z + 256.0 + 0.8 * F32.cos(angle) : F32)),
     rings(base, ck, rain, x, z))
@@ -257,8 +246,8 @@ def reflected(on: Bool, +base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32, dist
 type Underside is Data:
   Underside{tx: F32, ty: F32, tz: F32, out: F32, rx: F32, ry: F32, rz: F32}
 
-def bent(+dx: F32, +dy: F32, +dz: F32, +strength: F32, s: Slope) -> Underside:
-  Slope{gx, gz} = s
+def bent(+dx: F32, +dy: F32, +dz: F32, +strength: F32, s: Clouds.Slope) -> Underside:
+  Clouds.Slope{h, gx, gz} = s
   +nx = (0.0 - strength * gx : F32)
   +nz = (0.0 - strength * gz : F32)
   +inv = (1.0 / F32.sqrt((nx * nx + 1.0 + nz * nz : F32)) : F32)
@@ -272,7 +261,7 @@ def bent(+dx: F32, +dy: F32, +dz: F32, +strength: F32, s: Slope) -> Underside:
 def refracted(on: Bool, +base: U32, +ck: U32, +rain: F32, +x: F32, +z: F32, distance: F32,
               +dx: F32, +dy: F32, +dz: F32) -> Underside:
   match on:
-    case False{}: bent(dx, dy, dz, 0.0, Slope{0.0, 0.0})
+    case False{}: bent(dx, dy, dz, 0.0, Clouds.Slope{0.0, 0.0, 0.0})
     case True{}: bent(dx, dy, dz, (0.08 * calm(distance) : F32), waves(base, ck, rain, x, z))
 
 # About 2% reflection head-on, a mirror at grazing angles, as Schlick's

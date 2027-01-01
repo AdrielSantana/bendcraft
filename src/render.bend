@@ -34,7 +34,7 @@ def vnoise(+u: F32, +v: F32) -> F32:
   +b = h01((i + 1 : U32), j)
   +c = h01(i, (j + 1 : U32))
   +d = h01((i + 1 : U32), (j + 1 : U32))
-  ((a * (1.0 - fu) + b * fu) * (1.0 - fv) + (c * (1.0 - fu) + d * fu) * fv : F32)
+  Util.across(a, b, c, d, fu, fv)
 
 # ---------- DDA over the array ----------
 
@@ -81,7 +81,7 @@ def hole(+axis: F32, +a: F32, +b: F32, +open: U32) -> Bool:
 
 # where in its cell a ray of rate d along an axis is at t, m to the next side
 def along(+d: F32, +m: F32, +t: F32) -> F32:
-  +a = F32.max(Util.absf(d), 0.00001)
+  +a = Util.pace(d)
   Bool.pick(F32, (d > 0.0 : F32), (1.0 - (m - t) * a : F32), ((m - t) * a : F32))
 
 # The wind sways the leaves: a leaf block's texels slide along the wind,
@@ -144,6 +144,10 @@ type Column is Data:
 
 def inf() -> F32: 1000000000.0
 
+# a column whose cell here is water whole, or not at all
+def whole(solid: U32, water: U32, leaf: U32) -> Column:
+  Column{solid, water, leaf, (0.0 - inf() : F32), inf()}
+
 # The plane of a partial cell is `frac` above the cell's floor, which a
 # descending ray meets at my, and 1 - frac under its top, which a rising
 # one meets at my; ey is the distance a unit of height costs. A level
@@ -161,7 +165,7 @@ def plane_fin(solid: U32, water: U32, leaf: U32, +y: U32, +up: Bool, +my: F32, +
 def plane_if(part: Bool, w: Array<U32>, solid: U32, water: U32, leaf: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32) -> Array<U32> & Column:
   match part:
     case False{}:
-      (w, Column{solid, water, leaf, (0.0 - inf() : F32), inf()})
+      (w, whole(solid, water, leaf))
     case True{}:
       +y = U32.from_nat(U32.log2(m))
       plane_fin(solid, water, leaf, y, up, my, ey, Array.get(U32, w, (slot + 6 + y / 4 : U32)))
@@ -174,7 +178,7 @@ def water_fin(partial: Bool, solid: U32, leaf: U32, +slot: U32, +m: U32, +up: Bo
   match partial:
     case False{}:
       (w, water) = r
-      (w, Column{solid, water, leaf, (0.0 - inf() : F32), inf()})
+      (w, whole(solid, water, leaf))
     case True{}:
       (w, water) = r
       partial_fin(solid, water, leaf, slot, m, up, my, ey, Array.get(U32, w, (slot + 15 : U32)))
@@ -183,7 +187,7 @@ def leaf_fin(water: Bool, partial: Bool, solid: U32, +slot: U32, +m: U32, +up: B
   match water:
     case False{}:
       (w, leaf) = r
-      (w, Column{solid, 0, leaf, (0.0 - inf() : F32), inf()})
+      (w, whole(solid, 0, leaf))
     case True{}:
       (w, leaf) = r
       water_fin(partial, solid, leaf, slot, m, up, my, ey, Array.get(U32, w, (slot + 5 : U32)))
@@ -282,18 +286,17 @@ def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32
   +vx = F32.floor(px)
   +vy = F32.floor(F32.max(py, 0.0))
   +vz = F32.floor(pz)
-  +up = (dy > 0.0 : F32)
-  +ax = F32.max(Util.absf(dx), 0.00001)
-  +ay = F32.max(Util.absf(dy), 0.00001)
-  +az = F32.max(Util.absf(dz), 0.00001)
-  +my = (t0 + Bool.pick(F32, up, (vy + 1.0 - py : F32), (py - vy : F32)) / ay : F32)
+  +ax = Util.pace(dx)
+  +ay = Util.pace(dy)
+  +az = Util.pace(dz)
+  +my = (t0 + Util.to_side(dy, py, vy) / ay : F32)
   +in = inside(128.0, vx, vz)
-  +m = Bool.pick(U32, in, U32.shln(1, U32.to_nat(Util.f2u(vy))), 0)
+  +m = Bool.pick(U32, in, Util.bit(Util.f2u(vy)), 0)
   +q = place(in, (dx > 0.0 : F32), (dz > 0.0 : F32), base, Util.f2u(vx), Util.f2u(vz))
   dda(~water, ~partial, fuel, True{}, go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), dx, dy, dz, (1.0 / ax : F32), (1.0 / ay : F32), (1.0 / az : F32), Util.on(fl, 4096), wind, q,
-    (t0 + Bool.pick(F32, (dx > 0.0 : F32), (vx + 1.0 - px : F32), (px - vx : F32)) / ax : F32), my,
-    (t0 + Bool.pick(F32, (dz > 0.0 : F32), (vz + 1.0 - pz : F32), (pz - vz : F32)) / az : F32), m, 2, 0, t0, (0.0 - 1.0 : F32), 0.0, Water.Trace{0.0, 0.0},
-    column_words(~water, ~partial, w, slot_of(q), m, up, my, (1.0 / ay : F32)))
+    (t0 + Util.to_side(dx, px, vx) / ax : F32), my,
+    (t0 + Util.to_side(dz, pz, vz) / az : F32), m, 2, 0, t0, (0.0 - 1.0 : F32), 0.0, Water.no_water(),
+    column_words(~water, ~partial, w, slot_of(q), m, (dy > 0.0 : F32), my, (1.0 / ay : F32)))
 
 # ---------- the hit's look: sun, texture, ambient occlusion, fog ----------
 # The hit point is o + d t, on a face of the voxel V; the cell before the
@@ -401,7 +404,7 @@ def glance(fuel: Nat, +qx: U32, +qz: U32, +ex: F32, +ez: F32, +oy: F32, +dx: F32
       (w, l) = r
       Glance{+bits, +leaf} = l
       +ux = (mx < mz : F32)
-      +top = U32.shln(1, U32.to_nat(U32.min(F32.to_u32((oy + dy * F32.min(mx, mz) : F32)), end)))
+      +top = Util.bit(U32.min(F32.to_u32((oy + dy * F32.min(mx, mz) : F32)), end))
       +run = (bits .&. (top * 2 - low) : U32)
       +hard = ((run .&. U32.not(leaf)) > 0 : U32)
       +closed = shut || hard || shut_by((run > 0 : U32) && Bool.not(hard || shut), run, q, mx, mz, ex, ez, oy, dx, dy, dz, open, wind)
@@ -414,12 +417,12 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
                +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32) -> Array<U32> & Bool:
   +vx = F32.floor(ox)
   +vz = F32.floor(oz)
-  +ex = (1.0 / F32.max(Util.absf(dx), 0.00001) : F32)
-  +ez = (1.0 / F32.max(Util.absf(dz), 0.00001) : F32)
+  +ex = (1.0 / Util.pace(dx) : F32)
+  +ez = (1.0 / Util.pace(dz) : F32)
   +q = place(inside(128.0, vx, vz), (dx > 0.0 : F32), (dz > 0.0 : F32), base, Util.f2u(vx), Util.f2u(vz))
   glance(columns(n, dx, dy, dz), go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), ex, ez, oy, dx, dy, dz, open, wind, q,
-         (Bool.pick(F32, (dx > 0.0 : F32), (vx + 1.0 - ox : F32), (ox - vx : F32)) * ex : F32),
-         (Bool.pick(F32, (dz > 0.0 : F32), (vz + 1.0 - oz : F32), (oz - vz : F32)) * ez : F32), U32.shln(1, U32.to_nat(Util.f2u(oy))), Util.f2u((oy + n : F32)), False{},
+         (Util.to_side(dx, ox, vx) * ex : F32),
+         (Util.to_side(dz, oz, vz) * ez : F32), Util.bit(Util.f2u(oy)), Util.f2u((oy + n : F32)), False{},
          looked(q, open, w))
 
 # ---------- the far walk: the columns beyond the window ----------
@@ -447,15 +450,18 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
 # runs along an axis, the float's step over a column being larger than
 # the ray's. The hit: 1 an x side, 2 a top or an underside, 3 a z side,
 # 0 nothing; with it the column's word.
-type Far is Data:
-  Far{hit: U32, word: U32, t: F32, water: Water.Trace}
+
+# what a walk met, in the window or over the far map (distant): the hit's
+# face as the hit word has it, the far column's word, the distance
+type Met is Data:
+  Met{distant: Bool, word: U32, hit: U32, t: F32, water: Water.Trace}
 
 def far_read(w: Array<U32>, +cx: F32, +cz: F32) -> Array<U32> & U32:
   Array.get(U32, w, World.far_at(Util.f2u(cx), Util.f2u(cz)))
 
-def far_end(+hit: U32, +word: U32, t: F32, tr: Water.Trace, r: Array<U32> & U32) -> Array<U32> & Far:
+def far_end(+hit: U32, +word: U32, t: F32, tr: Water.Trace, r: Array<U32> & U32) -> Array<U32> & Met:
   (w, x) = r
-  (w, Far{hit, word, t, tr})
+  (w, Met{True{}, word, hit, t, tr})
 
 # the column a skip lands in along the axis it did not cross: the
 # ray's, kept inside the cell it crossed, the float's error aside
@@ -466,7 +472,7 @@ def clamp4(+k: F32, +p: F32) -> F32:
 # the column's and the cell's far planes along x and z (ix, iz the
 # inverse steps, px1, pz1 one where the step is positive)
 def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32, +iz: F32, +px1: F32, +pz1: F32,
-        +oy: F32, +dy: F32, +iy: F32, +end: F32, +t: F32, +on: Bool, +tr: Water.Trace, +ax: U32, +hit: U32, +hw: U32, +cx: F32, +cz: F32, r: Array<U32> & U32) -> Array<U32> & Far:
+        +oy: F32, +dy: F32, +iy: F32, +end: F32, +t: F32, +on: Bool, +tr: Water.Trace, +ax: U32, +hit: U32, +hw: U32, +cx: F32, +cz: F32, r: Array<U32> & U32) -> Array<U32> & Met:
   match fuel:
     case 0n:
       far_end(hit, hw, t, tr, r)
@@ -510,11 +516,11 @@ def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32,
 # where a ray leaves the window's columns by a side: a walk in the window
 # goes on over the far map from there, since past it the window holds
 # nothing, and a block near the side would lose what lies beyond it
+def side_exit(+o: F32, +d: F32) -> F32:
+  (Bool.pick(F32, (d > 0.0 : F32), (128.0 - o : F32), (0.0 - o : F32)) / Util.rate(d) : F32)
+
 def window_exit(+ox: F32, +oz: F32, +dx: F32, +dz: F32) -> F32:
-  +px = (dx > 0.0 : F32)
-  +pz = (dz > 0.0 : F32)
-  F32.min((Bool.pick(F32, px, (128.0 - ox : F32), (0.0 - ox : F32)) / Bool.pick(F32, px, F32.max(dx, 0.00001), F32.min(dx, (0.0 - 0.00001 : F32))) : F32),
-    (Bool.pick(F32, pz, (128.0 - oz : F32), (0.0 - oz : F32)) / Bool.pick(F32, pz, F32.max(dz, 0.00001), F32.min(dz, (0.0 - 0.00001 : F32))) : F32))
+  F32.min(side_exit(ox, dx), side_exit(oz, dz))
 
 # how far along a ray lie the blocks it crosses, counted along the axes
 def reach_of(+blocks: F32, +dx: F32, +dy: F32, +dz: F32) -> F32:
@@ -529,7 +535,7 @@ def off_grid(+q: F32) -> F32:
 # last crossed, into a cell it did not test: the far walk may start
 # inside a block, and names the face it came in through by that plane
 # (2 y, 1 x, 3 z, as its hit word has it), a top where the ray came down onto it
-def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +end: F32, +on: Bool, tr: Water.Trace) -> Array<U32> & Far:
+def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +end: F32, +on: Bool, tr: Water.Trace) -> Array<U32> & Met:
   +t = (t0 + 0.001 : F32)
   +bx = Util.u2f((fw / 256 + 256 : U32))
   +bz = Util.u2f((fw % 256 + 256 : U32))
@@ -539,9 +545,9 @@ def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +d
   +cz = F32.floor((foz + dz * (t + 0.002) : F32))
   +px1 = Bool.pick(F32, (dx > 0.0 : F32), 1.0, 0.0)
   +pz1 = Bool.pick(F32, (dz > 0.0 : F32), 1.0, 0.0)
-  +ix = (1.0 / Bool.pick(F32, (dx > 0.0 : F32), F32.max(dx, 0.00001), F32.min(dx, (0.0 - 0.00001 : F32))) : F32)
-  +iz = (1.0 / Bool.pick(F32, (dz > 0.0 : F32), F32.max(dz, 0.00001), F32.min(dz, (0.0 - 0.00001 : F32))) : F32)
-  +iy = (1.0 / Bool.pick(F32, (dy > 0.0 : F32), F32.max(dy, 0.00001), F32.min(dy, (0.0 - 0.00001 : F32))) : F32)
+  +ix = (1.0 / Util.rate(dx) : F32)
+  +iz = (1.0 / Util.rate(dz) : F32)
+  +iy = (1.0 / Util.rate(dy) : F32)
   +last = F32.min(F32.min(end, ((Bool.pick(F32, (dy > 0.0 : F32), 32.0, 0.0) - oy) * iy : F32)),
     F32.min(((256.0 * px1 + bx - fox) * ix - 0.001 : F32), ((256.0 * pz1 + bz - foz) * iz - 0.001 : F32)))
   +ex = off_grid((fox + dx * t0 : F32))
@@ -603,7 +609,7 @@ def far_solid(+y: F32, +word: U32) -> Bool:
 
 def solid_word(+far: Bool, +y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +word) = r
-  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < 32.0 : F32) && Util.on(word, U32.shln(1, U32.to_nat(Util.f2u(y))))))
+  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < 32.0 : F32) && Util.on(word, Util.bit(Util.f2u(y)))))
 
 # a cell past the window's side is the far map's, for a block near it too
 def solid_in(distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & Bool:
@@ -625,24 +631,24 @@ def type_of(+distant: Bool, w: Array<U32>, +base: U32, +word: U32, +hx: F32, +hy
 # the glance surely reaches (reach_of 21); a face turned away from the sun
 # is in shadow without a walk, and with the shadow flag off every face is
 # lit
-def far_shadow(r: Array<U32> & Far) -> Array<U32> & Bool:
-  (w, fr) = r
-  Far{hit, word, t, tr} = fr
+def far_shadow(r: Array<U32> & Met) -> Array<U32> & Bool:
+  (w, m) = r
+  Met{distant, word, hit, t, tr} = m
   (w, (hit > 0 : U32))
 
-def shadow_past(past: Bool, shut: Bool, w: Array<U32>, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +t0: F32, +end: F32) -> Array<U32> & Bool:
+def shadow_past(past: Bool, shut: Bool, fuel: Nat, w: Array<U32>, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +t0: F32, +end: F32) -> Array<U32> & Bool:
   match past:
     case False{}:
       (w, shut)
     case True{}:
-      far_shadow(run_far(24n, w, fm, ox, oy, oz, lx, ly, lz, t0, end, False{}, Water.Trace{0.0, 0.0}))
+      far_shadow(run_far(fuel, w, fm, ox, oy, oz, lx, ly, lz, t0, end, False{}, Water.no_water()))
 
 # a glance that met nothing goes on over the far map where its reach lies
 # past the window's side, and a far block's starts there
 def shadow_fin(+distant: Bool, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & Bool) -> Array<U32> & Bool:
   (w, +shut) = r
   +t = reach_of(21.0, lx, ly, lz)
-  shadow_past(Bool.not(shut) && (distant || Bool.not(inside(128.0, (ox + lx * t : F32), (oz + lz * t : F32)))), shut, w, fm, ox, oy, oz, lx, ly, lz,
+  shadow_past(Bool.not(shut) && (distant || Bool.not(inside(128.0, (ox + lx * t : F32), (oz + lz * t : F32)))), shut, 24n, w, fm, ox, oy, oz, lx, ly, lz,
     Bool.pick(F32, distant, 0.0, window_exit(ox, oz, lx, lz)), t)
 
 def glance_near(distant: Bool, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32, +lx: F32, +ly: F32, +lz: F32, +open: U32, +wind: U32) -> Array<U32> & Bool:
@@ -694,7 +700,7 @@ def level_at(w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32>
   +yi = U32.min(Util.f2u(y), 31)
   level_fin(World.inside(x, y, z), yi, Array.get(U32, w, (World.light_at(World.col_at(base, Util.f2u(x), Util.f2u(z))) + yi / 8 : U32)))
 
-def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32,
+def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32,
            r: Array<U32> & U32) -> Array<U32> & U32:
   match n:
     case 0n:
@@ -705,8 +711,8 @@ def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F
       +j = (i + 1 : U32)
       +a = Bool.pick(F32, four, Util.u2f((j % 2 : U32)), su(j))
       +b = Bool.pick(F32, four, Util.u2f((j / 2 : U32)), sw(j))
-      levels(k, four, base, (acc + U32.shln(l, World.nib_shift(i)) : U32), j, ox, oy, oz, ux, uy, uz, ex, ey, ez,
-        level_at(w, base, (ox + a * ux + b * ex : F32), (oy + a * uy + b * ey : F32), (oz + a * uz + b * ez : F32)))
+      levels(k, four, base, (acc + U32.shln(l, World.nib_shift(i)) : U32), j, ox, oy, oz, ux, uz, ey, ez,
+        level_at(w, base, (ox + a * ux : F32), (oy + b * ey : F32), (oz + a * uz + b * ez : F32)))
 
 def vertex(+lc: U32, +ls: U32, +a: U32, +b: U32, +c: U32, +sa: Bool, +sb: Bool, +sc: Bool) -> F32:
   +corner = Bool.not(sc || (sa && sb))
@@ -719,29 +725,28 @@ def glow_fin(+lc: U32, +m8: U32, +fu: F32, +fw: F32, r: Array<U32> & U32) -> Arr
   +mp = vertex(lc, ls, 1, 2, 5, Util.on(m8, 2), Util.on(m8, 4), Util.on(m8, 32))
   +pm = vertex(lc, ls, 0, 3, 6, Util.on(m8, 1), Util.on(m8, 8), Util.on(m8, 64))
   +mm = vertex(lc, ls, 1, 3, 7, Util.on(m8, 2), Util.on(m8, 8), Util.on(m8, 128))
-  (w, Torch.glow(((mm * (1.0 - fu) + pm * fu) * (1.0 - fw) + (mp * (1.0 - fu) + pp * fu) * fw : F32)))
+  (w, Torch.glow(Util.across(mm, pm, mp, pp, fu, fw)))
 
 # a cell before the face at level 0 has none over 1 around it: no light
 def glow_lit(lit: Bool, w: Array<U32>, +base: U32, +lc: U32, +m8: U32, +fu: F32, +fw: F32,
-             +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32) -> Array<U32> & F32:
+             +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32) -> Array<U32> & F32:
   match lit:
     case False{}:
       (w, 0.0)
     case True{}:
-      glow_fin(lc, m8, fu, fw, levels(7n, False{}, base, 0, 0, ox, oy, oz, ux, uy, uz, ex, ey, ez, level_at(w, base, (ox + ux : F32), (oy + uy : F32), (oz + uz : F32))))
+      glow_fin(lc, m8, fu, fw, levels(7n, False{}, base, 0, 0, ox, oy, oz, ux, uz, ey, ez, level_at(w, base, (ox + ux : F32), oy, (oz + uz : F32))))
 
 def glow_read(+on: Bool, +base: U32, +m8: U32, +fu: F32, +fw: F32,
-              +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32, r: Array<U32> & U32) -> Array<U32> & F32:
+              +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +lc) = r
-  glow_lit(on && (lc > 0 : U32), w, base, lc, m8, fu, fw, ox, oy, oz, ux, uy, uz, ex, ey, ez)
+  glow_lit(on && (lc > 0 : U32), w, base, lc, m8, fu, fw, ox, oy, oz, ux, uz, ey, ez)
 
 # The same light at a point, the meadow's blades or the water's top: its
 # cell's level says whether to read the four cells whose centres are
 # around it, blended as the face's vertices are.
 def quad_fin(+fx: F32, +fz: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +ls) = r
-  (w, Torch.glow(((Util.u2f(World.nib_get(ls, 0)) * (1.0 - fx) + Util.u2f(World.nib_get(ls, 1)) * fx) * (1.0 - fz)
-    + (Util.u2f(World.nib_get(ls, 2)) * (1.0 - fx) + Util.u2f(World.nib_get(ls, 3)) * fx) * fz : F32)))
+  (w, Torch.glow(Util.across(Util.u2f(World.nib_get(ls, 0)), Util.u2f(World.nib_get(ls, 1)), Util.u2f(World.nib_get(ls, 2)), Util.u2f(World.nib_get(ls, 3)), fx, fz)))
 
 def glow_quad(lit: Bool, w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & F32:
   match lit:
@@ -750,7 +755,7 @@ def glow_quad(lit: Bool, w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -
     case True{}:
       +bx = F32.floor((x - 0.5 : F32))
       +bz = F32.floor((z - 0.5 : F32))
-      quad_fin((x - 0.5 - bx : F32), (z - 0.5 - bz : F32), levels(3n, True{}, base, 0, 0, bx, y, bz, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, level_at(w, base, bx, y, bz)))
+      quad_fin((x - 0.5 - bx : F32), (z - 0.5 - bz : F32), levels(3n, True{}, base, 0, 0, bx, y, bz, 1.0, 0.0, 0.0, 1.0, level_at(w, base, bx, y, bz)))
 
 def glow_gate(+base: U32, +x: F32, +y: F32, +z: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, +l) = r
@@ -770,46 +775,46 @@ def lit_fin(held: Bool, +v: U32, +col: U32, +f: F32, +a: F32, +tint: Sky.Tint, +
   (w, Util.mix(Torch.lit(held || (g > 0.0 : F32), col, a, tint, (ao * F32.max(lamp, (g * unit : F32)) : F32)), v, f))
 
 def ao_fin(held: Bool, +v: U32, +col: U32, +f: F32, +sun: F32, +tint: Sky.Tint, +lamp: F32, +unit: F32, +base: U32, +m: U32, +fu: F32, +fw: F32,
-           +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32, r: Array<U32> & Bool) -> Array<U32> & U32:
+           +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32, r: Array<U32> & Bool) -> Array<U32> & U32:
   (w, s) = r
   +m8 = Bool.pick(U32, s, (m .|. 128 : U32), m)
   +pp = vao(Util.on(m8, 1), Util.on(m8, 4), Util.on(m8, 16))
   +mp = vao(Util.on(m8, 2), Util.on(m8, 4), Util.on(m8, 32))
   +pm = vao(Util.on(m8, 1), Util.on(m8, 8), Util.on(m8, 64))
   +mm = vao(Util.on(m8, 2), Util.on(m8, 8), Util.on(m8, 128))
-  +ao = ((mm * (1.0 - fu) + pm * fu) * (1.0 - fw) + (mp * (1.0 - fu) + pp * fu) * fw : F32)
+  +ao = Util.across(mm, pm, mp, pp, fu, fw)
   lit_fin(held, v, col, f, (ao * sun : F32), tint, ao, lamp, unit,
-    glow_read(Torch.lights(base), base, m8, fu, fw, ox, oy, oz, ux, uy, uz, ex, ey, ez, level_at(w, base, ox, oy, oz)))
+    glow_read(Torch.lights(base), base, m8, fu, fw, ox, oy, oz, ux, uz, ey, ez, level_at(w, base, ox, oy, oz)))
 
 def ao(n: Nat, +distant: Bool, +v: U32, +col: U32, +f: F32, +sun: F32, +tint: Sky.Tint, +lamp: F32, +unit: F32, +base: U32, +fm: U32, +m: U32, +bit: U32, +i: U32,
-       +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32, +fu: F32, +fw: F32,
+       +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32, +fu: F32, +fw: F32,
        r: Array<U32> & Bool) -> Array<U32> & U32:
   match n:
     case 0n:
-      ao_fin(Torch.held(base), v, col, f, sun, tint, lamp, unit, base, m, fu, fw, ox, oy, oz, ux, uy, uz, ex, ey, ez, r)
+      ao_fin(Torch.held(base), v, col, f, sun, tint, lamp, unit, base, m, fu, fw, ox, oy, oz, ux, uz, ey, ez, r)
     case 1n+k:
       (w, s) = r
       +j = (i + 1 : U32)
       +sj = su(j)
       +wj = sw(j)
-      ao(k, distant, v, col, f, sun, tint, lamp, unit, base, fm, Bool.pick(U32, s, (m .|. bit : U32), m), (bit * 2 : U32), j, ox, oy, oz, ux, uy, uz, ex, ey, ez, fu, fw,
-         solid_in(distant, w, base, fm, (ox + sj * ux + wj * ex : F32), (oy + sj * uy + wj * ey : F32), (oz + sj * uz + wj * ez : F32)))
+      ao(k, distant, v, col, f, sun, tint, lamp, unit, base, fm, Bool.pick(U32, s, (m .|. bit : U32), m), (bit * 2 : U32), j, ox, oy, oz, ux, uz, ey, ez, fu, fw,
+         solid_in(distant, w, base, fm, (ox + sj * ux : F32), (oy + wj * ey : F32), (oz + sj * uz + wj * ez : F32)))
 
 # after the sun: the first neighbour read, or none with the occlusion off;
 # the sun the face takes and the light's colour from it (hue, bit 17)
 def after_sun(+distant: Bool, +v: U32, +col: U32, +f: F32, +base: U32, +fm: U32, +ox: F32, +oy: F32, +oz: F32,
-              +ux: F32, +uy: F32, +uz: F32, +ex: F32, +ey: F32, +ez: F32, +fu: F32, +fw: F32,
+              +ux: F32, +uz: F32, +ey: F32, +ez: F32, +fu: F32, +fw: F32,
               +hue: Bool, +ndl: F32, +ly: F32, +lamp: F32, +unit: F32, aon: Bool, r: Array<U32> & F32) -> Array<U32> & U32:
   match aon:
     case True{}:
       (w, lit) = r
       +sun = Sky.sunned(hue, lit, ndl)
-      ao(7n, distant, v, col, f, sun, Sky.light(hue, sun, ly), lamp, unit, base, fm, 0, 1, 0, ox, oy, oz, ux, uy, uz, ex, ey, ez, fu, fw,
-         solid_in(distant, w, base, fm, (ox + ux : F32), (oy + uy : F32), (oz + uz : F32)))
+      ao(7n, distant, v, col, f, sun, Sky.light(hue, sun, ly), lamp, unit, base, fm, 0, 1, 0, ox, oy, oz, ux, uz, ey, ez, fu, fw,
+         solid_in(distant, w, base, fm, (ox + ux : F32), oy, (oz + uz : F32)))
     case False{}:
       (w, lit) = r
       +sun = Sky.sunned(hue, lit, ndl)
-      ao_fin(Torch.held(base), v, col, f, sun, Sky.light(hue, sun, ly), lamp, unit, base, 0, fu, fw, ox, oy, oz, ux, uy, uz, ex, ey, ez, (w, False{}))
+      ao_fin(Torch.held(base), v, col, f, sun, Sky.light(hue, sun, ly), lamp, unit, base, 0, fu, fw, ox, oy, oz, ux, uz, ey, ez, (w, False{}))
 
 def tex_if(on: Bool, +u: F32, +wf: F32) -> F32:
   match on:
@@ -888,12 +893,11 @@ def air_of(+spot: U32, +oy: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F3
 
 def rim_met(+base: U32, +fw: U32, +ck: Clouds.Now, +fl: U32, +eye: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +v: U32,
             +lx: F32, +ly: F32, +lz: F32, +c: U32, +t1: F32, +spot: U32, +reach: F32, r: Array<U32> & Grass.Meadow) -> Array<U32> & U32:
-  (w, lw) = r
-  Grass.Meadow{+tr, +n, +lit, +s, +head, +heart, +t, +hue, +low} = lw
+  (w, +lw) = r
+  Grass.Meadow{tr, n, lit, s, head, heart, t, hue, low} = lw
   +at = ((t + 0.001 * t1) / (n + 0.001) : F32)
   air_of(spot, oy, dx, dy, dz, lx, ly, lz, tr, reach, at,
-    rim_seen((tr < 0.999 : F32) || (low > 0.0 : F32), base, fw, ck, fl, eye, ox, oy, oz, dx, dy, dz, v, lx, ly, lz, c, at,
-      Grass.Meadow{tr, n, lit, s, head, heart, t, hue, low}, w))
+    rim_seen((tr < 0.999 : F32) || (low > 0.0 : F32), base, fw, ck, fl, eye, ox, oy, oz, dx, dy, dz, v, lx, ly, lz, c, at, lw, w))
 
 # the meadow over what the ray met (where on)
 def rimmed(on: Bool, +base: U32, +fw: U32, +ck: Clouds.Now, +fl: U32, +eye: F32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
@@ -922,7 +926,7 @@ def glance_lit(lit: Bool, +top: Bool, +fm: U32, +x: F32, +z: F32, +t: F32, +c: U
 def glance_typed(+distant: Bool, +sky: U32, +fl: U32, +fm: U32, +hy: U32, +side: Bool, +yf: F32, +u: F32, +wf: F32, +x: F32, +z: F32, +t: F32,
                  +tone: F32, +sun: F32, +tint: Sky.Tint, +g: F32, +unit: F32, +f: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, +word) = r
-  +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_get(word, hy))
+  +what = World.type_in(distant, word, hy)
   (w, Util.mix(glance_lit((g > 0.0 : F32), Util.on(fl, 2048) && U32.is_eq(what, 0) && Bool.not(side), fm, x, z, t, blockcol(what, side, yf), tone, sun,
     tex_if(Util.on(fl, 4), u, wf), tint, (g * unit : F32)), sky, f))
 
@@ -965,16 +969,6 @@ def glance_look(got: Bool, +distant: Bool, +word: U32, +sky: U32, +fl: U32, +bas
     case True{}:
       glance_face(distant, word, sky, fl, base, fm, dx, dy, dz, far, eye, lx, ly, lz, t, w, face((c - 1 : U32), ox, oy, oz, dx, dy, dz, t))
 
-# what a walk met, in the window or over the far map (distant): the hit's
-# face as the hit word has it, the far column's word, the distance
-type Met is Data:
-  Met{distant: Bool, word: U32, hit: U32, t: F32, water: Water.Trace}
-
-def far_met(r: Array<U32> & Far) -> Array<U32> & Met:
-  (w, fr) = r
-  Far{hit, word, t, tr} = fr
-  (w, Met{True{}, word, hit, t, tr})
-
 # The mirror's ray: the eye's own seen in the water, from the eye's image
 # o under it, walked from the surface on, far along it, so its distances
 # are the eye's and the meadow, the fog and a pixel's width read them as
@@ -983,9 +977,9 @@ def far_met(r: Array<U32> & Far) -> Array<U32> & Met:
 def glance_past(past: Bool, +fm: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +far: F32, +t0: F32, +c: U32, +t: F32, w: Array<U32>) -> Array<U32> & Met:
   match past:
     case False{}:
-      (w, Met{False{}, 0, c, t, Water.Trace{0.0, 0.0}})
+      (w, Met{False{}, 0, c, t, Water.no_water()})
     case True{}:
-      far_met(run_far(32n, w, fm, ox, oy, oz, dx, dy, dz, t0, (far + reach_of(28.0, dx, dy, dz) : F32), False{}, Water.Trace{0.0, 0.0}))
+      run_far(32n, w, fm, ox, oy, oz, dx, dy, dz, t0, (far + reach_of(28.0, dx, dy, dz) : F32), False{}, Water.no_water())
 
 def mirror_met(+torch: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: Clouds.Now,
                +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
@@ -1015,7 +1009,7 @@ def mirror_near(distant: Bool, w: Array<U32>, +base: U32, +fl: U32, +ck: Clouds.
     case False{}:
       walk_from(~False{}, ~False{}, 32n, w, base, fl, wind_of(fl, ck), px, py, pz, rx, ry, rz, far)
     case True{}:
-      (w, Ray{0, far, (0.0 - 1.0 : F32), 0.0, Water.Trace{0.0, 0.0}})
+      (w, Ray{0, far, (0.0 - 1.0 : F32), 0.0, Water.no_water()})
 
 def mirror_walk(+distant: Bool, +sky: U32, +fl: U32, +base: U32, +fm: U32, +ck: Clouds.Now, +px: F32, +py: F32, +pz: F32,
                 +rx: F32, +ry: F32, +rz: F32, +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, w: Array<U32>) -> Array<U32> & U32:
@@ -1041,10 +1035,10 @@ def mirror_world(world: Bool, +distant: Bool, +fm: U32, +ck: Clouds.Now, +fl: U3
 
 # the sky behind the mirror at p, along its ray m
 def behind(world: Bool, +distant: Bool, +fm: U32, +ck: Clouds.Now, +fl: U32, +base: U32, +px: F32, +py: F32, +pz: F32,
-           +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, m: Water.Reflection, r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
-  Water.Reflection{+rx, +ry, +rz, +cosine} = m
+           +far: F32, +eye: F32, +lx: F32, +ly: F32, +lz: F32, +m: Water.Reflection, r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
+  Water.Reflection{rx, ry, rz, cosine} = m
   (w, bottom) = r
-  mirror_world(world, distant, fm, ck, fl, base, px, py, pz, far, eye, lx, ly, lz, Water.Reflection{rx, ry, rz, cosine}, bottom,
+  mirror_world(world, distant, fm, ck, fl, base, px, py, pz, far, eye, lx, ly, lz, m, bottom,
     Clouds.mirrored(w, fl, fm, ck, px, py, pz, rx, ry, rz, lx, ly, lz))
 
 # the water's top at p under the rain, whose rings reach it only where no
@@ -1122,12 +1116,12 @@ def typed(+distant: Bool, +v: U32, +fl: U32, +base: U32, +fm: U32, +ck: Clouds.N
           r: Array<U32> & U32) -> Array<U32> & U32:
   (w, +word) = r
   +sg = Sky.side(Sky.moon_on(fl), ly)
-  +what = Bool.pick(U32, distant, World.far_type(word, hy), World.nib_get(word, hy))
+  +what = World.type_in(distant, word, hy)
   +col = meadow_top(Util.on(fl, 2048) && U32.is_eq(what, 0) && Bool.not(side), fm, sx, sz, t, blockcol(what, side, yf), tone, tex_if(Util.on(fl, 4), u, wf))
   +wet = Wet.wetness(Util.on(fl, 1024), ck)
   soak(Util.on(fl, 1024), distant, wet, base, fm, ck, cx, cy, cz,
     Bool.not(side) && ((what < 4 : U32) || U32.is_eq(what, 6)) && facing_up(m), u, wf, t, oy, m, v, f, fl, lx, ly, lz,
-    after_sun(distant, v, col, f, base, fm, cx, cy, cz, ux, 0.0, uz, 0.0, ey, ez, fu, fw,
+    after_sun(distant, v, col, f, base, fm, cx, cy, cz, ux, uz, ey, ez, fu, fw,
               Util.on(fl, 131072), ndl, ly, lamp, unit, Util.on(fl, 2),
               Clouds.shade(Util.on(fl, 256), fm, ck, sx, sy, sz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), shadow_if(Util.on(fl, 1), (ndl > 0.0 : F32), distant, w, base, fm, sx, sy, sz, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), sun_gaps(fl), wind_of(fl, ck)))))
 
@@ -1151,14 +1145,6 @@ def shade_face(+distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: Clouds.
           Bool.pick(F32, Bool.not(ax) && Bool.not(ay), (0.0 - dz : F32), dz), Util.absf(da)},
         type_of(distant, w, base, word, hx, hy, hz))
 
-def shade_go(sky: Bool, +distant: Bool, +word: U32, w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +v: U32, +ox: F32, +oy: F32, +oz: F32,
-             +dx: F32, +dy: F32, +dz: F32, +c: U32, +t: F32, +fl: U32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
-  match sky:
-    case True{}:
-      Clouds.above(w, fl, fw, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz)
-    case False{}:
-      shade_face(distant, w, base, fw, ck, word, v, oy, t, fl, dx, dy, dz, lx, ly, lz, face((c - 1 : U32), ox, oy, oz, dx, dy, dz, t))
-
 # the sides the ray crosses from p to where it is a hair before t, and
 # the one at t: the steps of its walk there
 def sides(+p: F32, +d: F32, +t: F32) -> U32:
@@ -1166,20 +1152,6 @@ def sides(+p: F32, +d: F32, +t: F32) -> U32:
 
 def steps_to(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
   (1 + sides(ox, dx, t) + sides(oy, dy, t) + sides(oz, dz, t) : U32)
-
-# the profile's pixels: the steps to the hit (flag 32), or 1 on a hit (64)
-def shade_mode(steps: Bool, hits: Bool, sky: Bool, +distant: Bool, +word: U32, w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +v: U32,
-               +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-               +c: U32, +t: F32, +fl: U32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
-  match steps:
-    case True{}:
-      (w, steps_to(ox, oy, oz, dx, dy, dz, t))
-    case False{}:
-      match hits:
-        case True{}:
-          (w, Bool.pick(U32, sky, 0, 1))
-        case False{}:
-          shade_go(sky, distant, word, w, base, fw, ck, v, ox, oy, oz, dx, dy, dz, c, t, fl, lx, ly, lz)
 
 # the water over the bed: the wet path's height for an eye in the air,
 # whole for a submerged one (its path starts at the eye, not the surface)
@@ -1274,41 +1246,54 @@ def surfaced(+fm: U32, +ck: Clouds.Now, +rain: F32, +fl: U32, +base: U32, +px: F
     Water.refracted(Water.ripples_on(fl), base, Clouds.clock(ck), Wet.reached(False{}, rain, F32.floor((py - 0.01 : F32)), mask), px, pz, depth, dx, dy, dz), w)
 
 # what the ray showed past its water: the surface over a submerged eye,
-# or what its walk met
-def beyond(out: Bool, +rain: F32, +fl: U32, +depth: F32, steps: Bool, hits: Bool, sky: Bool, +distant: Bool, +word: U32, w: Array<U32>,
+# the profile's pixels (the steps to the hit, flag 32, or 1 on a hit, 64),
+# the sky, or the block its walk met
+def beyond(out: Bool, steps: Bool, hits: Bool, sky: Bool, +rain: F32, +fl: U32, +depth: F32, +distant: Bool, +word: U32, w: Array<U32>,
            +base: U32, +fw: U32, +ck: Clouds.Now, +v: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
            +c: U32, +t: F32, +gl: U32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
   match out:
-    case False{}:
-      shade_mode(steps, hits, sky, distant, word, w, base, fw, ck, v, ox, oy, oz, dx, dy, dz, c, t, gl, lx, ly, lz)
     case True{}:
       +px = (ox + dx * depth : F32)
       +pz = (oz + dz * depth : F32)
       surfaced(fw, ck, rain, fl, base, px, (oy + dy * depth : F32), pz, dx, dy, dz, depth, lx, ly, lz,
         Array.get(U32, w, World.col_at(base, Util.f2u(px), Util.f2u(pz))))
+    case False{}:
+      match steps:
+        case True{}:
+          (w, steps_to(ox, oy, oz, dx, dy, dz, t))
+        case False{}:
+          match hits:
+            case True{}:
+              (w, Bool.pick(U32, sky, 0, 1))
+            case False{}:
+              match sky:
+                case True{}:
+                  Clouds.above(w, gl, fw, ck, v, ox, oy, oz, dx, dy, dz, lx, ly, lz)
+                case False{}:
+                  shade_face(distant, w, base, fw, ck, word, v, oy, t, gl, dx, dy, dz, lx, ly, lz, face((c - 1 : U32), ox, oy, oz, dx, dy, dz, t))
 
 # What the ray met, under the water it went through: the window's hit or
 # the far walk's (distant), the water's surface met by either, and its
 # mirror walked where the surface was met.
 def seen_lit(+distant: Bool, +mirror_far: Bool, +word: U32, +hitw: U32, +top: Bool, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32,
-             +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, tr: Water.Trace, r: Array<U32> & F32) -> Array<U32> & U32:
-  Water.Trace{+entry, +depth} = tr
+             +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, +tr: Water.Trace, r: Array<U32> & F32) -> Array<U32> & U32:
+  Water.Trace{entry, depth} = tr
   (w, +g) = r
   +wet = (depth > 0.0 : F32) && Bool.not(Util.on(fl, 96))
   +out = wet && rises(fl, dy, t, entry, depth)
   +ground_flags = Bool.pick(U32, wet, (fl .&. 2147482615 : U32), fl)
   +rain = Rain.falling(Util.on(fl, 512), ck)
-  Water.shade(wet, fl, v, Torch.ink(Torch.held(base) || (g > 0.0 : F32), Water.colour(ly), Water.colour(1.0), (F32.max(Torch.over(Torch.held(base), Clouds.clock(ck), entry, 1.0, 1.0), g) * Torch.night(ly) : F32)), oy, dy, ly, top, t, (hitw > 0 : U32) && Bool.not(out), Water.Trace{entry, depth},
+  Water.shade(wet, fl, v, Torch.ink(Torch.held(base) || (g > 0.0 : F32), Water.colour(ly), Water.colour(1.0), (F32.max(Torch.over(Torch.held(base), Clouds.clock(ck), entry, 1.0, 1.0), g) * Torch.night(ly) : F32)), oy, dy, ly, top, t, (hitw > 0 : U32) && Bool.not(out), tr,
     mirrored(wet && top && Water.reflection_on(fl), mirror_far, fw, ck, rain, fl, base, ox, oy, oz, dx, dy, dz, entry, lx, ly, lz,
       bed(wet && (hitw > 0 : U32) && Water.caustic_on(base) && (ly > (0.0 - 0.12 : F32) : F32), base, ck, (ox + dx * t : F32), (oz + dz * t : F32), Water.drop((oy + dy * t : F32)), dy, ly, thickness(entry, depth, dy),
-        beyond(out, rain, fl, depth, Util.on(fl, 32), Util.on(fl, 64), (hitw < 1 : U32), distant, word, w, base, fw, ck, v, ox, oy, oz, dx, dy, dz, hitw, t, ground_flags, lx, ly, lz))))
+        beyond(out, Util.on(fl, 32), Util.on(fl, 64), (hitw < 1 : U32), rain, fl, depth, distant, word, w, base, fw, ck, v, ox, oy, oz, dx, dy, dz, hitw, t, ground_flags, lx, ly, lz))))
 
 # the placed torches' light on the water's top, where the ray went in
 def seen(+distant: Bool, +mirror_far: Bool, +word: U32, +hitw: U32, +top: Bool, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32,
-         +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, tr: Water.Trace, w: Array<U32>) -> Array<U32> & U32:
-  Water.Trace{+entry, +depth} = tr
+         +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32, +tr: Water.Trace, w: Array<U32>) -> Array<U32> & U32:
+  Water.Trace{entry, depth} = tr
   +e = (F32.max(entry, 0.0) + 0.01 : F32)
-  seen_lit(distant, mirror_far, word, hitw, top, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, Water.Trace{entry, depth},
+  seen_lit(distant, mirror_far, word, hitw, top, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, t, tr,
     glow_at(Torch.lights(base) && (depth > 0.0 : F32), w, base, (ox + dx * e : F32), (oy + dy * e : F32), (oz + dz * e : F32)))
 
 # what the ray met past the window's walk, which left it at t0 with the
@@ -1327,7 +1312,7 @@ def after_walk(near: Bool, +c: U32, +fl: U32, +fw: U32, +ox: F32, +oy: F32, +oz:
     case True{}:
       (w, Met{False{}, 0, (c % 4 : U32), t, tr})
     case False{}:
-      from_far(t, far_met(run_far(128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach(), Util.on(fl, 2097152), tr)))
+      from_far(t, run_far(128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach(), Util.on(fl, 2097152), tr))
 
 # the look of what the ray met, a torch's stick before the rest; the
 # water's surface is the far walk's where the window's stayed dry (dry)
@@ -1344,14 +1329,14 @@ def met_look(+dry: Bool, +c: U32, +v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F3
 def shade(+v: U32, +fl: U32, +lx: F32, +ly: F32, +lz: F32, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
           +spot: U32, r: Array<U32> & Ray) -> Array<U32> & U32:
   (w, ray) = r
-  Ray{+c, +t, +rim, +rim_end, tr} = ray
-  Water.Trace{+entry, +depth} = tr
+  Ray{+c, +t, +rim, +rim_end, +tr} = ray
+  Water.Trace{entry, depth} = tr
   +met = ((c % 4 : U32) > 0 : U32)
   +end = Bool.pick(F32, (depth > 0.0 : F32), entry, Bool.pick(F32, met, t, Sky.reach()))
   rimmed(Util.on(fl, 2048) && (rim >= 0.0 : F32),
     base, fw, ck, fl, oy, ox, oy, oz, dx, dy, dz, rim, F32.min(rim_end, end), v, lx, ly, lz, spot, end,
     met_look((depth <= 0.0 : F32), c, v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz,
-      after_walk(met || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, fl, fw, ox, oy, oz, dx, dy, dz, t, Water.Trace{entry, depth}, w)))
+      after_walk(met || Util.on(fl, 96) || rises(fl, dy, t, entry, depth), c, fl, fw, ox, oy, oz, dx, dy, dz, t, tr, w)))
 
 # the walk of the window, a copy of it for each of its waters: none,
 # full cells alone, and partial ones too
@@ -1476,22 +1461,15 @@ def wet_path(tr: Water.Trace) -> Bool:
   Water.Trace{entry, +depth} = tr
   (depth > 0.0 : F32)
 
-def clear_far(r: Array<U32> & Far) -> Array<U32> & F32:
-  (w, fr) = r
-  Far{+hit, word, t, tr} = fr
-  (w, Bool.pick(F32, (hit > 0 : U32), 0.0, 1.0))
-
-def clear_past(met: Bool, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> Array<U32> & F32:
-  match met:
-    case True{}:
-      (w, 0.0)
-    case False{}:
-      clear_far(run_far(128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach(), False{}, Water.Trace{0.0, 0.0}))
+def clear(r: Array<U32> & Bool) -> Array<U32> & F32:
+  (w, shut) = r
+  (w, Bool.pick(F32, shut, 0.0, 1.0))
 
 def clear_ray(+fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Ray) -> Array<U32> & F32:
   (w, ray) = r
   Ray{+code, +t, rim, rim_end, tr} = ray
-  clear_past(((code % 4 : U32) > 0 : U32) || wet_path(tr), w, fw, ox, oy, oz, dx, dy, dz, t)
+  +met = ((code % 4 : U32) > 0 : U32) || wet_path(tr)
+  clear(shadow_past(Bool.not(met), met, 128n, w, fw, ox, oy, oz, dx, dy, dz, F32.min(t, window_exit(ox, oz, dx, dz)), Sky.reach()))
 
 def added(+sum: F32, r: Array<U32> & F32) -> Array<U32> & F32:
   (w, +s) = r
@@ -1649,10 +1627,6 @@ def drops_over(some: Bool, +cam: Cam, d: Rain.Drops, +x: U32, +y: U32, +air: U32
 # nibble a point. A point inside a block, past the ray's hit, counts as
 # lit: a pixel beside it looks past the block, and a shadow there would
 # ring the block's outline.
-def clear(r: Array<U32> & Bool) -> Array<U32> & F32:
-  (w, shut) = r
-  (w, Bool.pick(F32, shut, 0.0, 1.0))
-
 def from_air(air: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32,
              +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
   match air:
@@ -1663,7 +1637,7 @@ def from_air(air: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F
 
 def in_air(+near: Bool, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & F32:
   (w, solid) = r
-  from_air(near && Bool.not(Util.on(solid, U32.shln(1, U32.to_nat(Util.f2u(y))))), w, base, open, wind, x, y, z, lx, ly, lz)
+  from_air(near && Bool.not(Util.on(solid, Util.bit(Util.f2u(y)))), w, base, open, wind, x, y, z, lx, ly, lz)
 
 def sunlit(+near: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32,
            +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:

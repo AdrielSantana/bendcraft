@@ -116,9 +116,7 @@ def stick(+sx: F32, +sy: F32, +sz: F32, +px: F32, +py: F32, +pz: F32, +ex: F32, 
   +b = F32.min(F32.min(leave(sx, px, lo(), hi(), ex), leave(sy, py, 0.0, top(), ey)), leave(sz, pz, lo(), hi(), ez))
   Bool.pick(F32, (a <= b : F32) && (b >= 0.0 : F32), F32.max(a, 0.0), (0.0 - 1.0 : F32))
 
-def sign(+d: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), 1.0, (0.0 - 1.0 : F32))
-
-def inverse(+d: F32) -> F32: (1.0 / F32.max(Util.absf(d), 0.00001) : F32)
+def inverse(+d: F32) -> F32: (1.0 / Util.pace(d) : F32)
 
 # a texel of the flame's three rows, orange at its foot to white at its
 # top, or of the stick, its second column darker
@@ -135,9 +133,9 @@ def look(+ck: U32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -
   +qx = Util.fracf(px)
   +qy = Util.fracf(py)
   +qz = Util.fracf(pz)
-  +ix = enter(sign(dx), qx, lo(), hi(), inverse(dx))
-  +iy = enter(sign(dy), qy, 0.0, top(), inverse(dy))
-  +iz = enter(sign(dz), qz, lo(), hi(), inverse(dz))
+  +ix = enter(Util.sign(dx), qx, lo(), hi(), inverse(dx))
+  +iy = enter(Util.sign(dy), qy, 0.0, top(), inverse(dy))
+  +iz = enter(Util.sign(dz), qz, lo(), hi(), inverse(dz))
   +t = F32.max(F32.max(ix, iy), iz)
   +side = F32.is_eq(t, ix)
   +up = Bool.not(side) && F32.is_eq(t, iy)

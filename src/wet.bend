@@ -69,12 +69,9 @@ def pool(+fm: U32, +x: F32, +z: F32, +wet: F32) -> Clouds.Slope:
   +b = Clouds.wrap((z + Clouds.corner_z(fm) : F32))
   pool_fin(wet, Clouds.slope(a, b, 0.5, 128, 509), Clouds.slope(a, b, 1.0, 256, 601))
 
-# how much of the top a puddle covers at a depth d
-def cover(+d: F32) -> F32:
-  Util.smooth(F32.clamp(d, 0.0, 1.0))
-
+# how much of the top a puddle covers
 def puddle(+fm: U32, +x: F32, +z: F32, +wet: F32) -> F32:
-  cover(Clouds.value(pool(fm, x, z, wet)))
+  Util.ease(Clouds.value(pool(fm, x, z, wet)))
 
 # what of the rain, or of the wet it left, reaches the cell at cy: all of
 # it if no block of the cell's column (its mask) is over it, none under a

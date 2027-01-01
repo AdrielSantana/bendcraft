@@ -52,18 +52,18 @@ def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
 
 # a miss keeps walking, so its distance says nothing: only a hit's is
 # held, and the water the ray crossed, where it went in and how deep
-def met_wet(r: Array<U32> & Render.Far, +hit: U32, +word: U32, t: F32, +entry: F32, +depth: F32) -> Bool:
+def met_wet(r: Array<U32> & Render.Met, +hit: U32, +word: U32, t: F32, +entry: F32, +depth: F32) -> Bool:
   (w, fr) = r
-  Render.Far{h, at_word, at, tr} = fr
+  Render.Met{distant, at_word, h, at, tr} = fr
   U32.is_eq(h, hit) && ((hit < 1 : U32) || (U32.is_eq((at_word % 1048576 : U32), word) && Lib.near(at, t, 0.001))) && crossed(tr, entry, depth)
 
-def met(r: Array<U32> & Render.Far, +hit: U32, +word: U32, t: F32) -> Bool:
+def met(r: Array<U32> & Render.Met, +hit: U32, +word: U32, t: F32) -> Bool:
   met_wet(r, hit, word, t, 0.0, 0.0)
 
 def dry() -> Water.Trace:
   Water.Trace{0.0, 0.0}
 
-def run(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, tr: Water.Trace) -> Array<U32> & Render.Far:
+def run(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, tr: Water.Trace) -> Array<U32> & Render.Met:
   Render.run_far(128n, map(), 0, ox, oy, oz, dx, dy, dz, t0, Sky.reach(), True{}, tr)
 
 def walk(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +hit: U32, +word: U32, t: F32) -> Bool:
@@ -84,7 +84,7 @@ def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F
   shown(Render.met_look(True{}, 0, 123456, fl, 0.5, 0.8, 0.0, base, 0, Wet.now(0), ox, oy, oz, dx, dy, dz, r))
 
 def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
-  met_far(base, fl, ox, oy, oz, dx, dy, dz, Render.far_met((map(), Render.Far{(axis + 1 : U32), word, t, dry()})))
+  met_far(base, fl, ox, oy, oz, dx, dy, dz, (map(), Render.Met{True{}, word, (axis + 1 : U32), t, dry()}))
 
 # the far walk's pixel for a ray from the eye, walked over the map from t0
 def far_from(+t0: F32, +base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:

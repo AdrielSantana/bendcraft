@@ -1,6 +1,7 @@
 import Base
 import ./lib.bend as Lib
 import ../src/water.bend as Water
+import ../src/clouds.bend as Clouds
 import ../src/world.bend as World
 
 def same(a: Water.Reflection, b: Water.Reflection, +epsilon: F32) -> Bool:
@@ -52,13 +53,13 @@ def normals(n: Nat, +i: U32) -> Bool:
         && unit(Water.reflected(True{}, b, t, 0.0, 63.375, 64.625, 4.0, 0.0, (0.0 - 1.0 : F32), 0.0))
         && normals(k, (i + 1 : U32))
 
-def still(s: Water.Slope) -> Bool:
-  Water.Slope{x, z} = s
+def still(s: Clouds.Slope) -> Bool:
+  Clouds.Slope{h, x, z} = s
   F32.is_eq(x, 0.0) && F32.is_eq(z, 0.0)
 
-def alike(a: Water.Slope, b: Water.Slope) -> Bool:
-  Water.Slope{ax, az} = a
-  Water.Slope{bx, bz} = b
+def alike(a: Clouds.Slope, b: Clouds.Slope) -> Bool:
+  Clouds.Slope{ah, ax, az} = a
+  Clouds.Slope{bh, bx, bz} = b
   Lib.near(ax, bx, 0.0001) && Lib.near(az, bz, 0.0001)
 
 # n points along a slant of the lake at n clocks, in a rain r: how many

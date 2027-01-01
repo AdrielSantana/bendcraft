@@ -102,7 +102,7 @@ def slope(+x: F32, +z: F32, +k: F32, +n: U32, +seed: U32) -> Slope:
   +b = at(i1, j0)
   +c = at(i0, j1)
   +d = at(i1, j1)
-  Slope{((a * (1.0 - su) + b * su) * (1.0 - sv) + (c * (1.0 - su) + d * su) * sv : F32),
+  Slope{Util.across(a, b, c, d, su, sv),
     (((b - a) * (1.0 - sv) + (d - c) * sv) * 6.0 * ru * (1.0 - ru) * k : F32),
     (((c - a) * (1.0 - su) + (d - b) * su) * 6.0 * rv * (1.0 - rv) * k : F32)}
 
@@ -268,7 +268,7 @@ def puffed(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32,
     Sky.blend(Sky.Tint{120.0, 62.0, 96.0}, Sky.Tint{255.0, 176.0, 118.0}, day), (warm * 0.8 : F32)), Sky.Tint{150.0, 156.0, 166.0}, (wx * 0.45 : F32))
   dark = Sky.blend(Sky.blend(Sky.blend(Sky.Tint{20.0, 24.0, 38.0}, Sky.Tint{40.0, 48.0, 72.0}, moon), Sky.Tint{104.0, 114.0, 138.0}, day), Sky.Tint{40.0, 44.0, 54.0}, (wx * 0.6 : F32))
   +light = F32.clamp((wl / F32.max(w, 0.0001) + 0.3 * toward * toward : F32), 0.0, 1.0)
-  +fade = (1.0 - Util.smooth(F32.clamp(((t0 - 180.0) * 0.004 : F32), 0.0, 1.0)) : F32)
+  +fade = (1.0 - Util.ease(((t0 - 180.0) * 0.004 : F32)) : F32)
   Sky.packed(Sky.blend(Sky.tint(sky), Sky.blend(Sky.blend(dark, bright, light), Sky.tint(v), F32.clamp((t0 * 0.0018 : F32), 0.0, 0.6)), ((1.0 - tr) * fade : F32)))
 
 def marched(+v: U32, +sky: U32, +t0: F32, +wx: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32, +sg: F32, r: Array<U32> & Puff) -> Array<U32> & U32:
@@ -325,7 +325,7 @@ def shade(on: Bool, +fm: U32, +ck: Now, +x: F32, +y: F32, +z: F32, +lx: F32, +ly
 
 def unveiled_fin(+wx: F32, +t: F32, r: Array<U32> & F32) -> Array<U32> & F32:
   (w, s) = r
-  (w, ((1.0 - (1.0 - s) * (1.0 - Util.smooth(F32.clamp(((t - 180.0) * 0.004 : F32), 0.0, 1.0)))) * (1.0 - gloom(wx)) : F32))
+  (w, ((1.0 - (1.0 - s) * (1.0 - Util.ease(((t - 180.0) * 0.004 : F32)))) * (1.0 - gloom(wx)) : F32))
 
 # the share of the sun the clouds leave an eye at (x, y, z): what the
 # cloud on its line lets through, as much as the sky shows that cloud (it

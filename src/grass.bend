@@ -111,7 +111,7 @@ def thin(rain: Bool, +share: F32, +pl: Clouds.Slope, +dx: F32, +dz: F32) -> F32:
       share
     case True{}:
       Clouds.Slope{+v, +gx, +gz} = pl
-      (share * (1.0 - Wet.cover((v + gx * dx + gz * dz : F32))) : F32)
+      (share * (1.0 - Util.ease((v + gx * dx + gz * dz : F32))) : F32)
 
 # The blade hashed b of the cell whose corner is (x, z), on the floor at
 # y: there where bits 26..31 fall under the patch's thickness; from 0.6
@@ -393,13 +393,13 @@ def walk(~rain: Bool, fuel: Nat, go: Bool, +lvl: Level, +ix: F32, +iz: F32, +mx:
           Patch{+py, +tall, +itall, +dense, +wind, +rate, +phue, +soak, +ifp} = p
           +next = F32.min(mx, mz)
           +xs = (mx < mz : F32)
-          +nx = Bool.pick(F32, xs, (ix + Bool.pick(F32, (dx > 0.0 : F32), 1.0, (0.0 - 1.0 : F32)) : F32), ix)
-          +nz = Bool.pick(F32, xs, iz, (iz + Bool.pick(F32, (dz > 0.0 : F32), 1.0, (0.0 - 1.0 : F32)) : F32))
+          +nx = Bool.pick(F32, xs, (ix + Util.sign(dx) : F32), ix)
+          +nz = Bool.pick(F32, xs, iz, (iz + Util.sign(dz) : F32))
           +nmx = Bool.pick(F32, xs, (mx + ux : F32), mx)
           +nmz = Bool.pick(F32, xs, mz, (mz + uz : F32))
           +nlv = level(lowest(oy, dy, next, F32.min(F32.min(nmx, nmz), t1)))
           +m = blades((py >= 0.0 : F32) && ((lowest(oy, dy, F32.max((mx - ux : F32), (mz - uz : F32)), F32.min(next, t1)) - py : F32) < (tall * 1.2 + 0.07 : F32) : F32),
-            acc, (Util.smooth(F32.clamp(((next - fi) * 0.5 : F32), 0.0, 1.0)) * (1.0 - Util.smooth(F32.clamp(((next - fo) * fk : F32), 0.0, 1.0))) : F32), phue,
+            acc, (Util.ease(((next - fi) * 0.5 : F32)) * (1.0 - Util.ease(((next - fo) * fk : F32))) : F32), phue,
             fm, per, seed, ix, iz, F32.clamp(((next - q0) * 0.5 : F32), 0.0, 1.0), wm, sz, (ix * sz : F32), (iz * sz : F32), py, tall, itall, dense, wind, rate, rain, soak, ck, ox, oy, oz, dx, dy, dz, t1, ifp, qh, qr)
           +on = (next < t1 : F32) && through(m)
           walk(~rain, f, on, lvl, nx, nz, nmx, nmz, ux, uz, nlv, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t1, qh, qr, m,
@@ -426,10 +426,10 @@ def march_at(~rain: Bool, on: Bool, +lvl: Level, +base: U32, +fm: U32, +ck: U32,
       +gz = (pz * per : F32)
       +ix = F32.floor(gx)
       +iz = F32.floor(gz)
-      +ux = (sz / F32.max(Util.absf(dx), 0.00001) : F32)
-      +uz = (sz / F32.max(Util.absf(dz), 0.00001) : F32)
-      +mx = (ts + Bool.pick(F32, (dx > 0.0 : F32), (ix + 1.0 - gx : F32), (gx - ix : F32)) * ux : F32)
-      +mz = (ts + Bool.pick(F32, (dz > 0.0 : F32), (iz + 1.0 - gz : F32), (gz - iz : F32)) * uz : F32)
+      +ux = (sz / Util.pace(dx) : F32)
+      +uz = (sz / Util.pace(dz) : F32)
+      +mx = (ts + Util.to_side(dx, gx, ix) * ux : F32)
+      +mz = (ts + Util.to_side(dz, gz, iz) * uz : F32)
       +qh = (1.0 / F32.max((dx * dx + dz * dz : F32), 0.000001) : F32)
       +lv = level(lowest(oy, dy, ts, F32.min(F32.min(mx, mz), t1)))
       walk(~rain, 64n, True{}, lvl, ix, iz, mx, mz, ux, uz, lv, base, fm, ck, wet, ox, oy, oz, dx, dy, dz, t1, qh, F32.sqrt(qh), acc,
@@ -444,7 +444,7 @@ def shaded(~rain: Bool, +fm: U32, +x: F32, +y: F32, +z: F32, +t1: F32, m: Meadow
   Patch{+py, tall, itall, dense, wind, rate, phue, +soak, ifp} = p
   +on = (py >= 0.0 : F32) && ((y - py : F32) < 0.01 : F32)
   (w, Meadow{tr, n, lit, s, head, heart, t, hue, Bool.pick(F32, on,
-    thin(rain, (0.85 * (1.0 - Util.smooth(F32.clamp(((t1 - 6.0) * 0.2 : F32), 0.0, 1.0))) : F32), pooled(rain && on && (soak > 0.0 : F32), fm, x, z, soak), 0.0, 0.0), 0.0)})
+    thin(rain, (0.85 * (1.0 - Util.ease(((t1 - 6.0) * 0.2 : F32))) : F32), pooled(rain && on && (soak > 0.0 : F32), fm, x, z, soak), 0.0, 0.0), 0.0)})
 
 def feet(~rain: Bool, on: Bool, +base: U32, +fm: U32, +ck: U32, +wet: F32, +x: F32, +y: F32, +z: F32, +t1: F32, r: Array<U32> & Meadow) -> Array<U32> & Meadow:
   match on:

@@ -4,7 +4,7 @@ import ./util.bend as Util
 # Colours are functions of world ray direction and sun height, so turning
 # the camera never drags the horizon or the stars along with the screen.
 def daylight(+sy: F32) -> F32:
-  Util.smooth(F32.clamp(((sy + 0.12) * 3.4 : F32), 0.0, 1.0))
+  Util.ease(((sy + 0.12) * 3.4 : F32))
 
 # Colours in floats, a channel a word, 0 to 255 or a factor of one: a
 # chain of mixes packs its colour once, at its end (packed)
@@ -112,7 +112,7 @@ def atmosphere(+fl: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, +sz: 
 # keeps about the brightness the light had: it changes colour, not
 # strength.
 def direct(+sy: F32) -> Tint:
-  blend(blend(Tint{1.3, 1.06, 0.72}, Tint{1.05, 1.0, 0.93}, Util.smooth(F32.clamp((sy * 2.5 : F32), 0.0, 1.0))), Tint{0.84, 0.95, 1.2}, Bool.pick(F32, moonlit(sy), 1.0, 0.0))
+  blend(blend(Tint{1.3, 1.06, 0.72}, Tint{1.05, 1.0, 0.93}, Util.ease((sy * 2.5 : F32))), Tint{0.84, 0.95, 1.2}, Bool.pick(F32, moonlit(sy), 1.0, 0.0))
 
 def skylight(+sy: F32) -> Tint:
   blend(blend(Tint{0.78, 0.88, 1.26}, Tint{0.9, 0.97, 1.14}, daylight(sy)), Tint{0.95, 0.9, 1.1},
@@ -128,6 +128,11 @@ def light(on: Bool, +sun: F32, +sy: F32) -> Tint:
 def tinted(+c: U32, t: Tint) -> U32:
   Tint{+r, +g, +b} = t
   Util.rgb(Util.scale((c / 65536 : U32), r), Util.scale((c / 256 % 256 : U32), g), Util.scale((c % 256 : U32), b))
+
+# k of the light t over a colour c, as a screen adds it (Util.screen)
+def screened(+c: U32, +k: F32, t: Tint) -> U32:
+  Tint{r, g, b} = t
+  Util.rgb(Util.screen((c / 65536 : U32), (k * r : F32)), Util.screen((c / 256 % 256 : U32), (k * g : F32)), Util.screen((c % 256 : U32), (k * b : F32)))
 
 # the sun a face takes: of what reaches it (lit, a shadow's 0.6 or the
 # clouds' share), with the light's colour on, less where the sun grazes
@@ -147,9 +152,7 @@ def sun(on: Bool, +c: U32, +dot: F32, +dy: F32, +sy: F32) -> U32:
 # A hash of a stereographic sky lattice gives fixed, sparse stars without
 # a seam at an azimuth wrap. Jitter keeps the lattice out of the picture.
 def star_hash(+i: U32, +j: U32) -> U32:
-  +h = (i * 374761393 + j * 668265263 + 2246822519 : U32)
-  +g = (U32.xor(h, (h / 8192 : U32)) * 1274126177 : U32)
-  U32.xor(g, (g / 65536 : U32))
+  Util.hash(i, j, 1)
 
 def stars(on: Bool, +c: U32, +dx: F32, +dy: F32, +dz: F32, +sy: F32) -> U32:
   match on:

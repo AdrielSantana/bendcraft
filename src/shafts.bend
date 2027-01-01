@@ -107,10 +107,7 @@ def of_layer(+prof: U32, +l: U32) -> F32:
 # the haze's light over the colour c of a pixel
 def over(h: Haze, +prof: U32, +air: U32, +c: U32) -> U32:
   Haze{glow, +s} = h
-  +a = (glow * (of_layer(prof, air) + of_layer(prof, U32.shrn(air, 16n))) / 255.0 : F32)
-  Util.rgb(Util.screen((c / 65536 : U32), (a * U32.to_f32((s / 65536 : U32)) : F32)),
-    Util.screen((c / 256 % 256 : U32), (a * U32.to_f32((s / 256 % 256 : U32)) : F32)),
-    Util.screen((c % 256 : U32), (a * U32.to_f32((s % 256 : U32)) : F32)))
+  Sky.screened(c, (glow * (of_layer(prof, air) + of_layer(prof, U32.shrn(air, 16n))) / 255.0 : F32), Sky.tint(s))
 
 # the look is on while the sun or the moon is up, and not for the
 # profile's counts

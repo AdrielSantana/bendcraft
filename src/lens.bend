@@ -46,18 +46,17 @@ def streak(+u: F32, +v: F32, +su: F32, +sv: F32) -> F32:
   (0.28 * F32.exp((0.0 - Util.absf((v - sv : F32)) * 90.0 : F32)) * F32.exp((0.0 - Util.absf((u - su : F32)) * 1.2 : F32)) : F32)
 
 # the glare g in the body's colour and the flare f, k of it, over c
-def lit(+c: U32, +g: F32, +body: U32, +k: F32, f: Sky.Tint) -> U32:
-  Sky.Tint{+r, +gr, +b} = f
-  Util.rgb(Util.screen((c / 65536 : U32), (g * U32.to_f32((body / 65536 : U32)) / 255.0 + k * r : F32)),
-    Util.screen((c / 256 % 256 : U32), (g * U32.to_f32((body / 256 % 256 : U32)) / 255.0 + k * gr : F32)),
-    Util.screen((c % 256 : U32), (g * U32.to_f32((body % 256 : U32)) / 255.0 + k * b : F32)))
+def lit(+c: U32, +g: F32, body: Sky.Tint, +k: F32, f: Sky.Tint) -> U32:
+  Sky.Tint{br, bg, bb} = body
+  Sky.Tint{r, gr, b} = f
+  Sky.screened(c, 1.0, Sky.Tint{(g * br / 255.0 + k * r : F32), (g * bg / 255.0 + k * gr : F32), (g * bb / 255.0 + k * b : F32)})
 
 def spilled(some: Bool, +c: U32, +seen: F32, +u: F32, +v: F32, +su: F32, +sv: F32, +near: F32, +d: F32, +ly: F32) -> U32:
   match some:
     case False{}:
       c
     case True{}:
-      lit(c, (seen * (glare(d) + near * streak(u, v, su, sv)) : F32), Sky.body_colour(ly), (seen * near : F32), flare(u, v, su, sv))
+      lit(c, (seen * (glare(d) + near * streak(u, v, su, sv)) : F32), Sky.tint(Sky.body_colour(ly)), (seen * near : F32), flare(u, v, su, sv))
 
 # the body's place on the screen from its direction s l on the camera's
 # forward f, right r and up e, as the ray is cast (d = f + 0.9 u r + 0.9 v e).

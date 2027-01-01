@@ -125,8 +125,8 @@ def about_fin(+rain: F32, +ck: U32, +base: U32, +ox: F32, +oy: F32, +oz: F32, +d
   +cx = Util.f2u(fx)
   +cz = Util.f2u(fz)
   walk(10n, cx, cz,
-    (Bool.pick(F32, (dx > 0.0 : F32), (fx + 1.0 - ox : F32), (ox - fx : F32)) * ux : F32),
-    (Bool.pick(F32, (dz > 0.0 : F32), (fz + 1.0 - oz : F32), (oz - fz : F32)) * uz : F32),
+    (Util.to_side(dx, ox, fx) * ux : F32),
+    (Util.to_side(dz, oz, fz) * uz : F32),
     ux, uz, Bool.pick(U32, (dx > 0.0 : F32), 1, 4294967295), Bool.pick(U32, (dz > 0.0 : F32), 1, 4294967295), base,
     ox, oy, oz, dx, dy, dz, level(dx, dz), fell(ck), (rain * F32.clamp((cloud * 2.5 : F32), 0.0, 1.0) : F32), spread, none(),
     Array.get(U32, w, World.col_at(base, cx, cz)))

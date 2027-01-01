@@ -19,8 +19,24 @@ def on(+mask: U32, +bit: U32) -> Bool:
 def apart(+a: U32, +b: U32) -> U32:
   (U32.max(a, b) - U32.min(a, b) : U32)
 
+# the bit of a height in a column's mask
+def bit(+y: U32) -> U32:
+  U32.shln(1, U32.to_nat(y))
+
 def fracf(+x: F32) -> F32:
   (x - F32.floor(x) : F32)
+
+def sign(+d: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), 1.0, (0.0 - 1.0 : F32))
+
+# A ray's rate d along an axis as a walk divides by it: how fast it goes
+# either way, and the rate itself, neither ever 0
+def pace(+d: F32) -> F32: F32.max(absf(d), 0.00001)
+
+def rate(+d: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), F32.max(d, 0.00001), F32.min(d, (0.0 - 0.00001 : F32)))
+
+# how far a point at p, in a cell that starts at lo, lies from the side a
+# ray of rate d leaves the cell by
+def to_side(+d: F32, +p: F32, +lo: F32) -> F32: Bool.pick(F32, (d > 0.0 : F32), (lo + 1.0 - p : F32), (p - lo : F32))
 
 # an angle modulo a turn
 def wrap(+a: F32) -> F32:
@@ -28,6 +44,22 @@ def wrap(+a: F32) -> F32:
 
 def smooth(+f: F32) -> F32:
   (f * f * (3.0 - 2.0 * f) : F32)
+
+# the same from 0 under 0 to 1 over 1
+def ease(+f: F32) -> F32:
+  smooth(F32.clamp(f, 0.0, 1.0))
+
+# the four corners of a cell, a at (0, 0), b a step along u, c along v and d
+# along both, blended at (u, v)
+def across(+a: F32, +b: F32, +c: F32, +d: F32, +u: F32, +v: F32) -> F32:
+  ((a * (1.0 - u) + b * u) * (1.0 - v) + (c * (1.0 - u) + d * u) * v : F32)
+
+# a lattice point's hash, whose bits are mixed: a product is a ramp along
+# each axis at any distance
+def hash(+i: U32, +j: U32, +seed: U32) -> U32:
+  +h = (i * 374761393 + j * 668265263 + seed * 2246822519 : U32)
+  +g = (U32.xor(h, (h / 8192 : U32)) * 1274126177 : U32)
+  U32.xor(g, (g / 65536 : U32))
 
 def rgb(r: U32, g: U32, b: U32) -> U32:
   (r * 65536 + g * 256 + b : U32)
