@@ -3,7 +3,6 @@ import ./util.bend as Util
 import ./world.bend as World
 import ./day.bend as Day
 import ./sky.bend as Sky
-import ./inventory.bend as Inventory
 import ./water.bend as Water
 import ./clouds.bend as Clouds
 import ./rain.bend as Rain
@@ -317,8 +316,6 @@ def texture(+u: F32, +v: F32) -> F32:
   +n = (0.6 * vnoise((i * 0.55 : F32), (j * 0.55 : F32)) + 0.4 * vnoise((i * 1.3 + 5.0 : F32), (j * 1.3 + 9.0 : F32)) : F32)
   (0.76 + 0.12 * Util.u2f(Util.f2u((n * 3.99 : F32))) : F32)
 
-# grass green, dirt brown, stone grey; a grass block's side is dirt below
-# the top quarter
 # the colour of a block type: 0 grass (dirt on the sides under a green
 # band), 1 dirt, 2 stone, 3 sand, 4 wood (rings on top), 5 leaves,
 # 6 brick, 7 snow
@@ -449,8 +446,7 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32,
 # position found again from the distance would stay put where the ray
 # runs along an axis, the float's step over a column being larger than
 # the ray's. The hit: 1 an x side, 2 a top or an underside, 3 a z side,
-# 0 nothing; with it the column's word. Only a sky pixel's lane pays for
-# it: a tile of ground alone skips it.
+# 0 nothing; with it the column's word.
 type Far is Data:
   Far{hit: U32, word: U32, t: F32, water: Water.Trace}
 
@@ -532,7 +528,7 @@ def off_grid(+q: F32) -> F32:
 # eye and of the point's column. The window's walk ends on the plane it
 # last crossed, into a cell it did not test: the far walk may start
 # inside a block, and names the face it came in through by that plane
-# (ax: 2 y, 1 x, 0 z), a top where the ray came down onto it
+# (2 y, 1 x, 3 z, as its hit word has it), a top where the ray came down onto it
 def run_far(fuel: Nat, w: Array<U32>, +fw: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +end: F32, +on: Bool, tr: Water.Trace) -> Array<U32> & Far:
   +t = (t0 + 0.001 : F32)
   +bx = Util.u2f((fw / 256 + 256 : U32))
@@ -1377,7 +1373,7 @@ def shoot(w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F
   shade(v, fl, lx, ly, lz, base, fw, ck, ox, oy, oz, dx, dy, dz, spot,
     walked(Util.on(fl, 2097152), Util.on(base, 536870912), w, base, fl, ck, ox, oy, oz, dx, dy, dz))
 
-# ---------- the player ----------
+# ---------- the camera ----------
 
 # The camera is Data, shared down the fork; the world is the array, threaded.
 # `v` down the leaf is the ray's atmospheric colour, ready for the fog. `fl` is the
@@ -1396,7 +1392,8 @@ def shoot(w: Array<U32>, +base: U32, +fw: U32, +ck: Clouds.Now, +ox: F32, +oy: F
 type Cam is Data:
   Cam{px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, far: U32, fl: U32, rw: U32, rh: U32, lx: F32, ly: F32, lz: F32, clock: U32, weather: F32, wet: F32, seen: F32}
 
-# Bit 25 selects the clock's sun; disabled, the profile uses the old sun.
+# all of them but the spare bit and the profile's two; without bit 25 the
+# sun stands still (camera)
 def looks() -> U32: 4294967183
 
 # the looks that ride in the camera's base, bits 27..31: 27 the world in

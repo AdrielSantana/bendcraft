@@ -1,6 +1,5 @@
 import Base
 import ./lib.bend as Lib
-import ../src/util.bend as Util
 import ../src/world.bend as World
 import ../src/render.bend as Render
 import ../src/player.bend as Player
@@ -54,7 +53,7 @@ def target_hit(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32
 def target(g: Player.Game) -> Player.Game & String:
   Player.G{w, +px, +py, +pz, +yaw, +pit, vy, held, edge, sel, res, clock, bag} = g
   target_hit(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag,
-             Player.waim(w, px, py, pz, Render.look_x(yaw, pit), Render.look_y(pit), Render.look_z(yaw, pit)))
+             Player.aim(w, px, py, pz, Render.look_x(yaw, pit), Render.look_y(pit), Render.look_z(yaw, pit)))
 
 # an edit survives its column leaving the ring and coming back: the bit
 # and the type

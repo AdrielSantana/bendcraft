@@ -27,10 +27,8 @@ def same(a: Hud, b: Hud) -> Bool:
 
 # a crosshair straight over the middle
 def cross_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> Bool:
-  +hx = (rw / 2 : U32)
-  +hy = (rh / 2 : U32)
-  +dx = Bool.pick(U32, (pxi > hx : U32), (pxi - hx : U32), (hx - pxi : U32))
-  +dy = Bool.pick(U32, (pyi > hy : U32), (pyi - hy : U32), (hy - pyi : U32))
+  +dx = Util.apart(pxi, (rw / 2 : U32))
+  +dy = Util.apart(pyi, (rh / 2 : U32))
   ((dx < 1 : U32) && (dy < 5 : U32)) || ((dy < 1 : U32) && (dx < 5 : U32))
 
 # the hotbar: the eight block types, the bucket and the torch in a row
@@ -43,7 +41,7 @@ def slot_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
   +inslot = ((pxi - x0) % 24 < 20 : U32)
   Bool.pick(U32, inx && iny && inslot, ((pxi - x0) / 24 + 1 : U32), 0)
 
-# ---------- the readout: the `!`'s milliseconds and the frames a second ----------
+# ---------- the readout: a frame's work in milliseconds and the frames a second ----------
 # The two numbers ride in the word `stat` (main.bend measures them): bits 0..9 the tenths of a millisecond, to 99.9, bits 10..17 the
 # frames a second, to 255; bits 18..24 hold the bucket's full cells, the
 # hotbar's ninth count. Zeros hide the readout. "16.4 MS  60 FPS" in
@@ -201,5 +199,5 @@ def tree(n: Nat, over: Bool, +hud: Hud, +s: U32, +x: U32, +y: U32) -> Image:
 
 def image(+hud: Hud) -> Image:
   Hud{w, h, sel, items, stat, flame} = hud
-  +d = U32.to_nat(Util.levels(12n, 1, U32.max(w, h), 0))
+  +d = Util.levels(1, U32.max(w, h))
   tree(d, True{}, hud, U32.shln(1, d), 0, 0)

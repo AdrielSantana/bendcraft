@@ -146,7 +146,7 @@ def fork(+f: Nat, +wide: Bool, v: Bool, old: Old, +w: Array<U32>, +rw: U32, +rh:
 
 # the halvings from the square that covers the render to a tile of 8x8
 def depth(+rw: U32, +rh: U32) -> Nat:
-  U32.to_nat(Util.levels(11n, 8, U32.max(rw, rh), 0))
+  Util.levels(8, U32.max(rw, rh))
 
 # The frame: one `!`, whose turns are the pixels, with the shafts at their
 # tiles' corners, and the image of both over the last one, `old`. The array,

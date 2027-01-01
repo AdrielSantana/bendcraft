@@ -44,7 +44,7 @@ def put(ring: Array<U32>, +x: U32, +z: U32, +word: U32) -> Array<U32>:
 # tops over them; the corner's remainders are 0, and the window's own
 # columns are empty
 def map() -> Array<U32>:
-  World.load_grid(64n, put(put(put(put(put(put(put(fill(65536n, [0 : U32^20n], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves()), 0)
+  World.load_grid(put(put(put(put(put(put(put(fill(65536n, [0 : U32^20n], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves()))
 
 def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
   Water.Trace{e, d} = tr

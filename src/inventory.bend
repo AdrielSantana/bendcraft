@@ -42,15 +42,7 @@ def empty() -> List<&2, Nat>:
   [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]
 
 def count(xs: List<&2, Nat>, i: Nat) -> Nat:
-  match xs:
-    case Nil{}:
-      0n
-    case Con{h, t}:
-      match i:
-        case 0n:
-          h
-        case 1n+p:
-          count(t, p)
+  Maybe.default(&2, Nat, List.get(&2, Nat, xs, i), 0n)
 
 type Edit is Data:
   Edit{counts: List<&2, Nat>, changed: Bool}

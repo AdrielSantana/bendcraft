@@ -3,7 +3,7 @@ import ./sky.bend as Sky
 import ./util.bend as Util
 
 # Array indices wrap at 2^18 words: only 14 column-address bits matter.
-# Bits 27..30 are looks the flags word has no room for, put there by the
+# Bits 27..31 are looks the flags word has no room for, put there by the
 # camera (27: the world in the water's mirror, 28: the caustic on its
 # bed); none of them changes a world load. The ripples loop every 8.192
 # seconds of the game's clock.
@@ -57,7 +57,7 @@ def crossed(on: Bool, wet: Bool, +t: F32, +next: F32, tr: Trace) -> Trace:
           Trace{+entry, +depth} = tr
           Trace{Bool.pick(F32, (depth <= 0.0 : F32), t, entry), (depth + F32.max((next - t : F32), 0.0) : F32)}
 
-# Depth absorption and the reflected sky take no second world ray.
+# the water's own colour, darker at night
 def colour(sun_y: F32) -> U32:
   Util.mix(Util.rgb(7, 28, 43), Util.rgb(18, 84, 112), Sky.daylight(sun_y))
 

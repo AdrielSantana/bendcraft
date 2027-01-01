@@ -31,16 +31,8 @@ def word_at(+x: U32, +z: U32) -> U32:
   pack(Util.near((wild(xw, zw) * 255.0 : F32)), (Sky.star_hash((x / 8 : U32), (z / 8 + 929 : U32)) % 5 : U32),
     Util.near(((F32.sin((zw * 0.23 : F32)) + 1.0) * 127.5 : F32)))
 
-def load_line(n: Nat, w: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
-  match n:
-    case 0n:
-      w
-    case 1n+k:
-      load_line(k, Array.set(U32, w, map_at(x, z), word_at(x, z)), x, (z + 1 : U32))
+def put(w: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
+  Array.set(U32, w, map_at(x, z), word_at(x, z))
 
-def load(n: Nat, w: Array<U32>, +x: U32) -> Array<U32>:
-  match n:
-    case 0n:
-      w
-    case 1n+k:
-      load(k, load_line(256n, w, x, 0), (x + 1 : U32))
+def load(w: Array<U32>) -> Array<U32>:
+  Util.lines(~Array<U32>, ~put, 256n, 256n, w, 0, 0, 1)

@@ -2,7 +2,6 @@ import Base
 import ./lib.bend as Lib
 import ../src/water.bend as Water
 import ../src/world.bend as World
-import ../src/day.bend as Day
 
 def same(a: Water.Reflection, b: Water.Reflection, +epsilon: F32) -> Bool:
   Water.Reflection{ax, ay, az, ac} = a

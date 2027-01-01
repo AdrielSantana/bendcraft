@@ -27,8 +27,8 @@ def chosen(+sel: U32) -> Bool: U32.is_eq((sel % 16 : U32), slot())
 def in_hand(+base: U32, +sel: U32) -> U32:
   Bool.pick(U32, chosen(sel) && lights(base), (base .|. 67108864 : U32), base)
 
-# how bright the flame burns at the clock ck: three waves a minute
-# repeats whole, so the loop never jumps
+# how bright the flame burns at the clock ck: three waves, each whole in a
+# minute, so the loop never jumps
 def flicker(+ck: U32) -> F32:
   +s = (U32.to_f32((ck % 60000 : U32)) * 0.0062831853 : F32)
   (0.88 + 0.06 * F32.sin(s) + 0.04 * F32.sin((s * 2.5 : F32)) + 0.02 * F32.sin((s * 5.9 : F32)) : F32)
@@ -168,9 +168,7 @@ def sprite(inside: Bool, +high: Bool, +tx: U32, +ty: U32) -> U32:
       +mid = (tx >= 2 : U32) && (tx < 4 : U32)
       +core = mid && (((ty >= 2 : U32) && (ty < 5 : U32)) || U32.is_eq(ty, Bool.pick(U32, high, 0, 1)))
       +flame = (tx >= 1 : U32) && (tx < 5 : U32) && (ty >= Bool.pick(U32, high, 1, 2) : U32) && (ty < 6 : U32)
-      Bool.pick(U32, core, Util.rgb(255, 238, 160),
-        Bool.pick(U32, flame, Util.rgb(240, 136, 36),
-          Bool.pick(U32, mid && (ty >= 6 : U32), Bool.pick(U32, U32.is_eq(tx, 3), Util.rgb(84, 58, 30), Util.rgb(112, 80, 42)), 0)))
+      Bool.pick(U32, core, texel(9, 0), Bool.pick(U32, flame, texel(7, 0), Bool.pick(U32, mid && (ty >= 6 : U32), texel(0, (tx - 2 : U32)), 0)))
 
 # the torch in the hand: 0 when another slot is chosen, 1 the flame low, 2
 # high

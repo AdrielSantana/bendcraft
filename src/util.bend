@@ -15,6 +15,10 @@ def u2f(+x: U32) -> F32:
 def on(+mask: U32, +bit: U32) -> Bool:
   ((mask .&. bit) > 0 : U32)
 
+# how far apart two words are
+def apart(+a: U32, +b: U32) -> U32:
+  (U32.max(a, b) - U32.min(a, b) : U32)
+
 def fracf(+x: F32) -> F32:
   (x - F32.floor(x) : F32)
 
@@ -51,13 +55,10 @@ def screen(+c: U32, +a: F32) -> U32:
 def dim(+c: U32, +k: F32) -> U32:
   rgb(scale((c / 65536 : U32), k), scale((c / 256 % 256 : U32), k), scale((c % 256 : U32), k))
 
-# the halvings from a square that covers `side` down to one of m
-def levels(fuel: Nat, +m: U32, +side: U32, +k: U32) -> U32:
-  match fuel:
-    case 0n:
-      k
-    case 1n+f:
-      Bool.pick(U32, (m >= side : U32), k, levels(f, (m * 2 : U32), side, (k + 1 : U32)))
+# the halvings from a square that covers `side` down to one of m, a power of
+# two
+def levels(+m: U32, +side: U32) -> Nat:
+  Nat.sub(U32.log2((U32.max(side, m) * 2 - 1 : U32)), U32.log2(m))
 
 # A float as a word of the world's array: its sign the top bit, the rest how
 # many of its parts of a whole it is. Bend tells a float's own bits, and
@@ -104,3 +105,23 @@ def four(w: Array<U32>, +p: U32, +q: U32) -> Array<U32> & Four:
 def put_four(w: Array<U32>, +p: U32, f: Four) -> Array<U32>:
   Four{a, b, c, d} = f
   Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, w, p, a), (p + 1 : U32), b), (p + 2 : U32), c), (p + 3 : U32), d)
+
+# what writes an array's map, or the world, at the column (x, z)
+def Put(-W: Type) -> Type:
+  W -> @+x: U32 -> @+z: U32 -> W
+
+# n columns from (x, z), a step of (dx, dz) apart
+def line(~W: Type, ~put: Put(W), n: Nat, w: W, +x: U32, +z: U32, +dx: U32, +dz: U32) -> W:
+  match n:
+    case 0n:
+      w
+    case 1n+k:
+      line(~W, ~put, k, put(w, x, z), (x + dx : U32), (z + dz : U32), dx, dz)
+
+# n lines of m columns from (x, z), a step of s apart both ways
+def lines(~W: Type, ~put: Put(W), n: Nat, +m: Nat, w: W, +x: U32, +z: U32, +s: U32) -> W:
+  match n:
+    case 0n:
+      w
+    case 1n+k:
+      lines(~W, ~put, k, m, line(~W, ~put, m, w, x, z, 0, s), (x + s : U32), z, s)

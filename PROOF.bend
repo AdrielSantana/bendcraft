@@ -6,9 +6,7 @@
 
 import Base
 import ./LAWS.bend as Laws
-import ./src/day.bend as Day
 import ./src/inventory.bend as Inventory
-import ./src/water.bend as Water
 import ./src/world.bend as World
 import bend-collections-laws-containers@1.0.0.0/proofs/lib/nat.bend as N
 import bend-collections-laws-containers@1.0.0.0/proofs/lib/u32.bend as U

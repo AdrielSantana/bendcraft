@@ -314,7 +314,7 @@ def main() -> IO(Unit):
       && U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 24.0), 456)
       && U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 80.0), 456)
       && U32.is_eq(Water.fog(False{}, 123, 456, 456, 0.0, 80.0), 123), "wet fog bounds and disable")
-    Lib.expect(picked(Player.waim(World.edit(World.edit(empty(), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8),
+    Lib.expect(picked(Player.aim(World.edit(World.edit(empty(), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8),
       64.5, 12.5, 64.5, 0.0, (0.0 - 1.0 : F32), 0.0)), "picking traverses water and finds the bottom")
     Lib.expect(Bool.not(shadow(Render.shadow_fin(False{}, 0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, Render.run_glance(23.0, ring_of(World.put_col([0 : U32^20n], World.col_at(0, 64, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
       0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, 0, 0)))), "water casts no solid shadow")

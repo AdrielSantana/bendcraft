@@ -242,7 +242,7 @@ law save_and_quit_survive_the_step:
   {Player.io_edges(65535) == 4352 : U32}
 
 # The still-water mask never turns water into a solid. These integer laws
-# cover generation and displacement; no flow is simulated yet.
+# cover generation and displacement.
 law water_fills_above_ground:
   {World.flood(10, 0) == 3072 : U32}
 

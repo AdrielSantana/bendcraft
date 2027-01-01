@@ -7,8 +7,8 @@ import ./src/save.bend as Save
 import ./src/util.bend as Util
 
 # Bendcraft: an endless voxel world you can walk, jump, break and build,
-# written in Bend and rendered by a `!` on the GPU (Metal) or on every core
-# (WebAssembly). The modules under src/ hold the world, the render and the
+# written in Bend and rendered by a `!` on the GPU (Metal, or WebGPU in the
+# page) or on every core. The modules under src/ hold the world, the render and the
 # player; test/ holds the windowless tests and the benches; LAWS.bend the
 # rules the checker proves.
 
@@ -80,10 +80,6 @@ def flipped(run: Run, hit: U32) -> Run:
   Run{on, last, from, stat, hud} = run
   Run{(on .^. hit : U32), last, from, stat, hud}
 
-def kept(r: Window & Result<&1, &1, U32 & String, Unit>) -> Window:
-  (window, done) = r
-  window
-
 # asks for full screen, or to leave it, when T's switch went over
 def filled(hit: Bool, window: Window, run: Run) -> IO(Window):
   match hit:
@@ -93,7 +89,7 @@ def filled(hit: Bool, window: Window, run: Run) -> IO(Window):
       Run{on, last, from, stat, hud} = run
       do IO<Window>:
         r : Window & Result<&1, &1, U32 & String, Unit> <- Window.fullscreen(window, Util.on(on, 65536))
-        IO.pure(Window, kept(r))
+        IO.pure(Window, Pair.fst(Window, Result<&1, &1, U32 & String, Unit>, r))
 
 def keyed(window: Window, old: Image, run: Run, r: Player.Game & U32, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   (g, +hit) = r
@@ -116,10 +112,6 @@ def show(window: Window, run: Run, r: Player.Game & Image, rest: Window -> Image
     shown : Window & Image & List<Event> <- Window.frame(window, image)
     after(shown, run, g, rest)
 
-def bare(r: Window & Image) -> Window:
-  (window, image) = r
-  window
-
 # the HUD drawn again, when a word of it changed
 def overlaid(same: Bool, window: Window, +hud: Hud.Hud) -> IO(Window):
   match same:
@@ -129,7 +121,7 @@ def overlaid(same: Bool, window: Window, +hud: Hud.Hud) -> IO(Window):
       Hud.Hud{w, h, sel, items, stat, flame} = hud
       do IO<Window>:
         r : Window & Image <- Window.overlay(window, w, h, Hud.image(hud))
-        IO.pure(Window, bare(r))
+        IO.pure(Window, Pair.fst(Window, Image, r))
 
 def drawn(window: Window, old: Image, run: Run, r: Player.Game & Hud.Hud, rest: Window -> Image -> Run -> Player.Game -> IO(Unit)) -> IO(Unit):
   Run{on, +last, +from, +stat, was} = run

@@ -36,8 +36,7 @@ def advance(g: Game, +ms: U32) -> Game:
   G{Flow.advance(w, clock, ms), px, py, pz, yaw, pit, vy, held, edge, sel, res, Day.run(clock, ms, Util.on(held, 32768), Util.on(held, 16384)), bag}
 
 # ---------- input ----------
-# Keys are a bitmask in `held` (w a s d 1..8, arrows 16..128, p 256, f 512, j l
-# 1024 2048, Esc 4096, space 8192, g h 16384 32768) and the edge of a press in `edge`. The
+# Keys are a bitmask in `held` (kmask) and the edge of a press in `edge`. The
 # window holds the mouse (main.bend), so its motion comes as looks; a left
 # press breaks, a right press places.
 
@@ -153,16 +152,9 @@ def aim_fin(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array
   Render.Ray{+code, t, rim, rim_end, tr} = ray
   aim_hit(Util.on(code, 1024), (code % 4 : U32), ox, oy, oz, dx, dy, dz, t, w)
 
-def aim(w: Array<U32>, +base: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> Array<U32> & (U32 & U32):
-  aim_fin(ox, oy, oz, dx, dy, dz, Render.walk_from(~False{}, ~False{}, 40n, w, base, 0, 0, ox, oy, oz, dx, dy, dz, 0.0))
-
-def waim_fin(meta: World.Meta, r: Array<U32> & (U32 & U32)) -> World.World & (U32 & U32):
-  (ring, ph) = r
-  (World.W{ring, meta}, ph)
-
-def waim(w: World.World, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> World.World & (U32 & U32):
+def aim(w: World.World, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> World.World & (U32 & U32):
   World.W{ring, +meta} = w
-  waim_fin(meta, aim(ring, World.base(meta), ox, oy, oz, dx, dy, dz))
+  World.whole(U32 & U32, meta, aim_fin(ox, oy, oz, dx, dy, dz, Render.walk_from(~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ox, oy, oz, dx, dy, dz, 0.0)))
 
 def write_block(act: Bool, w: World.World, +idx: U32, set: Bool, +what: U32) -> World.World:
   match act:
@@ -327,8 +319,8 @@ def step_bump(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, +land: Bool, 
   +lx = (npx - Util.u2f(cx) + 64.0 : F32)
   +lz = (npz - Util.u2f(cz) + 64.0 : F32)
   step_aim(lx, npy, lz, nvy, nyaw, npit, held, edge, sel, res, clock, bag,
-           waim(World.follow(U32.to_nat(Bool.pick(U32, (cz > 64 : U32), (cz - 64 : U32), (64 - cz : U32))), False{}, (cz > 64 : U32),
-                World.follow(U32.to_nat(Bool.pick(U32, (cx > 64 : U32), (cx - 64 : U32), (64 - cx : U32))), True{}, (cx > 64 : U32), w)),
+           aim(World.follow(U32.to_nat(Util.apart(cz, 64)), False{}, (cz > 64 : U32),
+                World.follow(U32.to_nat(Util.apart(cx, 64)), True{}, (cx > 64 : U32), w)),
                 lx, npy, lz, Render.look_x(nyaw, npit), Render.look_y(npit), Render.look_z(nyaw, npit)))
 
 def step_land(+npx: F32, +py: F32, +npz: F32, +ty: F32, +vy1: F32, bank: Bool,

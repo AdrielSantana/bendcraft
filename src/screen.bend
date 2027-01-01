@@ -61,7 +61,7 @@ def fresh(+rw: U32, +rh: U32, w: Array<U32>) -> Array<U32>:
 # the depth of the world's array that holds a render's grids too: 2^21
 # words to 735x462, 2^22 to 1470x924
 def room(+rw: U32, +rh: U32) -> Nat:
-  U32.to_nat(Util.levels(11n, 1048576, past(corners(pixels(rw, rh))), 20))
+  Nat.add(20n, Util.levels(1048576, past(corners(pixels(rw, rh)))))
 
 # ---------- the lanes' work ----------
 

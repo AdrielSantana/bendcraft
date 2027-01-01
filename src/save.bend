@@ -2,7 +2,6 @@ import Base
 import ./util.bend as Util
 import ./world.bend as World
 import ./player.bend as Player
-import ./inventory.bend as Inventory
 
 # SAVE AND LOAD: the edited columns and where the player stands, as text.
 #
@@ -20,15 +19,8 @@ def enc(+v: F32) -> U32:
 def dec(+n: U32) -> F32:
   (Util.u2f(n) / 1000.0 - 1000.0 : F32)
 
-def num_of(m: Maybe<&2, U32>) -> U32:
-  match m:
-    case None{}:
-      0
-    case Some{n}:
-      n
-
 def num(s: String) -> U32:
-  num_of(U32.read(s))
+  Maybe.default(&2, U32, U32.read(s), 0)
 
 # --- writing ---------------------------------------------------------------
 
@@ -36,9 +28,8 @@ def col_line(kv: Sigma<&2, &2, String, _ => World.Col>) -> String:
   (k, c) = kv
   World.Col{m, a, b, cc, d, water, lv} = c
   World.Levels{l0, l1, l2, l3, l4, l5, l6, l7} = lv
-  k ++ " " ++ U32.show(m) ++ " " ++ U32.show(a) ++ " " ++ U32.show(b) ++ " " ++ U32.show(cc) ++ " " ++ U32.show(d) ++ " " ++ U32.show(water)
-    ++ " " ++ U32.show(l0) ++ " " ++ U32.show(l1) ++ " " ++ U32.show(l2) ++ " " ++ U32.show(l3)
-    ++ " " ++ U32.show(l4) ++ " " ++ U32.show(l5) ++ " " ++ U32.show(l6) ++ " " ++ U32.show(l7)
+  String.join([k, U32.show(m), U32.show(a), U32.show(b), U32.show(cc), U32.show(d), U32.show(water),
+    U32.show(l0), U32.show(l1), U32.show(l2), U32.show(l3), U32.show(l4), U32.show(l5), U32.show(l6), U32.show(l7)], " ")
 
 def col_lines(kvs: List<&2, Sigma<&2, &2, String, _ => World.Col>>) -> String:
   match kvs:
@@ -58,8 +49,8 @@ def text_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, +sel: U32, clock:
   World.W{ring, +meta} = w
   World.Meta{m, +ox, +oz, q, np, gone} = meta
   (World.W{ring, meta},
-   "bendcraft 1 " ++ U32.show(ox) ++ " " ++ U32.show(oz) ++ " " ++ U32.show(enc(px)) ++ " " ++ U32.show(enc(py)) ++ " " ++ U32.show(enc(pz))
-   ++ " " ++ U32.show(enc(Util.wrap(yaw))) ++ " " ++ U32.show(enc(pit)) ++ " " ++ U32.show(sel) ++ " " ++ U32.show(clock) ++ counts_text(bag)
+   String.join(["bendcraft", "1", U32.show(ox), U32.show(oz), U32.show(enc(px)), U32.show(enc(py)), U32.show(enc(pz)),
+     U32.show(enc(Util.wrap(yaw))), U32.show(enc(pit)), U32.show(sel), U32.show(clock)], " ") ++ counts_text(bag)
    ++ col_lines(Map.to_list(&2, World.Col, m)))
 
 def text_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
@@ -102,9 +93,7 @@ def col_of(fs: List<&2, String>, m: Map<&2, World.Col>) -> Map<&2, World.Col>:
     case Con{k, Con{ms, Con{a, Con{b, Con{c, Con{d, Con{water, Con{l0, Con{l1, Con{l2, Con{l3, Con{l4, Con{l5, Con{l6, Con{l7, rest}}}}}}}}}}}}}}}:
       Map.set(&2, World.Col, m, k, World.Col{num(ms), num(a), num(b), num(c), num(d), num(water),
         World.Levels{num(l0), num(l1), num(l2), num(l3), num(l4), num(l5), num(l6), num(l7)}})
-    case Con{k, rest}:
-      m
-    case Nil{}:
+    case short:
       m
 
 def cols_of(ls: List<&2, String>, m: Map<&2, World.Col>) -> Map<&2, World.Col>:
@@ -113,11 +102,6 @@ def cols_of(ls: List<&2, String>, m: Map<&2, World.Col>) -> Map<&2, World.Col>:
       m
     case Con{l, rest}:
       cols_of(rest, col_of(String.split(l, ' '), m))
-
-def natural(m: Maybe<&2, Nat>) -> Nat:
-  match m:
-    case None{}: 0n
-    case Some{n}: n
 
 # the nine counts, zero where the header is short
 def counts_of(n: Nat, fs: List<&2, String>) -> List<&2, Nat>:
@@ -129,7 +113,7 @@ def counts_of(n: Nat, fs: List<&2, String>) -> List<&2, Nat>:
         case Nil{}:
           Con{0n, counts_of(p, Nil{})}
         case Con{h, t}:
-          Con{natural(Nat.read(h)), counts_of(p, t)}
+          Con{Maybe.default(&2, Nat, Nat.read(h), 0n), counts_of(p, t)}
 
 def game_of(fs: List<&2, String>, ls: List<&2, String>, +res: U32) -> Player.Game:
   match fs:
@@ -138,9 +122,7 @@ def game_of(fs: List<&2, String>, ls: List<&2, String>, +res: U32) -> Player.Gam
       +cz = num(oz)
       Player.G{World.load_world(World.W{Player.ring_for(res), World.Meta{cols_of(ls, Map.new(&2, World.Col)), cx, cz, Nil{}, 0, 0}}, cx, cz),
                dec(num(px)), dec(num(py)), dec(num(pz)), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 10 : U32), res, num(clock), counts_of(9n, counts)}
-    case Con{tag, rest}:
-      Player.start_at(res)
-    case Nil{}:
+    case short:
       Player.start_at(res)
 
 def parse(ls: List<&2, String>, +res: U32) -> Player.Game:

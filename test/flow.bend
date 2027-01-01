@@ -159,7 +159,7 @@ def gone(w: World.World) -> World.World & U32:
 
 def marks(w: World.World, +lx: U32, +lz: U32) -> World.World & U32:
   World.W{ring, +meta} = w
-  World.word_fin(meta, Array.get(U32, ring, World.mark_at(World.col_at(World.base(meta), lx, lz))))
+  World.whole(U32, meta, Array.get(U32, ring, World.mark_at(World.col_at(World.base(meta), lx, lz))))
 
 def measure(w: World.World, q: Ask) -> World.World & U32:
   match q:
