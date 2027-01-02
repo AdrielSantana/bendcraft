@@ -20,7 +20,7 @@ def leaf() -> World.World:
 def squares(+u: F32, +v: F32) -> U32:
   Bool.pick(U32, U32.is_eq((Util.hash(F32.to_u32((u * 16.0 : F32)), F32.to_u32((v * 16.0 : F32)), 5) % 4 : U32), 0), 0, 4278190080)
 
-def skinned(w: Array<U32>) -> Array<U32>: Skins.lay(w, 5, Skins.made(~squares, Leaves.gaps(), 0))
+def skinned(w: Array<U32>) -> Array<U32>: Skins.made(~squares, 5, Leaves.gaps(), 0, w)
 
 def ring() -> Array<U32>:
   skinned(ring_of(World.edit(leaf(), 64, 64, 12, True{}, 2)))

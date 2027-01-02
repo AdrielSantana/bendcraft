@@ -293,7 +293,7 @@ chosen, `items` the sixteen counts shown, seven bits each, 100 for `99+`
 (`Inventory.hud`; the bucket's is its full cells), `stat` the readout, bits
 0..9 the tenths of a millisecond and 10..17 the frames a second
 (`Hud.stat_of`; zero hides it), `flame` the torch in the hand, and `art` the blocks' pictures, sixteen in one
-image, made with the skins (`Skins.pictures`). A new part
+tree of the HUD's own type, made with the skins (`Skins.pictures`). A new part
 needs its box in `Hud.touched`, or the tree leaves it out. A slot of the bar
 is a type: `Me.bag` keeps sixteen full `Nat` counts, the bucket's units at 8,
 none for the torch at 9.
@@ -406,7 +406,7 @@ on the span they leave it (`Walk.span`); a walk of its own, `walk_from`, has
 no span and is the truth to hold it against.
 - The blocks' skins (`src/skin.bend`, `docs/engine.md`): 23 of 87382 words
 each, with room for one more, the finest 256x256 texels first, a word a texel, the height over the
-colour; `Skins.clad` makes them on the host's cores and lays them, and a world
+colour; `Skins.clad` draws them there one after another, and a world
 it did not dress shows black blocks (a test's `Lib.hued` gives each skin one
 colour). A design is a def `@+u: F32 -> @+v: F32 -> U32` of `src/noise.bend`'s
 noises, whole cells a side so that it closes on itself; a jump of its height
@@ -510,5 +510,7 @@ do not run `make publish`, and do not push, unless the user asks.
 `--library`, which wants `emcc` installed; its frame goes to the GPU by WebGPU,
 or stays on the cores where the browser lends none. Its canvas, its menu and
 the saved world are `site/index.html`'s. `make page-test` plays it in headless
-Chrome, on the cores. The native game needs none of it.
+Chrome, on the cores. The native game needs none of it. Host code opens no
+`Image` and forks nothing: with either, the page brings every frame's image home
+from the GPU, megabytes a frame (`docs/engine.md`); `make page-test` fails then.
 

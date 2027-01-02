@@ -7,17 +7,23 @@ import ./lib.bend as Lib
 # left corner printed a character a pixel: # a lit dot, . the box, a blank
 # where the scene shows. `bend test/readout.bend`.
 
+# the HUD's image as the type of the tree that Hud.dot_of reads
+def art(img: Image) -> Hud.Art:
+  match img:
+    case Pix{c}: Hud.Dot{c}
+    case Qua{a, b, c, d}: Hud.Arts{art(a), art(b), art(c), art(d)}
+
 def mark(+c: U32) -> String:
   Bool.pick(String, U32.is_eq(c, Hud.ink(16777215)), "#", Bool.pick(String, U32.is_eq(c, Hud.ink(1052696)), ".", " "))
 
-def row(n: Nat, +img: Image, +x: U32, +y: U32) -> String:
+def row(n: Nat, +img: Hud.Art, +x: U32, +y: U32) -> String:
   match n:
     case 0n:
       ""
     case 1n+m:
       mark(Hud.dot_of(img, 256, x, y)) ++ row(m, img, (x + 1 : U32), y)
 
-def rows(n: Nat, +img: Image, +y: U32) -> IO(Unit):
+def rows(n: Nat, +img: Hud.Art, +y: U32) -> IO(Unit):
   match n:
     case 0n:
       IO.pure(Unit, Unit{})
@@ -29,11 +35,11 @@ def rows(n: Nat, +img: Image, +y: U32) -> IO(Unit):
 # a HUD with everything on: the torch chosen and in the hand, counts, the
 # readout
 def full(w: U32, h: U32) -> Hud.Hud:
-  Hud.Hud{w, h, 9, Util.Four{1234567, 7654321, 42, 99}, Hud.stat_of(164, 60), 2, Pix{128}}
+  Hud.Hud{w, h, 9, Util.Four{1234567, 7654321, 42, 99}, Hud.stat_of(164, 60), 2, Hud.Dot{128}}
 
 # how many of n pixels spread over the HUD of 735 x 462 are solid, or a
 # number past them all if its tree and Hud.colour part at one
-def solid(n: Nat, +img: Image, +i: U32, +sum: U32) -> U32:
+def solid(n: Nat, +img: Hud.Art, +i: U32, +sum: U32) -> U32:
   match n:
     case 0n:
       sum
@@ -63,5 +69,5 @@ def packing(n: Nat, +fps: U32) -> IO(Unit):
 def main() -> IO(Unit):
   do IO<Unit>:
     packing(257n, 0)
-    rows(19n, Hud.image(full(512, 512)), 0)
-    Lib.expect(between(solid(16170n, Hud.image(full(735, 462)), 0, 0), 300, 16170), "the HUD's tree leaves no part of it out")
+    rows(19n, art(Hud.image(full(512, 512))), 0)
+    Lib.expect(between(solid(16170n, art(Hud.image(full(735, 462))), 0, 0), 300, 16170), "the HUD's tree leaves no part of it out")

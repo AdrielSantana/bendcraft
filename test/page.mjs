@@ -89,11 +89,14 @@ try {
     }
   };
 
+  // the compiler leaves the drawing out where the host opens an Image
+  say(readFileSync(join(site, "bendcraft.wasm.js"), "utf8").includes("gpu.draw("), "a frame's image stays on the GPU", "the host opens an Image");
   await send("Runtime.enable");
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1470, height: 924, screenWidth: 1470, screenHeight: 924, deviceScaleFactor: 1, mobile: false });
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: "var frames = 0; { const f = CanvasRenderingContext2D.prototype, c = f.clearRect;"
-    + " f.clearRect = function(...a) { frames += 1; return c.apply(this, a); }; }" });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "var frames = 0, hid = 0; { const f = CanvasRenderingContext2D.prototype, c = f.clearRect;"
+    + " f.clearRect = function(...a) { frames += 1; return c.apply(this, a); };"
+    + " const s = Storage.prototype, t = s.setItem; s.setItem = function(...a) { hid += document.hidden; return t.apply(this, a); }; }" });
   await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/${query}` });
   await sleep(800);
   await send("Page.bringToFront");
@@ -134,23 +137,22 @@ try {
   const back = await world();
   say(back.x === left.x && back.z === left.z && back.cols === left.cols && back.yaw === left.yaw, "the world is there again", JSON.stringify([left, back]));
   await shot("back");
-  // the page's own saves: the seconds until there is one, or null
-  const saved = async (limit) => {
-    await run("localStorage.clear()");
+  // the page's own saves: the seconds until `made` is so, or null
+  const saved = async (limit, made) => {
     for (const from = Date.now(); Date.now() < from + limit * 1000; await sleep(50)) {
-      if (await run("localStorage.length") > 0) {
+      if (await run(made)) {
         return (Date.now() - from) / 1000;
       }
     }
     return null;
   };
-  say(await saved(12) !== null, "it saves by itself", "nothing in 12 s");
+  await run("localStorage.clear()");
+  say(await saved(12, "localStorage.length > 0") !== null, "it saves by itself", "nothing in 12 s");
   const { windowId } = await send("Browser.getWindowForTarget");
-  const hidden = saved(5);
   await run("document.exitFullscreen()");
   await send("Browser.setWindowBounds", { windowId, bounds: { windowState: "minimized" } });
-  const after = await hidden;
-  say(after !== null && await run("document.hidden"), "it saves when it is hidden, in " + after + " s", after);
+  const after = await saved(5, "hid > 0");
+  say(after !== null, "it saves when it is hidden, in " + after + " s", "nothing in 5 s");
 } finally {
   const gone = new Promise((r) => chrome.on("exit", r));
   chrome.kill("SIGKILL");

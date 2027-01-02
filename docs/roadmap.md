@@ -70,6 +70,10 @@ The page in the browser runs on its GPU since 2026-12-31, at
   distance, and a float rounds it into the block beside.
 - **The skins**: the glitter of snow under the sun, and sand whose ripples
   fade in places, by the world's place as the stains are.
+- **The page's opening**: the shader takes Chrome 16 s the first time, and the
+  skins are born on one core, 0.3 s on the host, for what stays on the GPU is
+  ruled by the whole program ([engine.md](engine.md), the page). Ruled by the
+  step of `IO`, a fork where no `!` follows would harm nothing.
 - **The bucket** scoops from the bottom, the cell before the solid the
   crosshair meets; a scoop at the surface waits for the next change to the
   water.

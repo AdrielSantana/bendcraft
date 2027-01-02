@@ -486,8 +486,8 @@ or one, a word a texel, the relief's height over the colour's three bytes
 (`src/skin.bend`). There is no picture file: each is a pure function of
 `(u, v)`, a few dozen noises (`src/noise.bend`) in a module a family
 (`src/rock.bend`, `src/soil.bend`, `src/plant.bend`, `src/brick.bend`,
-`src/ice.bend`), run once a texel when the world is born, every skin on a core
-of its own (`src/skins.bend`). After a skin's texels come their halved levels,
+`src/ice.bend`), run once a texel when the world is born, one skin after
+another (`src/skins.bend`). After a skin's texels come their halved levels,
 down to one texel, and its card: how deep it is, what it mirrors and how
 tightly, how round its edges are, what light comes through it, how it may be
 laid, what of it takes the climate's green. A type has a skin for its sides
@@ -766,8 +766,7 @@ rest is the look. What was read more closely:
 On the host an edit takes what its light does: a block in the open
 0.03 ms, a torch 0.2, a hole in the roof of a hall 0.5 at a height of 100
 and 0.8 at the world's top. A shift of the window takes 0.6, 2000
-edits or none, the world's birth 50, and its skins 55 on the M5's cores, 345
-on one.
+edits or none, the world's birth 50 and its skins 310.
 
 `test/trace.py` goes one level down: it patches the emitted C so that the
 GPU's clock is read around each turn of the `!`, or around each of a turn's
@@ -849,33 +848,38 @@ keeps the one it saves; Bend's `guide/EFFECTS.md` has the rest. The page
 presses the game's own save key when it is hidden, which saves in about a
 second, and every ten seconds, for a tab closed outright: no frame shows it
 with 300 columns edited, and one is some 30 ms late with 3000. On an M5's
-ten cores the start view runs at 52 frames a second with 367×231 rays and at
-14 with 735×462, the picture is the native cores' to the bit, and the old
-world's eight views took 1.2 times the native cores' time.
+ten cores the start view runs at 29 frames a second with 367×231 rays and at
+10 with 735×462.
 
 The cores draw the first frames, while the browser compiles the shader, and
 all of them where it lends no GPU; the tab's title says which. The page's GPU
 shares no memory with the game, so each side keeps the world's array and a
 frame sends the words stored since the last, 1.4 kB when nothing is built, at
-any size. The image stays on the GPU, which draws it too. What comes home is 5
-to 17 kB by the picture's size, the marks of what the lanes stored, and the
+any size. What comes home is 33 kB, the marks of what the lanes stored, and the
 game reads none of that. The one large copy is the whole array's, in the frame
-that takes over from the cores: 33 ms for 2^21 words and 65 for 2^22 on
-2026-12-31; it has held 2^23 at either size since the skins, not timed yet.
+that takes over from the cores: 40 ms.
 
-On an M5 in Chrome 159, the same eight views in the page, the real clock,
-120 frames each (2026-12-31):
+The image stays on the GPU, which draws it too, as long as the program's host
+opens no `Image` and forks nothing (a `!` after a fork may run on a core, which
+would open the last one). The hotbar's pictures are a tree of their own
+(`Hud.Art`) and the skins are born one after another for that: with either as it
+was, every frame sent 42 kB and brought 1.1 MB home at 64×40. `make page-test`
+asks the module for it.
+
+On an M5 in Chrome 159, on battery, `make limit`'s nine places, the frozen
+lake, the yard, a pool and a river, the real clock, 120 frames each
+(2027-01-02):
 
 | rays | frames a second | the wait for the GPU, unhurried |
 |---|---|---|
-| 367×231 | 59 to 64, the screen's own | |
-| 735×462 | 59 to 69, the screen's own | 5.6 to 9.3 ms |
-| 1470×924 | 46 to 66, the lake in the rain the least | 9.4 to 22.9 ms |
+| 367×231 | 56 to 64, the screen's own | |
+| 735×462 | 58 to 70, the screen's own | 4.1 to 10.5 ms |
+| 1470×924 | 26 to 59, the frozen lake underfoot the least | 12 to 36 ms |
 
 The last column is of a page that does not wait for the screen: under the real
 clock a GPU with time to spare slows itself down, and 735×462 reads 14 ms. When
 everything was copied both ways 1470×924 ran at 14 frames a second. The Mac's
-pictures are the cores' but for 0.4 pixels in a thousand over 8 levels at most,
-from the floats that Metal reorders; a play of 1600 frames that walks, digs,
+pictures are the cores' but for 0.1 pixels in a thousand over 8 levels at most
+from 735×462 up, from the floats that Metal reorders; a play of 1600 frames that walks, digs,
 builds and moves water leaves the same save, to the byte; and 8000 frames at
-64×40 and 4500 at 735×462 ran without a fault.
+64×40, 4500 at 735×462 and 4000 over the ice ran without a fault.

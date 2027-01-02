@@ -457,8 +457,10 @@ means revisiting that rule first. What the runtime allows:
     block, drawn in the tile to break its grid, are what shows the grid: from
     15 blocks the eye finds them every two. What is wider than a stone comes
     from the world's place.
-- **Every skin on a core** — kept. The twenty-three take 345 ms on one and
-    55 on the M5's ten, half of it the leaves', the dearest.
+- **Every skin on a core** — dropped the same day. The twenty-three take 310
+    ms on one, the leaves 40 of it, and 55 on the M5's ten; but a program whose
+    host forks has every frame's image brought home from a page's GPU
+    ([engine.md](engine.md), the page), and the birth comes once.
 
 ## Passes and primitives
 

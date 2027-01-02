@@ -157,7 +157,7 @@ def loop(fuel: Nat, window: Window, old: Image, run: Run, g: Player.Game) -> IO(
       turn(window, old, run, g, w => i => s => h => loop(f, w, i, s, h))
 
 # the switches on at the start go over as if their keys were pressed
-def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, +me: Player.Me, r: World.World & Image) -> IO(Unit):
+def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, +me: Player.Me, r: World.World & Hud.Art) -> IO(Unit):
   (w, art) = r
   keyed(window, Pix{0}, Run{0, t, Player.spot(me), Stat{t, 0, 0, 0, 0}, Hud.pictured(hud, art)}, (Player.G{w, me}, on), w => i => s => h => loop(U32.to_nat(4294967295), w, i, s, h))
 

@@ -9,11 +9,17 @@ import ./torch.bend as Torch
 # render, and no ray pays for it. A pixel is 0 where the scene shows, else
 # its colour. main.bend draws it again when a word of it changes.
 
+# the blocks' pictures, a tree as an Image is but none: where a program's host
+# opens an Image, a page brings every frame's home from its GPU
+type Art is Data:
+  Dot{c: U32}
+  Arts{a: Art, b: Art, c: Art, d: Art}
+
 # the screen it is laid out on, w x h; the choice; the counts; the readout's
 # numbers (stat_of); the torch in the hand (Torch.flame); and the blocks'
 # pictures (Skins.pictures)
 type Hud is Data:
-  Hud{w: U32, h: U32, sel: U32, items: Util.Four, stat: U32, flame: U32, art: Image}
+  Hud{w: U32, h: U32, sel: U32, items: Util.Four, stat: U32, flame: U32, art: Art}
 
 # the hotbar: a slot a type, water's the bucket, in a row along the bottom,
 # 20 px each 4 apart, the chosen one framed in white
@@ -29,9 +35,9 @@ def across(+wide: U32) -> U32:
 # a screen over a render w x h shown `wide` points across, with nothing on it
 # yet, a choice no game makes
 def blank(+w: U32, +h: U32, +wide: U32) -> Hud:
-  Hud{across(wide), (h * across(wide) / w : U32), 16, Util.Four{0, 0, 0, 0}, 0, 0, Pix{0}}
+  Hud{across(wide), (h * across(wide) / w : U32), 16, Util.Four{0, 0, 0, 0}, 0, 0, Dot{0}}
 
-def pictured(hud: Hud, art: Image) -> Hud:
+def pictured(hud: Hud, art: Art) -> Hud:
   Hud{w, h, sel, items, stat, flame, none} = hud
   Hud{w, h, sel, items, stat, flame, art}
 
@@ -131,13 +137,13 @@ def count_col(+n: U32, +lx: U32, +ly: U32) -> U32:
   +lit = (lx >= 5 : U32) && (lx < 16 : U32) && (ly >= 11 : U32) && (ly < 16 : U32) && dot(g, ((lx - 5) % 4 : U32), (ly - 11 : U32))
   Bool.pick(U32, lit, Bool.pick(U32, U32.is_eq(n, 0), Util.rgb(144, 144, 152), Util.rgb(255, 255, 255)), Util.rgb(16, 16, 24))
 
-# the colour at (x, y) of an image: whether it lies in the lower half and in the
-# right one, and s the half of a half
-def spot(img: Image, low: Bool, right: Bool, +s: U32, +x: U32, +y: U32) -> U32:
-  match img:
-    case Pix{c}:
+# the colour at (x, y) of the pictures: whether it lies in the lower half and in
+# the right one, and s the half of a half
+def spot(art: Art, low: Bool, right: Bool, +s: U32, +x: U32, +y: U32) -> U32:
+  match art:
+    case Dot{c}:
       c
-    case Qua{a, b, c, d}:
+    case Arts{a, b, c, d}:
       match low:
         case False{}:
           match right:
@@ -148,17 +154,17 @@ def spot(img: Image, low: Bool, right: Bool, +s: U32, +x: U32, +y: U32) -> U32:
             case False{}: spot(c, Util.on(y, s), Util.on(x, s), (s / 2 : U32), x, y)
             case True{}: spot(d, Util.on(y, s), Util.on(x, s), (s / 2 : U32), x, y)
 
-# the colour at (x, y) of an image of 2s a side
-def dot_of(img: Image, +s: U32, +x: U32, +y: U32) -> U32: spot(img, Util.on(y, s), Util.on(x, s), (s / 2 : U32), x, y)
+# the colour at (x, y) of pictures 2s a side
+def dot_of(art: Art, +s: U32, +x: U32, +y: U32) -> U32: spot(art, Util.on(y, s), Util.on(x, s), (s / 2 : U32), x, y)
 
 # a type's dot (x, y): its picture, 16 a side, lies among the sixteen as its
 # number's bits say, across and down by turns (Skins.pictures)
-def face_at(art: Image, +what: U32, +x: U32, +y: U32) -> U32:
+def face_at(art: Art, +what: U32, +x: U32, +y: U32) -> U32:
   dot_of(art, 32, (x + (what .&. 1) * 16 + (what .&. 4) * 8 : U32), (y + (what .&. 2) * 8 + (what .&. 8) * 4 : U32))
 
 # the bucket's swatch is the water's blue, its count the full cells it
 # holds; the torch's is a torch, with no count
-def slot_col(art: Image, +sel: U32, items: Util.Four, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
+def slot_col(art: Art, +sel: U32, items: Util.Four, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
   +i = (slot - 1 : U32)
   +lx = ((pxi - bar_x(rw)) % 24 : U32)
   +ly = (pyi - (rh - 30) : U32)
@@ -176,7 +182,7 @@ def of(was: Hud, stat: U32, me: Player.Me) -> Hud:
   Hud{w, h, sel, Inventory.hud(bag), stat, Torch.flame(sel, clock), art}
 
 # the slot at this pixel, or nothing
-def slot_px(inside: Bool, art: Image, sel: U32, items: Util.Four, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:
+def slot_px(inside: Bool, art: Art, sel: U32, items: Util.Four, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:
   match inside:
     case False{}:
       0
