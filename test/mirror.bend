@@ -8,6 +8,7 @@ import ../src/wet.bend as Wet
 import ../src/render.bend as Render
 import ../src/looks.bend as Looks
 import ../src/world.bend as World
+import ../src/heights.bend as Heights
 import ../src/player.bend as Player
 
 # The water's mirror, windowless: its walk over the world, and the byte it
@@ -63,8 +64,8 @@ def main() -> IO(Unit):
     Lib.expect(walk(walled(Player.start()), 20.5, 30.5, 70.5, 1.0, 0.0, 0.0, 0, 0.0), "a block past the walk's 32 steps is not met")
     Lib.expect(walk(walled(Player.start()), 32.5, 30.5, 70.5, 1.0, 0.0, 0.0, 1, 27.5)
       && walk(walled(Player.start()), 50.5, 30.5, 60.8, 0.70710678, 0.0, 0.70710678, 1, (9.5 / 0.70710678 : F32)), "what lies within the reach is met, along an axis and across")
-    Lib.expect(walk(edged(Player.start()), 4.5, 31.9, 70.5, (0.0 - 1.0 : F32), 0.0, 0.0, 1, 3.5)
-      && walk(edged(Player.start()), (0.0 - 15.5 : F32), 31.9, 70.5, (0.0 - 1.0 : F32), 0.0, 0.0, 0, 0.0),
+    Lib.expect(walk(edged(Player.start()), 4.5, (Heights.roof() - 0.1 : F32), 70.5, (0.0 - 1.0 : F32), 0.0, 0.0, 1, 3.5)
+      && walk(edged(Player.start()), (0.0 - 15.5 : F32), (Heights.roof() - 0.1 : F32), 70.5, (0.0 - 1.0 : F32), 0.0, 0.0, 0, 0.0),
       "a walk that starts past the window's side meets none of its blocks")
     Lib.expect(Lib.near(Water.reach(21.0, 1.0, 0.0, 0.0), 0.0, 0.0001) && Lib.near(Water.reach(24.5, 1.0, 0.0, 0.0), 0.5, 0.0001)
       && Lib.near(Water.reach(28.0, 0.0, 0.0, (0.0 - 1.0 : F32)), 1.0, 0.0001) && Lib.near(Water.reach(40.0, 1.0, 0.0, 0.0), 1.0, 0.0001)

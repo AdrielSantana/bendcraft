@@ -83,10 +83,10 @@ law nib_top_of_the_word:
 # ground snow. The packed word the loader writes reads back the same.
 
 law top_is_grass:
-  {World.tnib(11, 12) == 0 : U32}
+  {World.tnib((Heights.sea() - 1 : U32), Heights.sea()) == 0 : U32}
 
 law submerged_grass_heights_are_dirt:
-  {List.map(~U32, ~U32, ~(+h => World.tnib((h - 1 : U32), h)), [7, 8, 9, 10, 11])
+  {List.map(~U32, ~U32, ~(+k => World.tnib((Heights.sea() - k - 1 : U32), (Heights.sea() - k : U32))), [1, 2, 3, 4, 5])
     == [1, 1, 1, 1, 1] : List<U32>}
 
 law packed_lake_floor_is_dirt:
@@ -99,10 +99,10 @@ law deep_is_stone:
   {World.tnib(5, 10) == 2 : U32}
 
 law low_top_is_sand:
-  {World.tnib(5, 6) == 3 : U32}
+  {World.tnib((World.sand() - 1 : U32), World.sand()) == 3 : U32}
 
 law high_top_is_snow:
-  {World.tnib(25, 26) == 7 : U32}
+  {(World.tnib((World.snow() - 1 : U32), World.snow()), World.tnib(World.snow(), (World.snow() + 1 : U32))) == (7, 7) : U32 & U32}
 
 law packed_word_reads_back:
   {World.nib_get(World.types_word(1, 12, 0, 0), 11) == 0 : U32}
@@ -121,17 +121,18 @@ law leaves_over_the_trunk:
 law grass_under_the_trunk:
   {World.nib_get(World.types_word(1, 12, 61440, 196608), 11) == 0 : U32}
 
-# All 32 column heights: only dry grass can root a generated tree.
+# From twelve under the sea to seven over the first snow: only dry grass can
+# root a generated tree.
 law trees_reject_submerged_ground:
-  {List.map(~U32, ~Bool, ~(h => World.tree_ground(h)), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  {List.map(~U32, ~Bool, ~(k => World.tree_ground((Heights.sea() - k : U32))), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     == [False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}] : List<Bool>}
 
 law trees_accept_dry_grass:
-  {List.map(~U32, ~Bool, ~(h => World.tree_ground(h)), [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24])
+  {List.map(~U32, ~Bool, ~(k => World.tree_ground((Heights.sea() + k : U32))), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     == [True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}] : List<Bool>}
 
 law trees_reject_snow_heights:
-  {List.map(~U32, ~Bool, ~(h => World.tree_ground(h)), [25, 26, 27, 28, 29, 30, 31])
+  {List.map(~U32, ~Bool, ~(k => World.tree_ground((World.snow() + k : U32))), [0, 1, 2, 3, 4, 5, 6])
     == [False{}, False{}, False{}, False{}, False{}, False{}, False{}] : List<Bool>}
 
 # --- the keys: one the game does not know sets no bit --------------------

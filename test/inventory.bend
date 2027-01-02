@@ -142,7 +142,7 @@ def main() -> IO(Unit):
       world_of(press(106, fixture(Inventory.empty(), 0))))), sand(), World.pk_u(64, 10, 66), False{}, 0), "breaking the same air twice gives one item")
     Lib.expect(cell(edited(Player.edit_world(True{}, World.pk_u(64, 10, 66), True{}, 3,
       world_of(fixture(sand(), 3)))), sand(), World.pk_u(64, 10, 66), True{}, 3), "occupied cell does not spend")
-    Lib.expect(cell(edited(Player.edit_world(True{}, 524288, True{}, 3,
+    Lib.expect(cell(edited(Player.edit_world(True{}, World.pk_u(128, 0, 0), True{}, 3,
       world_of(fixture(sand(), 3)))), sand(), World.pk_u(64, 10, 65), False{}, 0), "out of bounds placement does not spend")
     Lib.expect(cell(Player.step_edit(Player.Me{64.5, 10.5, 64.5, 0.0, 0.0, 0.0, 0, 2048, 3, Player.res512(), 786432, sand()},
       empty_world(), ((1 + World.pk_u(64, 10, 64) : U32), (1 + World.pk_u(64, 10, 66) : U32))),

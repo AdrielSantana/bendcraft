@@ -3,6 +3,7 @@ import ../src/camera.bend as Camera
 import ../src/walk.bend as Walk
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/heights.bend as Heights
 import ../src/layout.bend as Layout
 import ../src/looks.bend as Looks
 import ../src/water.bend as Water
@@ -297,13 +298,13 @@ def main() -> IO(Unit):
       && U32.is_ne(fog_ray_y(2149580808, 2, 2, 50), Util.rgb(100, 140, 180)), "the mist through a wet side exit reaches the same tinted sky")
     Lib.expect(U32.is_eq(fog_ray_w(2157969416, 2.5, World.edit(pool_at(78n, empty(), 50, 2, 128), 58, 64, 2, True{}, 2)),
       Util.rgb(100, 140, 180)), "water past the mist's reach stays hidden, the wall behind it too: the exact sky")
-    Lib.expect(U32.is_eq(fog_ray(6291464, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, 1.5))
-      && U32.is_eq(fog_ray(6291464, 128, 100), Water.ink_at(Water.colour(0.8), 0.8, 1.5))
+    Lib.expect(U32.is_eq(fog_ray(6291464, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, Water.drop(10.5)))
+      && U32.is_eq(fog_ray(6291464, 128, 100), Water.ink_at(Water.colour(0.8), 0.8, Water.drop(10.5)))
       && (fog_ray(6291464, 128, 40) < Water.colour(0.8) : U32), "underwater wall and ray limit converge to the same fog colour, the water's at the eye's depth")
-    Lib.expect(U32.is_ne(fog_ray(2097160, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, 1.5)), "water fog has its own flag")
+    Lib.expect(U32.is_ne(fog_ray(2097160, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, Water.drop(10.5))), "water fog has its own flag")
     Lib.expect(F32.is_eq(Water.light(0.0), 1.0) && Lib.near(Water.light(3.0), 0.575, 0.0001) && Lib.near(Water.light(6.0), 0.15, 0.0001)
-      && Lib.near(Water.light(30.0), 0.15, 0.0001) && F32.is_eq(Water.drop(12.0), 0.0) && F32.is_eq(Water.drop(14.0), 0.0)
-      && F32.is_eq(Water.drop(9.5), 2.5), "the light left under the surface: all of it at the level, a sixth six blocks down")
+      && Lib.near(Water.light(30.0), 0.15, 0.0001) && F32.is_eq(Water.drop(Heights.level()), 0.0) && F32.is_eq(Water.drop((Heights.level() + 2.0 : F32)), 0.0)
+      && F32.is_eq(Water.drop((Heights.level() - 2.5 : F32)), 2.5), "the light left under the surface: all of it at the level, a sixth six blocks down")
     Lib.expect(U32.is_eq(fog_ray_y(2151677960, 2, 128, 50), Util.rgb(100, 140, 180)), "water off keeps the air fog and the mist: a wall in the mist is the exact sky")
     Lib.expect(U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 0.0), 123)
       && U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 24.0), 456)
