@@ -194,13 +194,18 @@ def owned(~sky: Bool, +dims: Bool, +base: U32, +at: U32, +solid: U32, +leaf: U32
 type Masks is Type:
   Masks{w: Array<U32>, jobs: List<&2, U32>, solid: U32, leaf: U32}
 
-def leaf_read(+solid: U32, jobs: List<&2, U32>, r: Array<U32> & U32) -> Masks:
+# ice lets light by as a leaf does, and is asked with them
+def ice_read(solid: U32, leaf: U32, jobs: List<&2, U32>, r: Array<U32> & U32) -> Masks:
+  (w, ice) = r
+  Masks{w, jobs, solid, (leaf .|. ice : U32)}
+
+def leaf_read(+slot: U32, +solid: U32, jobs: List<&2, U32>, r: Array<U32> & U32) -> Masks:
   (w, leaf) = r
-  Masks{w, jobs, solid, leaf}
+  ice_read(solid, leaf, jobs, Array.get(U32, w, Layout.ice_at(slot)))
 
 def solid_read(+slot: U32, jobs: List<&2, U32>, r: Array<U32> & U32) -> Masks:
   (w, +solid) = r
-  leaf_read(solid, jobs, Array.get(U32, w, Layout.leaf_at(slot)))
+  leaf_read(slot, solid, jobs, Array.get(U32, w, Layout.leaf_at(slot)))
 
 def masked(+slot: U32, r: Array<U32> & List<&2, U32>) -> Masks:
   (w, jobs) = r

@@ -22,6 +22,8 @@ def plan() -> List<Run>:
    off("shadow off       ", Looks.shadow(), 0),
    off("occlusion off    ", Looks.occlusion(), 0),
    off("texture off      ", Looks.texture(), 0),
+   off("relief off       ", Looks.relief(), 0),
+   off("ice off          ", Looks.ice(), 0),
    off("distance fog off ", Looks.fog(), 0),
    off("day cycle off    ", Looks.day(), 0),
    off("sky gradient off ", Looks.gradient(), 0),

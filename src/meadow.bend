@@ -47,7 +47,7 @@ def green_at(+x: U32, +z: U32) -> U32:
   (Layout.greens() + x % 256 * 256 + z % 256 : U32)
 
 # the green of a mild place, the bar's
-def temperate() -> U32: Util.rgb(100, 165, 64)
+def temperate() -> U32: Util.rgb(98, 146, 72)
 
 # the green of the column (x, z) of the window, or the mild one everywhere
 def green(on: Bool, w: Array<U32>, +fm: U32, +x: F32, +z: F32) -> Array<U32> & U32:

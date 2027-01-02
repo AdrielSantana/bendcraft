@@ -7,25 +7,6 @@ import ./lib.bend as Lib
 # left corner printed a character a pixel: # a lit dot, . the box, a blank
 # where the scene shows. `bend test/readout.bend`.
 
-def look(img: Image, top: Bool, left: Bool, +h: U32, +x: U32, +y: U32) -> U32:
-  match img:
-    case Pix{c}:
-      c
-    case Qua{tl, tr, bl, br}:
-      match top:
-        case True{}:
-          match left:
-            case True{}:
-              look(tl, (y < (h / 2) : U32), (x < (h / 2) : U32), (h / 2 : U32), x, y)
-            case False{}:
-              look(tr, (y < (h / 2) : U32), ((x - h) < (h / 2) : U32), (h / 2 : U32), (x - h : U32), y)
-        case False{}:
-          match left:
-            case True{}:
-              look(bl, ((y - h) < (h / 2) : U32), (x < (h / 2) : U32), (h / 2 : U32), x, (y - h : U32))
-            case False{}:
-              look(br, ((y - h) < (h / 2) : U32), ((x - h) < (h / 2) : U32), (h / 2 : U32), (x - h : U32), (y - h : U32))
-
 def mark(+c: U32) -> String:
   Bool.pick(String, U32.is_eq(c, Hud.ink(16777215)), "#", Bool.pick(String, U32.is_eq(c, Hud.ink(1052696)), ".", " "))
 
@@ -34,7 +15,7 @@ def row(n: Nat, +img: Image, +x: U32, +y: U32) -> String:
     case 0n:
       ""
     case 1n+m:
-      mark(look(img, (y < 256 : U32), (x < 256 : U32), 256, x, y)) ++ row(m, img, (x + 1 : U32), y)
+      mark(Hud.dot_of(img, 256, x, y)) ++ row(m, img, (x + 1 : U32), y)
 
 def rows(n: Nat, +img: Image, +y: U32) -> IO(Unit):
   match n:
@@ -48,7 +29,7 @@ def rows(n: Nat, +img: Image, +y: U32) -> IO(Unit):
 # a HUD with everything on: the torch chosen and in the hand, counts, the
 # readout
 def full(w: U32, h: U32) -> Hud.Hud:
-  Hud.Hud{w, h, 9, Util.Four{1234567, 7654321, 42, 99}, Hud.stat_of(164, 60), 2}
+  Hud.Hud{w, h, 9, Util.Four{1234567, 7654321, 42, 99}, Hud.stat_of(164, 60), 2, Pix{128}}
 
 # how many of n pixels spread over the HUD of 735 x 462 are solid, or a
 # number past them all if its tree and Hud.colour part at one
@@ -59,7 +40,7 @@ def solid(n: Nat, +img: Image, +i: U32, +sum: U32) -> U32:
     case 1n+m:
       +x = (i * 37 % 735 : U32)
       +y = (i * 13 % 462 : U32)
-      +c = look(img, (y < 512 : U32), (x < 512 : U32), 512, x, y)
+      +c = Hud.dot_of(img, 512, x, y)
       solid(m, img, (i + 1 : U32), (sum + Bool.pick(U32, U32.is_eq(c, Hud.ink(Hud.colour(full(735, 462), x, y))), Bool.pick(U32, (c > 0 : U32), 1, 0), 1000000) : U32))
 
 def between(+n: U32, low: U32, high: U32) -> Bool:

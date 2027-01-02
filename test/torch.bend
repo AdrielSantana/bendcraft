@@ -25,7 +25,7 @@ def walked_fin(r: Array<U32> & Walk.Ray) -> U32 & F32:
 
 def walked_in(+x: F32, w: World.World) -> U32 & F32:
   World.W{ring, meta} = w
-  walked_fin(Walk.walk_from(~False{}, ~False{}, 60n, ring, 0, 0, 0, Util.Line{x, 10.3, 63.5, 0.0, 0.0, 1.0}, 0.0))
+  walked_fin(Walk.walk_from(~False{}, ~False{}, ~False{}, 60n, ring, 0, 0, 0, Util.Line{x, 10.3, 63.5, 0.0, 0.0, 1.0}, 0.0))
 
 def walked(+x: F32) -> U32 & F32:
   walked_in(x, lit())

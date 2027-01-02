@@ -35,7 +35,7 @@ def probe_w(~wet: Bool, +axis: U32, +pos: Bool, +under: Bool, +blocked: Bool, w:
     Bool.pick(F32, wet && Bool.not(under) && Bool.not(blocked), 2.5, 0.0),
     Bool.pick(F32, blocked, 0.0, (yes * Bool.pick(F32, under, 0.5, 1.0) : F32)),
     Bool.pick(F32, blocked || under, 1.5, 4.5),
-    Walk.walk_from(~wet, ~wet, 60n, ring, 0, 0, 0, Util.Line{(x + 0.5 : F32), (y + 0.5 : F32), (z + 0.5 : F32), Bool.pick(F32, U32.is_eq(axis, 0), sign, 0.0), Bool.pick(F32, U32.is_eq(axis, 1), sign, 0.0), Bool.pick(F32, U32.is_eq(axis, 2), sign, 0.0)}, 0.0))
+    Walk.walk_from(~wet, ~wet, ~False{}, 60n, ring, 0, 0, 0, Util.Line{(x + 0.5 : F32), (y + 0.5 : F32), (z + 0.5 : F32), Bool.pick(F32, U32.is_eq(axis, 0), sign, 0.0), Bool.pick(F32, U32.is_eq(axis, 1), sign, 0.0), Bool.pick(F32, U32.is_eq(axis, 2), sign, 0.0)}, 0.0))
 
 def probe(~wet: Bool, +axis: U32, +pos: Bool, under: Bool, +blocked: Bool) -> Bool:
   +offset = Bool.pick(U32, blocked, 1, 2)
@@ -117,7 +117,7 @@ def trace_of(r: Array<U32> & Walk.Ray) -> Walk.Ray:
 
 def partial_trace_w(+level: Bool, +x: F32, +y: F32, +z: F32, +axis: U32, w: World.World) -> Walk.Ray:
   World.W{ring, meta} = w
-  trace_of(Walk.walk_from(~True{}, ~True{}, 60n, ring, 0, 0, 0, Util.Line{x, y, z, Bool.pick(F32, Bool.not(level) || U32.is_eq(axis, 0), 1.0, 0.0), Bool.pick(F32, level, Bool.pick(F32, U32.is_eq(axis, 1), (0.0 - 1.0 : F32), 0.0), (0.0 - 0.25 : F32)), Bool.pick(F32, level && U32.is_eq(axis, 2), 1.0, 0.0)}, 0.0))
+  trace_of(Walk.walk_from(~True{}, ~True{}, ~False{}, 60n, ring, 0, 0, 0, Util.Line{x, y, z, Bool.pick(F32, Bool.not(level) || U32.is_eq(axis, 0), 1.0, 0.0), Bool.pick(F32, level, Bool.pick(F32, U32.is_eq(axis, 1), (0.0 - 1.0 : F32), 0.0), (0.0 - 0.25 : F32)), Bool.pick(F32, level && U32.is_eq(axis, 2), 1.0, 0.0)}, 0.0))
 
 def partial_trace(+level: Bool, +a: U32, +x: F32, +y: F32, +z: F32, +axis: U32) -> Walk.Ray:
   partial_trace_w(level, x, y, z, axis, World.pour(pool(1n, Lib.empty(0), 64, 128), 64, 10, 64, a))
@@ -141,7 +141,7 @@ def surface_pool() -> World.World:
 
 def fog_ray_w(+fl: U32, +oy: F32, w: World.World) -> U32:
   World.W{ring, meta} = w
-  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{1.5, oy, 64.5, 1.0, 0.0, 0.0}, Util.rgb(100, 140, 180), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36, 0.3}, Util.Line{1.5, oy, 64.5, 1.0, 0.0, 0.0}, Util.rgb(100, 140, 180), 0))
 
 # a level ray through a pool of cells at height y, to a wall at that height
 def fog_ray_y(fl: U32, +y: U32, wet_until: U32, wall: U32) -> U32:
@@ -154,7 +154,7 @@ def fog_ray(fl: U32, wet_until: U32, wall: U32) -> U32:
 # It rises through the water surface before reaching either background.
 def emerged_ray_w(+fl: U32, +sun_y: F32, w: World.World) -> U32:
   World.W{ring, meta} = w
-  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, sun_y, 0.36}, Util.Line{1.5, 2.5, 64.5, 0.99875, 0.05, 0.0}, Sky.packed(Sky.gradient(True{}, 0.05, sun_y)), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, sun_y, 0.36, 0.3}, Util.Line{1.5, 2.5, 64.5, 0.99875, 0.05, 0.0}, Sky.packed(Sky.gradient(True{}, 0.05, sun_y)), 0))
 
 def emerged_wall(fl: U32, sun_y: F32, wall: U32, w: World.World) -> U32:
   World.W{ring, +meta} = w
@@ -176,7 +176,7 @@ def no_silhouette(+fl: U32, +sun_y: F32) -> Bool:
 def surface_ray_w(+fl: U32, +under: Bool, w: World.World) -> U32:
   World.W{ring, meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
-  Lib.word(Render.shoot(ring, Camera.Scene{fl, Looks.with_partial(0, (np > 0 : U32)), 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{64.5, Bool.pick(F32, under, 10.5, 14.5), 64.5, 0.0, (0.0 - 1.0 : F32), 0.0}, Util.rgb(130, 170, 235), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, Looks.with_partial(0, (np > 0 : U32)), 0, Wet.now(0), 0.48, 0.8, 0.36, 0.3}, Util.Line{64.5, Bool.pick(F32, under, 10.5, 14.5), 64.5, 0.0, (0.0 - 1.0 : F32), 0.0}, Util.rgb(130, 170, 235), 0))
 
 def surface_ray(fl: U32, under: Bool, blocked: Bool) -> U32:
   surface_ray_w(fl, under, World.edit(World.edit(World.edit(Lib.empty(0), 64, 64, 9, True{}, 2),
@@ -185,7 +185,7 @@ def surface_ray(fl: U32, under: Bool, blocked: Bool) -> U32:
 # a ray from the window's west edge, east and a little down, over a pool
 def far_surface_w(w: World.World, +fl: U32, +oy: F32, +dy: F32) -> U32:
   World.W{ring, meta} = w
-  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{1.5, oy, 64.5, 0.9949874, dy, 0.0}, Util.rgb(100, 140, 180), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36, 0.3}, Util.Line{1.5, oy, 64.5, 0.9949874, dy, 0.0}, Util.rgb(100, 140, 180), 0))
 
 def low_pool() -> World.World:
   pool_at(2n, Lib.empty(0), 51, 2, 53)

@@ -4,7 +4,7 @@ import Base
 # after another. A part's first word is the one before its end, so a part
 # that grows moves those after it. All of them lie in 2^depth() words; only a
 # render's grids, the last, make the array deeper (Screen.room).
-def depth() -> Nat: 22n
+def depth() -> Nat: 23n
 
 # First the columns around the player, 128 heights each, in four sections of
 # 32 one over another: a ring of 16384 sections of the floor, then those over
@@ -27,9 +27,12 @@ def greens() -> U32: (meadow() + 65536 : U32)
 # reaches (World.crest_at)
 def crests() -> U32: (greens() + 65536 : U32)
 
+# the blocks' skins, 87382 words each, with room for 24 (src/skin.bend)
+def skins() -> U32: (crests() + 256 : U32)
+
 # a frame's camera, 32 words (Camera.cam_put), then 32 that count the blocks
 # taken and the pixels, as many as the render needs (Screen.room)
-def camera() -> U32: (crests() + 256 : U32)
+def camera() -> U32: (skins() + 2097168 : U32)
 def pixels() -> U32: (camera() + 64 : U32)
 
 # ---------- a section's thirty-two words, from its slot ----------
@@ -41,9 +44,9 @@ def pixels() -> U32: (camera() + 64 : U32)
 # partial water; the air over a solid block, of this section or the one
 # under it; the solid mask and the leaf plane of the section over it. Then
 # the flow's marks; in the lowest section alone the column's roof, one over
-# its highest block, and its top, one over its highest block, water or
-# torch; two to spare; then the torches' light and how far each cell lies
-# from the open sky (src/dark.bend), a nibble a height each.
+# its highest block, and its top, one over its highest block, water or torch;
+# in every one where its ice is; one to spare; then the torches' light and how
+# far each cell lies from the open sky (src/dark.bend), a nibble a height each.
 def type_at(+slot: U32, +y: U32) -> U32: (slot + 1 + y / 8 % 4 : U32)
 def water_at(+slot: U32) -> U32: (slot + 5 : U32)
 def amount_at(+slot: U32, +y: U32) -> U32: (slot + 6 + y / 4 % 8 : U32)
@@ -54,6 +57,7 @@ def over_at(+slot: U32) -> U32: (slot + 17 : U32)
 def marks_at(+slot: U32) -> U32: (slot + 19 : U32)
 def roof_at(+slot: U32) -> U32: (slot + 20 : U32)
 def top_at(+slot: U32) -> U32: (slot + 21 : U32)
+def ice_at(+slot: U32) -> U32: (slot + 22 : U32)
 # the two lights' words, alike but for their plane
 def light() -> U32: 24
 def dark() -> U32: 28

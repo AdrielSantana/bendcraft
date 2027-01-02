@@ -248,12 +248,12 @@ def far_then(+acc: U32, +near: U32, r: Array<U32> & U32) -> Array<U32> & U32:
 
 def near_then(+acc: U32, +dx: F32, +dy: F32, +dz: F32, +v: U32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   (ring, +near) = r
-  far_then(acc, near, Render.met_look(True{}, 0, v, Camera.Scene{looks(), eye_base(), eye_far(), Wet.now(0), lx, ly, lz}, Util.Line{64.5, 90.0, 64.5, dx, dy, dz},
+  far_then(acc, near, Render.met_look(True{}, 0, v, Camera.Scene{looks(), eye_base(), eye_far(), Wet.now(0), lx, ly, lz, 0.3}, Util.Line{64.5, 90.0, 64.5, dx, dy, dz},
     Render.after_walk(False{}, 0, looks(), eye_far(), Util.Line{64.5, 90.0, 64.5, dx, dy, dz}, 0.0, Water.Trace{0.0, 0.0}, ring)))
 
 def look_both(ring: Array<U32>, +acc: U32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & U32:
   +v = Sky.packed(Sky.atmosphere(looks(), dx, dy, dz, lx, ly, lz))
-  near_then(acc, dx, dy, dz, v, lx, ly, lz, Render.shoot(ring, Camera.Scene{looks(), eye_base(), eye_far(), Wet.now(0), lx, ly, lz}, Util.Line{64.5, 90.0, 64.5, dx, dy, dz}, v, 0))
+  near_then(acc, dx, dy, dz, v, lx, ly, lz, Render.shoot(ring, Camera.Scene{looks(), eye_base(), eye_far(), Wet.now(0), lx, ly, lz, 0.3}, Util.Line{64.5, 90.0, 64.5, dx, dy, dz}, v, 0))
 
 # ray i: 24 headings, eight pitches from 0.08 to 0.5 down
 def look_ray(ring: Array<U32>, +acc: U32, +yaw: F32, +pit: F32) -> Array<U32> & U32:

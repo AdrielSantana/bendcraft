@@ -9,7 +9,7 @@ import subprocess, sys
 from pathlib import Path
 
 MORNING, NOON, DUSK, NIGHT, RAIN, CLEAR, DRYING = 154747, 262144, 524288, 786432, 1203323, 3300475, 5400000
-TORCH, LAMPS, POOL = 1, 2, 4
+TORCH, LAMPS, POOL, YARD = 1, 2, 4, 8
 
 
 def place(name, x=0, z=0, up=16, yaw=0, pitch=0, clock=MORNING, extra=0, off=0, more=0, y=None):
@@ -30,6 +30,8 @@ SHEETS = {
     'caves': [place('mouth', -639, -760, y=74.6, yaw=550, pitch=-8, clock=NOON), place('ledge', -167, -620, y=80.6, yaw=236, pitch=-8, clock=NOON),
               place('inlet', 642, -138, y=64.6, yaw=314, pitch=-8, clock=NOON), place('cove', -288, -874, y=67.6, yaw=589, pitch=-8, clock=NOON),
               place('hall', -2, -37, y=40.6, yaw=589, pitch=-8, extra=TORCH), place('dark', -2, -37, y=40.6, yaw=589, pitch=-8)],
+    'blocks': [place('yard', y=112, pitch=-5, clock=NOON, extra=YARD), place('left', y=111.6, yaw=560, pitch=-12, clock=100000, extra=YARD),
+               place('right', y=111.6, yaw=70, pitch=-12, clock=NOON, extra=YARD), place('torch', y=111.6, pitch=-15, clock=NIGHT, extra=YARD + TORCH)],
     'water': [place('lagoon', -156, -616, 43, 260, -25), place('lagoon-off', -156, -616, 43, 260, -25, more=134217728),
               place('river', 254, -406, 103, 320, -45), place('river-off', 254, -406, 103, 320, -45, off=1048576),
               place('pool', pitch=-60, extra=POOL), place('rain', 254, -406, 103, 320, -45, clock=RAIN)],

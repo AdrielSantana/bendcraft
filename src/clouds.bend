@@ -115,8 +115,8 @@ def slope(+x: F32, +z: F32, +k: F32, +n: U32, +seed: U32) -> Slope:
   +c = at(i0, j1)
   +d = at(i1, j1)
   Slope{Util.across(a, b, c, d, su, sv),
-    (((b - a) * (1.0 - sv) + (d - c) * sv) * 6.0 * ru * (1.0 - ru) * k : F32),
-    (((c - a) * (1.0 - su) + (d - b) * su) * 6.0 * rv * (1.0 - rv) * k : F32)}
+    (Util.rise(a, b, c, d, sv) * 6.0 * ru * (1.0 - ru) * k : F32),
+    (Util.rise(a, c, b, d, su) * 6.0 * rv * (1.0 - rv) * k : F32)}
 
 def lattice(+x: F32, +z: F32, +k: F32, +n: U32, +seed: U32) -> F32:
   value(slope(x, z, k, n, seed))

@@ -40,7 +40,7 @@ def warmth(t: Sky.Tint) -> F32:
 
 def seen_in(r: Array<U32> & Camera.Cam) -> F32:
   (w, cam) = r
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz, grain}} = cam
   seen
 
 # a world of one slab, 8 x 8 blocks at the height y from (x, z)
@@ -284,14 +284,14 @@ def dry(+sum: U32) -> Bool:
 # (x, 20, 64.5) of a world whose every word is `word`, seen at a slant at
 # the clock t
 def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
-  Lib.word(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), Camera.Scene{Looks.all(), 0, 0, Wet.now(t), 0.48, 0.8, 0.36}, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
+  Lib.word(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), Camera.Scene{Looks.all(), 0, 0, Wet.now(t), 0.48, 0.8, 0.36, 0.3}, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, ([word : U32^Layout.depth()], 6789)))
 
 # the same face, a puddle's, in the second morning's rain, beside a pillar
 # standing a column along x from it (over z 64 and 65), with the looks in
 # the camera's base: what it shows
 def by_pillar(+more: U32, +x: F32) -> U32:
-  Lib.word(Render.soak(True{}, False{}, Wet.left(1203323), Camera.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
+  Lib.word(Render.soak(True{}, False{}, Wet.left(1203323), Camera.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36, 0.3}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0,
     (Array.set(U32, Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, (F32.to_u32(x) + 1 : U32), 0, 64), 4294967295),
       World.sec_at(0, (F32.to_u32(x) + 1 : U32), 0, 65), 4294967295), 6789)))
@@ -311,8 +311,8 @@ def ringed(n: Nat, +x: F32, +word: U32, +count: U32) -> U32:
       count
     case 1n+k:
       ringed(k, (x + 0.07 : F32), word, (count + Bool.pick(U32,
-        F32.is_eq(bent(Render.mirrored(True{}, False{}, Camera.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36}, 1.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^Layout.depth()], 0))),
-          bent(Render.mirrored(True{}, False{}, Camera.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36}, 0.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^Layout.depth()], 0)))), 0, 1) : U32))
+        F32.is_eq(bent(Render.mirrored(True{}, False{}, Camera.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36, 0.3}, 1.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^Layout.depth()], 0))),
+          bent(Render.mirrored(True{}, False{}, Camera.Scene{Looks.all(), 0, 0, Wet.now(1203323), 0.48, 0.8, 0.36, 0.3}, 0.0, Util.Line{x, 16.0, 64.3, 0.0, (0.0 - 1.0 : F32), 0.0}, 4.0, ([word : U32^Layout.depth()], 0)))), 0, 1) : U32))
 
 # the first x along z = 64.5 from x where a puddle of the wettest ground
 # covers the whole top
@@ -359,16 +359,16 @@ def haloed(on: Bool, +dx: F32, +dy: F32) -> U32:
 
 # the looks the game's camera has at the clock t
 def looks_of(cam: Camera.Cam) -> U32:
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz, grain}} = cam
   fl
 
 def looks_at(+t: U32) -> U32:
   looks_of(Camera.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Looks.all(), 64, 64, t))
 
 def same_cam(a: Camera.Cam, r: Array<U32> & Camera.Cam) -> Bool:
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = a
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz, grain}} = a
   (w, b) = r
-  Camera.Cam{qx, qy, qz, qyaw, qpit, qrw, qrh, qseen, Camera.Scene{qfl, qbase, qfar, Clouds.Now{qclock, qweather, qwet, qair}, qlx, qly, qlz}} = b
+  Camera.Cam{qx, qy, qz, qyaw, qpit, qrw, qrh, qseen, Camera.Scene{qfl, qbase, qfar, Clouds.Now{qclock, qweather, qwet, qair}, qlx, qly, qlz, qgrain}} = b
   Lib.near(px, qx, 0.0) && Lib.near(py, qy, 0.0) && Lib.near(pz, qz, 0.0) && Lib.near((yaw + 6.2831853 : F32), qyaw, 0.000001) && Lib.near(pit, qpit, 0.0)
     && U32.is_eq(base, qbase) && U32.is_eq(fm, qfar) && U32.is_eq(fl, qfl) && U32.is_eq(rw, qrw) && U32.is_eq(rh, qrh)
     && Lib.near(lx, qlx, 0.0) && Lib.near(ly, qly, 0.0) && Lib.near(lz, qlz, 0.0) && U32.is_eq(clock, qclock)

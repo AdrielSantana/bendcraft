@@ -114,7 +114,7 @@ def walks(n: Nat, +k: U32, +i: U32, r: Array<U32> & U32) -> Array<U32> & U32:
       r
     case 1n+m:
       (w, acc) = r
-      walks(m, k, (i + 1 : U32), walk_sum(acc, Walk.walk_from(~True{}, ~True{}, 60n, w, 0, Looks.holes(), 0, ray(i, k), 0.0)))
+      walks(m, k, (i + 1 : U32), walk_sum(acc, Walk.walk_from(~True{}, ~True{}, ~False{}, 60n, w, 0, Looks.holes(), 0, ray(i, k), 0.0)))
 
 def lit_sum(+acc: U32, r: Array<U32> & Bool) -> Array<U32> & U32:
   (w, shut) = r
@@ -163,9 +163,10 @@ def told(+k: U32, w: World.World) -> U32:
 
 # ---------- the words that follow from others ----------
 # what the blocks, the types and the amounts of a section say of its cells,
-# a bit each: the solid, the leaves and the torches, the wet, the partly wet
+# a bit each: the solid, the leaves and the torches, the wet, the partly wet,
+# the ice
 type Facts is Data:
-  Facts{solid: U32, leaf: U32, wet: U32, partial: U32}
+  Facts{solid: U32, leaf: U32, wet: U32, partial: U32, ice: U32}
 
 def bit_if(+y: U32, yes: Bool) -> U32: Bool.pick(U32, yes, Util.bit(y), 0)
 
@@ -175,24 +176,25 @@ def facts(n: Nat, +c: World.Col, f: Facts) -> Facts:
       f
     case 1n+ +k:
       World.Col{solid, types, water, lv} = c
-      Facts{had, leaf, wet, partial} = f
+      Facts{had, leaf, wet, partial, ice} = f
       +y = U32.from_nat(k)
       +block = Util.on(solid, Util.bit(y))
       +what = World.typed(types, y)
       +amount = World.amount(lv, y)
       facts(k, c, Facts{(had .|. bit_if(y, block) : U32),
         (leaf .|. bit_if(y, (block && U32.is_eq(what, 5)) || (Bool.not(block) && U32.is_eq(amount, 0) && U32.is_eq(what, 9))) : U32),
-        (wet .|. bit_if(y, Bool.not(block) && (amount > 0 : U32)) : U32), (partial .|. bit_if(y, (amount > 0 : U32) && (amount < 255 : U32)) : U32)})
+        (wet .|. bit_if(y, Bool.not(block) && (amount > 0 : U32)) : U32), (partial .|. bit_if(y, (amount > 0 : U32) && (amount < 255 : U32)) : U32),
+        (ice .|. bit_if(y, block && U32.is_eq(what, 12)) : U32)})
 
 # a column's sections from the one at a slot down, the lowest first
 def tower(n: Nat, +slot: U32, fs: List<&2, Facts>, r: Array<U32> & World.Col) -> Array<U32> & List<&2, Facts>:
   match n:
     case 0n:
       (ring, c) = r
-      (ring, facts(32n, c, Facts{0, 0, 0, 0}) <> fs)
+      (ring, facts(32n, c, Facts{0, 0, 0, 0, 0}) <> fs)
     case 1n+k:
       (ring, c) = r
-      tower(k, World.under(slot), facts(32n, c, Facts{0, 0, 0, 0}) <> fs, World.get_col(ring, World.under(slot)))
+      tower(k, World.under(slot), facts(32n, c, Facts{0, 0, 0, 0, 0}) <> fs, World.get_col(ring, World.under(slot)))
 
 # a word of the array, and what it must be
 type Want is Data:
@@ -203,7 +205,7 @@ def lowest(leaves: Bool, fs: List<&2, Facts>) -> U32:
   match fs:
     case Nil{}:
       0
-    case Con{Facts{solid, leaf, wet, partial}, rest}:
+    case Con{Facts{solid, leaf, wet, partial, ice}, rest}:
       Bool.pick(U32, leaves, leaf, solid)
 
 # the words that follow in the sections from a slot up, whose first cell is
@@ -212,8 +214,8 @@ def wants(fs: List<&2, Facts>, +low: U32, +slot: U32, +below: U32, +roof: U32, +
   match fs:
     case Nil{}:
       Want{Layout.roof_at(low), roof} <> Want{Layout.top_at(low), top} <> Nil{}
-    case Con{Facts{+solid, +leaf, +wet, partial}, +rest}:
-      Want{Layout.leaf_at(slot), leaf} <> Want{Layout.partial_at(slot), partial} <> Want{Layout.water_at(slot), wet}
+    case Con{Facts{+solid, +leaf, +wet, partial, ice}, +rest}:
+      Want{Layout.ice_at(slot), ice} <> Want{Layout.leaf_at(slot), leaf} <> Want{Layout.partial_at(slot), partial} <> Want{Layout.water_at(slot), wet}
         <> Want{Layout.floor_at(slot), ((solid * 2 + below) .&. U32.not(solid) : U32)} <> Want{Layout.over_at(slot), lowest(False{}, rest)} <> Want{(Layout.over_at(slot) + 1 : U32), lowest(True{}, rest)}
         <> wants(rest, low, World.over(slot), (solid / 2147483648 : U32), U32.max(roof, World.height_over(solid, slot)), U32.max(top, World.height_over((solid .|. leaf .|. wet : U32), slot)))
 
@@ -236,7 +238,7 @@ def partly(fs: List<&2, Facts>, +acc: U32) -> U32:
   match fs:
     case Nil{}:
       acc
-    case Con{Facts{solid, leaf, wet, partial}, rest}:
+    case Con{Facts{solid, leaf, wet, partial, ice}, rest}:
       partly(rest, (acc + U32.from_nat(U32.popcount(partial)) : U32))
 
 def column_fin(+low: U32, +wrong: U32, +partials: U32, r: Array<U32> & List<&2, Facts>) -> Sound:

@@ -67,7 +67,7 @@ build/tour: test/tour.bend test/profile.bend src/*.bend
 	@mkdir -p build
 	$(BEND) test/tour.bend -o build/tour
 
-SHEETS = sky clouds water lands caves
+SHEETS = sky clouds water lands caves blocks
 $(SHEETS): build/tour
 	$(PYTHON) test/tour.py $@
 

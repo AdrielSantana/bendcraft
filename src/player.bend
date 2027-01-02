@@ -149,7 +149,7 @@ def aim_fin(+ln: Util.Line, r: Array<U32> & Walk.Ray) -> Array<U32> & (U32 & U32
 
 def aim(w: World.World, +ln: Util.Line) -> World.World & (U32 & U32):
   World.W{ring, +meta} = w
-  World.whole(U32 & U32, meta, aim_fin(ln, Walk.walk_from(~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ln, 0.0)))
+  World.whole(U32 & U32, meta, aim_fin(ln, Walk.walk_from(~False{}, ~False{}, ~False{}, 40n, ring, World.base(meta), 0, 0, ln, 0.0)))
 
 def write_block(act: Bool, w: World.World, +idx: U32, set: Bool, +what: U32) -> World.World:
   match act:

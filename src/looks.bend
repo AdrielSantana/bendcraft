@@ -6,11 +6,18 @@ import Base
 # (Camera.Scene): a look's def says which by where it stands. Test one with
 # Util.on.
 
-# ---------- of Scene.fl; bits 5 and 6 are spare ----------
+# ---------- of Scene.fl ----------
 def shadow() -> U32: 1
 def occlusion() -> U32: 2
 def texture() -> U32: 4
 def fog() -> U32: 8
+
+# the eye sees into the ice
+def ice() -> U32: 32
+
+# what a skin's relief does: the ray that goes down into it, the light on its
+# slopes and its shadow on itself
+def relief() -> U32: 64
 
 # the climate's green in the grass and the leaves
 def greens() -> U32: 16
@@ -52,7 +59,7 @@ def stars() -> U32: 536870912
 def moon() -> U32: 1073741824
 def height_fog() -> U32: 2147483648
 
-def all() -> U32: 4294967199
+def all() -> U32: 4294967295
 
 # what only a wet world shows: the camera leaves it out of a dry one's
 def rainy() -> U32: 1536

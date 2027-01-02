@@ -4,8 +4,9 @@ import ../src/world.bend as World
 import ../src/player.bend as Player
 import ../src/flow.bend as Flow
 import ../src/util.bend as Util
+import ../src/skins.bend as Skins
 
-# What the host pays: the world's birth, a step of the window, an edit, a step
+# What the host pays: the world's birth, its skins, a step of the window, an edit, a step
 # among many edits, and a turn of the flow with a lake falling. `make host`.
 
 def o() -> U32: 1048512
@@ -49,7 +50,8 @@ def main() -> IO(Unit):
   do IO<Unit>:
     a : World.World <- bar("birth", 1, World.bare(Player.room_for(Player.res512()), o(), o()), w => World.load_world(w))
     b : World.World <- bar("birth again", 1, a, w => World.load_world(w))
-    c : World.World <- bar("shift x", 200, b, w => shifts(200n, True{}, True{}, w))
+    s : World.World <- bar("skins", 1, b, w => Skins.clad(w))
+    c : World.World <- bar("shift x", 200, s, w => shifts(200n, True{}, True{}, w))
     d : World.World <- bar("shift z", 200, c, w => shifts(200n, False{}, True{}, w))
     e : World.World <- bar("edit", 2000, d, w => edits(2000n, 0, True{}, w))
     f : World.World <- bar("break", 2000, e, w => edits(2000n, 0, False{}, w))

@@ -123,8 +123,8 @@ def slope(+base: U32, +x: F32, +z: F32) -> Clouds.Slope:
   +c = noise_at(base, ix, (iz + 1 : U32))
   +d = noise_at(base, (ix + 1 : U32), (iz + 1 : U32))
   Clouds.Slope{Util.across(a, b, c, d, u, v),
-    (6.0 * fx * (1.0 - fx) * ((b - a) * (1.0 - v) + (d - c) * v) : F32),
-    (6.0 * fz * (1.0 - fz) * ((c - a) * (1.0 - u) + (d - b) * u) : F32)}
+    (6.0 * fx * (1.0 - fx) * Util.rise(a, b, c, d, v) : F32),
+    (6.0 * fz * (1.0 - fz) * Util.rise(a, c, b, d, u) : F32)}
 
 # a ridge where the noise crosses its middle: the bright thread of a caustic
 def thread(n: F32) -> F32:

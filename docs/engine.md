@@ -10,9 +10,8 @@ rules of working here and every word's layout, bit by bit.
 The render is a DDA through the world's window, one ray per pixel, on the
 part of it that can meet something. The loop returns the solid hit and its
 distance, plus the first wet entry and the total wet distance. The look is a
-`match` after the walk: a glance toward the sun for shadows, 8×8 texels of
-four shades a face, from a noise read at one of 256 places by the block's
-own in the world, so two side by side seldom look alike (`Block.texture`),
+`match` after the walk: a glance toward the sun for shadows, the block's
+skin with the light on its relief ([the blocks' skins](#the-blocks-skins)),
 ambient occlusion per vertex from the eight cells around the hit, distance
 haze and a height fog into the sky along the ray. Every look is a bit, of
 the camera's `fl` or of the high bits of its `base` (`src/looks.bend`), and
@@ -77,20 +76,20 @@ first surely reached, and from one the sky does not come to none goes
 **One array, shared by every pixel.** `Array` in Bend has one owner. Since
 2.0.22 an `@unsafe` def may hand one array to both sides of a fork anyway,
 two handles to one block that `Array.join` gives back, so the world is one
-`Array<U32>` of 2^22 words, with room for a render of 735×462
-(`Screen.room`; `src/frame.bend` holds all that relies on it).
+`Array<U32>` of 2^23 words, with room for a ray at every point of a 14"
+MacBook's screen (`Screen.room`; `src/frame.bend` holds all that relies on it).
 Its low 2^21 words are the columns around the player, 128 heights each, in
 four sections of 32, one over another, thirty-two words a section: a mask
 whose bit `y` says "there is a block at my height `y`", four words of the
 types of its blocks, four bits each, the water's mask, eight words of its
 amounts, a byte a cell, and what follows from them for a ray to read: the
-leaves and torches, the mask of partial cells, the air that stands on a
+leaves and torches, the ice, the mask of partial cells, the air that stands on a
 block, and the solid mask and the leaves of the section over it. Thirty-two
 heights in one word is what makes it cheap: the ray sees a section as a
 machine word, and break or place is one bit. The lowest section also holds
 its column's roof, one over its highest block, which the rain and the wet
 ask for. Above the columns lie the far map, the clouds', the meadow's and its greens, the
-crests, the frame's camera and its pixels (`src/layout.bend`). An edit is a few `Array.set` on the host; a built world
+crests, the blocks' skins, the frame's camera and its pixels (`src/layout.bend`). An edit is a few `Array.set` on the host; a built world
 costs what an untouched one does.
 
 **It is endless.** The terrain is a pure function of `(x, z)` and a seed, in
@@ -463,21 +462,71 @@ and thick its blades, how often they flower and in what, and the wind's
 phase, is a word of the meadow's map (`Meadow.map_at`), written at the
 world's birth as the clouds' is and read once a block a walk.
 
-**The leaves** have holes (`Walk.through`). A leaf block's face is an
-8×8 tile of texels, and 30 in a hundred of them are
-open, the same ones on every block; a ray that enters a leaf block through
-an open texel goes on through the block, so a canopy shows the sky and the
-leaves behind it through its gaps, and its edge is ragged. The eye's walk
-reads a column's leaf mask with its solid mask (`Layout.leaf_at`). The
-sun's glance sees 40 in a hundred: under a canopy it enters three or four
-leaf blocks, and at the eye's 30 a tree's shadow held almost no fleck of
-light, at 55 the shadow was lost among them. So a tree's shadow is
+**The leaves** have holes (`src/leaves.bend`): where their skin's relief is
+under a height there is no leaf, a quarter of it, and a ray that enters a leaf
+block there goes on through the block, so a canopy shows the sky and the
+leaves behind it between its leaves, and its edge is ragged. Each leaf block
+starts the skin at a place of its own. The eye's walk
+reads a column's leaf mask with its solid mask (`Layout.leaf_at`), and a texel
+where a ray enters one of its blocks. The
+sun's glance goes through under a greater height: under a canopy it enters
+three or four leaf blocks, and through the eye's gaps alone a tree's shadow
+held almost no fleck of light. So a tree's shadow is
 dappled. The mirror sees the eye's holes, picking none, and past the
 window the far walk's canopies are solid, where the fog has taken most of
-them. The wind sways them (`Walk.swayed`): a leaf block's texels slide
+them. The wind sways them: a leaf block's skin slides
 along the wind with the gusts that push the grass, quivering at the
 block's own phase, over the column's slot in the world, so the sway never
 jumps as the window moves and the flecks of light under the trees dance.
+
+## The blocks' skins
+
+**A skin** is what a face is made of: a tile of 256×256 texels over two blocks
+or one, a word a texel, the relief's height over the colour's three bytes
+(`src/skin.bend`). There is no picture file: each is a pure function of
+`(u, v)`, a few dozen noises (`src/noise.bend`) in a module a family
+(`src/rock.bend`, `src/soil.bend`, `src/plant.bend`, `src/brick.bend`,
+`src/ice.bend`), run once a texel when the world is born, every skin on a core
+of its own (`src/skins.bend`). After a skin's texels come their halved levels,
+down to one texel, and its card: how deep it is, what it mirrors and how
+tightly, how round its edges are, what light comes through it, how it may be
+laid, what of it takes the climate's green. A type has a skin for its sides
+and some a second for the top (`Skin.of`).
+
+**A pixel** reads the level whose texels are as wide as it is, so a skin never
+shimmers from afar; where one level gives way to the next their texels mix, or a
+line between sharp and soft would walk the ground before the player. Within 14 blocks the ray goes down into the relief, twelve
+steps until the skin stands over it, and from there six steps towards the sun
+find the relief's own shadow: cracks have sides, and stones hide what is
+behind them. The four texels around the place give the colour and the slopes,
+and the slopes the light: what a slope takes of the sun, of the sky and of the
+torch in the hand, over what the flat face would (`Render.relief`), and the
+sun it mirrors. By an edge that meets the air the slopes lean outwards, so no
+block is cut by a razor.
+
+**No two places are alike.** A tile laid over and over shows its grid from
+afar. A noise of some four blocks cuts every face into pieces that read the
+tile each from a place of its own, another in every plane of the world, so that
+the two walls of a tunnel are not one picture twice, and two pieces meet where the relief of one
+stands over the other's, as stones do; beds and bricks move by what keeps them
+whole. A wider noise stains the ground lighter and darker, warmer and colder,
+and a log's end is turned by its place.
+
+**The ice** is seen into (`src/glass.bend`). Its two skins are not colours:
+one is its surface, a field that says where the cracks are strong and where a
+little snow lies, and one what stands in it, how far the nearest crack is and
+how white, and the bubbles. The eye's ray walks on through the face, through
+ice and the water under it, to what is solid (`~clear`), as far as the fog, and
+what it meets is looked at as the mirror looks (`glance_look`), but sharp and in
+the shade where it stands in it. Its colour the way through the ice drinks, red
+first. What stands in the ice is seen along the ray as the face bends it, at
+three depths: a crack that changes sides between two of them was crossed, and where,
+so it hangs there as a sheet; a bubble is a cone cut by each. Over them lie the
+cracks' mouths, the frost, the world's mirror and the sun's glint. Ice lets the
+sky's light by as leaves do (`src/dark.bend`). Past 34 blocks no ray goes in: it
+is one colour under the cracks' mouths, and past 56 that colour alone, in the
+window and in the far map alike. To a glance, in water or through other ice, it
+is a block with the skin of packed ice.
 
 ## Torches
 
@@ -503,7 +552,7 @@ neither mask: the player walks through it, it casts no shadow and darkens
 no corner, and the flow's water puts it out, as the break of the block
 under it takes it. Its bit rides the leaf plane where the cell is not
 solid (`World.plane`): a walk that comes into a torch's cell crosses the
-stick's box or goes on (`Walk.through`), and a hit on the stick says so
+stick's box or goes on (`Walk.stopped`), and a hit on the stick says so
 in a bit of the hit word, with its distance inside the cell, so the
 meadow's blades before it stand over it. The picking is the eye's walk,
 so the crosshair finds a torch and a click on the ground behind it passes
@@ -517,9 +566,9 @@ step, a cell holding the most any path brings it: it goes around a block
 and not through a wall. A leaf hands it on as the air does. A face takes the
 level of the cell before it and of the
 eight around it, a vertex the mean of its open cells, blended as the
-occlusion is (`Render.blended`); the meadow's blades and the water's top
-take the four cells around their point (`Render.quad`), and the water's
-mirror the cell before the face it meets. A level l lights as the torch in
+occlusion is (`Render.blended`); the meadow's blades, the water's
+top, the ice and what a glance meets in a mirror take the four cells around their
+point (`Render.quad`). A level l lights as the torch in
 the hand does 14 − l blocks away (`Torch.glow`), and fades by day as it does. It
 flickers with the torches' flames, and not all of them together: the flicker
 goes over the land as a breath of wind would, 32 blocks a second
@@ -551,8 +600,8 @@ the window's side a cell may keep a light that came from a column gone.
 
 **What takes it.** A face takes `Dark.share` of the day's light, of the dark
 blended over it as the torches' level is, and the water's top and the
-meadow's blades of the four cells around their point; what the mirror meets
-takes its own cell's, and the sky behind it the air's its glance ended in. All of
+meadow's blades, the ice and what the mirror meets of the four cells around their
+point, and the sky behind it the air's its glance ended in. All of
 the day a step from the sky, 0.73 at 4, a half at 7, 0.29 at 10 and the
 least, 0.06, from 14 on: Minecraft's light at its middle brightness, within
 0.03. Since a cell of 0 or 15 stands beside none past those ends, a ray that
@@ -601,7 +650,7 @@ block, does not break: under it is nothing, no ground to stand on and the
 sky's light in the dark. A break and a place in
 the same step run in that order, so the new item may fund the placement.
 The HUD shows each count to 99, then `99+`. The bar shows the sixteen slots, frames the
-chosen one, and writes each block's count under its swatch and the full
+chosen one, and writes each block's count under its picture and the full
 cells the bucket holds under its own. The digits choose the first ten, the wheel
 goes around them all.
 
@@ -612,7 +661,7 @@ crosshair, the readout and the torch in the hand, on a screen of their own
 (`Window.overlay`, our compiler branch's). So it is sharp and of one size
 whatever the scale of the render, and no ray pays for it. It is a quadtree
 like the frame, a clear pixel for every square that meets no part of it,
-11 to 16 thousand nodes, built on the host in 0.6 ms; it and its showing
+11 to 22 thousand nodes, built on the host in 0.6 ms; it and its showing
 take 3 ms, only when a count, the choice, the readout or the flame
 changes.
 
@@ -645,9 +694,9 @@ the game uses.
 | the world's words | a cell's word packs and unpacks; a 128×128 window spans the ring's 16384 slots exactly; a break or a place is one bit; a type's nibble reads back without touching its neighbours; each look's blocks by depth, a soil and a tree over a section's edge, a bed, ice and a cave; the far map's addresses, columns, ledges and sea; the meadow's map reads back; a walk's place is its column's slot, to the window's side, and a hit word holds the cell met | 39 |
 | water | generation, displacement and banks; a cell's amount is a byte whose writes read back and whose mask follows; one transfer of the flow; the bucket moves water and never makes it; a solid placed in water shoves it up | 45 |
 | water's looks | the surface's bit beside every hit word; the ripples' period; each look has its own bit and is on by default | 15 |
-| the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the world's floor does not break, and every block over it does; the HUD's packed counts; save and quit survive the step | 14 |
+| the inventory | conservation for every list of actions; nothing spent from zero; break then place restores; the world's floor does not break, and every block over it does; the HUD's packed counts; save and quit survive the step | 12 |
 | the clock | the day returns after a turn; `H` runs it 64 times as fast and `G` back no further than the first dawn; a second is sixty steps, and a long frame takes six | 7 |
-| the screen | the frame's camera, its pixels, their air and their corners lie past the maps, and the array holds them; a pixel's shafts are its tile's corners by its place; a drop of rain reads back from its word | 4 |
+| the array's last parts | the skins' levels and cards, one after another, lie past the crests, a card's numbers each in bits of its own; the frame's camera, its pixels, their air and their corners lie past them, and the array holds them; a pixel's shafts are its tile's corners by its place; a drop of rain reads back from its word | 6 |
 | the torches | a torch is in neither mask, rides the leaf plane, goes with water; its cell holds light 14, and a world with none no light | 6 |
 | the sky's light | the rule is right for every pair of nibbles of a word; a block is dark and the open sky is not, whatever is beside them; the sky stops at the highest block; its plane follows the torches'; a word is its neighbour's neighbour | 6 |
 | the HUD, the keys, the wheel | the readout's numbers read back and stop at their room; the HUD is solid where it draws and clear elsewhere, and its bar fits every window; an unknown key sets no bit; the wheel goes around the sixteen slots | 8 |
@@ -663,47 +712,43 @@ basin over ticks.
 **The bench.** `make bench` times the `!` alone, five frames a size with
 the camera turning, on an Apple M5 with the game closed; its thirty
 checksums are the same on every build that changes nothing visible. The
-fastest of the five (2027-01-01, a warm machine):
+fastest of the five (2027-01-02, a warm machine):
 
 | render | a frame |
 |---|---|
-| 512×512 | 4 ms |
+| 512×512 | 6 ms |
 | 512×512, 300 blocks placed | 4 ms |
 | 735×398, a 14" MacBook at scale 2 | 4 ms |
 | 960×540, a 1920×1080 window at scale 2 | 7 ms |
-| 1470×796, a 14" MacBook at every pixel | 13 ms |
-| 1920×1080 | 22 ms |
+| 1470×796, a 14" MacBook at every pixel | 15 ms |
+| 1920×1080 | 25 ms |
 
 **The profile.** `make profile` renders each place of `make limit` five times with every look
 on, then with each look off in turn, then the rays alone, and prints the
-`!` a frame. The least of four rounds (2026-12-30, the old world's views), ms
-a frame, a few tenths over the game's own, whose looks the compiler knows
-([perf.md](perf.md), 28):
+`!` a frame. The least of three rounds at 735×462 (2027-01-02), ms a frame,
+half a millisecond over the game's own, whose looks the compiler knows
+([perf.md](perf.md), 28). The looks that are not here read within the clock's
+noise everywhere, half a millisecond too:
 
-| | bench's view, 735×398 | bench's view, 1470×796 | meadow | lake | night lake | night, all sky |
-|---|---|---|---|---|---|---|
-| all on | 3.6 | 11.0 | 12.0 | 13.0 | 12.2 | 7.0 |
-| shadow off | 3.4 | 10.0 | 11.0 | 11.8 | 11.8 | 7.0 |
-| occlusion off | 3.6 | 10.4 | 11.2 | 12.2 | 12.0 | 6.8 |
-| texture off | 3.6 | 11.0 | 11.8 | 12.8 | 12.4 | 6.8 |
-| water off | 3.4 | 10.2 | 11.4 | 11.0 | 10.2 | 7.0 |
-| sky reflection off | 3.6 | 10.4 | 12.0 | 11.2 | 10.4 | 7.0 |
-| world mirror off | 3.6 | 10.8 | 12.0 | 11.8 | 11.0 | 7.0 |
-| caustic off | 3.4 | 11.0 | 12.0 | 13.0 | 12.4 | 7.0 |
-| clouds off | 3.6 | 10.2 | 11.0 | 12.6 | 12.0 | 5.2 |
-| cloud shadows off | 3.4 | 10.8 | 11.8 | 12.8 | 12.4 | 7.0 |
-| meadow off | 3.0 | 9.6 | 8.0 | 10.0 | 10.2 | 7.0 |
-| shafts off | 3.6 | 10.8 | 12.0 | 12.8 | 12.4 | 6.8 |
-| rays alone | 2.6 | 7.2 | 6.0 | 6.6 | 6.2 | 4.8 |
+| | start | jungle | mountain | cave | rain | night | all sky |
+|---|---|---|---|---|---|---|---|
+| all on | 6.6 | 6.2 | 5.0 | 4.2 | 10.0 | 5.8 | 3.4 |
+| shadow off | 5.8 | 5.6 | 5.0 | 4.4 | 9.4 | 5.6 | 3.6 |
+| texture off | 6.0 | 6.2 | 4.6 | 4.0 | 9.8 | 5.8 | 3.6 |
+| wet off | 6.6 | 7.0 | 5.2 | 4.4 | 8.2 | 6.4 | 3.6 |
+| meadow off | 5.0 | 6.0 | 5.0 | 4.0 | 6.0 | 5.0 | 3.8 |
+| mirror's meadow off | 6.8 | 7.0 | 5.0 | 4.2 | 9.4 | 6.4 | 3.6 |
+| world mirror off | 7.0 | 6.8 | 5.2 | 4.6 | 9.0 | 6.6 | 3.8 |
+| rays alone | 4.0 | 4.8 | 4.0 | 3.8 | 4.2 | 4.0 | 2.8 |
 
-Differences under half a millisecond are the clock's noise. A frame that
-traces nothing is 1.5 ms at 735×462 and 2.7 at 1470×924, and
-the eye's two walks 0.7 and 2.6 more; the rest is the look. In the bench's
-view 49% of the rays reach a block, and at the lake 76%. At 1470×796:
+A frame that traces nothing is 1.5 ms at 735×462 and 2.7 at 1470×924; the
+rest is the look. What was read more closely:
 
-- **The meadow** is the dearest look: 1.4 ms of the bench's view, 4 where
-  the view is all meadow, 5 at the lake in the rain, nothing where it is
-  sky; its fine walk is most of it, and [perf.md](perf.md) splits it.
+- **The meadow** is the dearest look: 1.6 ms at the start, 4 in the rain,
+  nothing where it is sky; its fine walk is most of it, and
+  [perf.md](perf.md) splits it.
+- **The skins** up to 0.5 ms, the relief half of it, and the ice 3 to 4
+  where all the frame is ice ([perf.md](perf.md), 60).
 - **The water** 2 at a lake, nearly all of it its mirror; of that the
   world in the mirror 1, 3 in the rain, where the puddles mirror too,
   and the meadow in the mirror under 1, 2 in the rain.
@@ -711,7 +756,7 @@ view 49% of the rays reach a block, and at the lake 76%. At 1470×796:
 - **The rain** 0.2 to 0.3 at 735×462 where it rains
   ([perf.md](perf.md), 45), and 1 at the lake; **the wet** 2 there.
 - **The shadow** 0.4 to 1.2.
-- **The rest** (the occlusion, the texture, the leaves' holes, light and
+- **The rest** (the occlusion, the leaves' holes, light and
   wind, the clouds' shadows, the shafts, the lens, the torches, the fogs,
   the day, the sky's gradient, sun, glow, stars and moon, the caustic, the
   water's fog, Fresnel, the ripples, the light's colour and the halo) read
@@ -720,8 +765,9 @@ view 49% of the rays reach a block, and at the lake 76%. At 1470×796:
 
 On the host an edit takes what its light does: a block in the open
 0.03 ms, a torch 0.2, a hole in the roof of a hall 0.5 at a height of 100
-and 0.8 at the world's top. A shift of the window takes 0.55, 2000
-edits or none, and the world's birth 50.
+and 0.8 at the world's top. A shift of the window takes 0.6, 2000
+edits or none, the world's birth 50, and its skins 55 on the M5's cores, 345
+on one.
 
 `test/trace.py` goes one level down: it patches the emitted C so that the
 GPU's clock is read around each turn of the `!`, or around each of a turn's
@@ -737,7 +783,16 @@ src/frame.bend      the frame's two turns, its one `!` and the game's view: all 
 src/camera.bend     what the pixels of a frame share, the camera and its words in the world's array, a pixel's ray
 src/looks.bend      what a pixel can do without, a bit each, by name
 src/walk.bend       what a ray meets: the eye's DDA, the glance towards the sun, the far map's walk
-src/block.bend      a block's colour and the texture over it
+src/leaves.bend     where the leaves' skin lies as the wind moves it, and its holes
+src/skin.bend       the blocks' skins as a pixel reads them: levels, cards, relief, pieces, and which skin a face wears
+src/glass.bend      the ice's pixel: the bent ray, the sheets and bubbles in it, the frost, the glint
+src/skins.bend      the skins drawn at the world's birth, their halved levels, the hotbar's pictures of them
+src/noise.bend      the noises and colours skins are made of
+src/rock.bend       the skins of stone, the ores, red rock and sandstone
+src/soil.bend       of dirt, turf, sand and snow
+src/plant.bend      of bark, logs, leaves and cactus
+src/brick.bend      of bricks
+src/ice.bend        of the ice, its surface and what stands in it, and packed ice
 src/render.bend     a pixel's look: the face met, its light and occlusion, the wet, the mirror, under the water
 src/screen.bend     how the lanes take the pixels, their words in the world's array, the image's tile read from them, the rain over it
 src/layout.bend     where each part of the world's array starts, and what a section's words hold
@@ -783,7 +838,7 @@ make bench      # five frames on Metal at six sizes, untouched and with 300 bloc
 make limit      # nine places at 735×462 and 1470×924, ms a frame, what perf.md's numbers are the mean of
 make profile    # each look off in turn at those places
 make host       # what the host pays, on one core
-make lands      # the world's places, build/lands/sheet.png (Pillow, numpy); so sky, clouds, water, caves
+make lands      # the world's places, build/lands/sheet.png (Pillow, numpy); so sky, clouds, water, caves, blocks
 ```
 
 The page, the game in the browser, is `main.bend` built by our branch of Bend:
@@ -804,8 +859,9 @@ shares no memory with the game, so each side keeps the world's array and a
 frame sends the words stored since the last, 1.4 kB when nothing is built, at
 any size. The image stays on the GPU, which draws it too. What comes home is 5
 to 17 kB by the picture's size, the marks of what the lanes stored, and the
-game reads none of that. The one large copy is the frame that takes over from
-the cores: 33 ms at 735×462, 65 at 1470×924.
+game reads none of that. The one large copy is the whole array's, in the frame
+that takes over from the cores: 33 ms for 2^21 words and 65 for 2^22 on
+2026-12-31; it has held 2^23 at either size since the skins, not timed yet.
 
 On an M5 in Chrome 159, the same eight views in the page, the real clock,
 120 frames each (2026-12-31):

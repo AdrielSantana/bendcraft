@@ -11,6 +11,7 @@ import ./src/camera.bend as Camera
 import ./src/walk.bend as Walk
 import ./src/util.bend as Util
 import ./src/layout.bend as Layout
+import ./src/skin.bend as Skin
 import ./src/looks.bend as Looks
 import ./src/terrain.bend as Terrain
 import ./src/world.bend as World
@@ -634,17 +635,38 @@ law a_torch_s_break_leaves_nothing:
 law water_puts_a_torch_out:
   {World.plane(World.pour_col(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9), 1, 255)) == 0 : U32}
 
-# The frame's camera lies past the crests, 32 words, its pixels past
+# where a skin's texels end, its levels one after another from the lth, which
+# is to begin at `at`; 0 where one does not
+def skin_end(n: Nat, +l: U32, +at: U32) -> U32:
+  match n:
+    case 0n:
+      at
+    case 1n+m:
+      skin_end(m, (l + 1 : U32), Bool.pick(U32, U32.is_eq(Skin.start(l), at), (at + Skin.side(l) * Skin.side(l) : U32), 0))
+
+# The skins lie past the crests: each level of one begins where the finer one
+# ends, the last, a texel, before its card, and the 24th, which is to spare,
+# ends where the camera's words begin.
+law the_skins_follow_the_crests:
+  {(Skin.base(0), skin_end(9n, 0, 0), Skin.card_at(0), (Skin.card_at(23) + 1 : U32))
+    == ((Layout.crests() + 256 : U32), 87381, (Skin.base(0) + 87381 : U32), Camera.cam_word()) : U32 & U32 & U32 & U32}
+
+# The numbers of a skin's card have bits of their own: at their largest they
+# fill the word but for the one that no green takes.
+law a_card_holds_each_number_apart:
+  {(Skin.card(255, 255, 7, 15, 15, 1, 3, 2), Skin.laid(4294967295), Skin.green(4294967295)) == (3221225471, 3, 3) : U32 & U32 & U32}
+
+# The frame's camera lies past the skins, 32 words, its pixels past
 # it and the 32 that count their blocks, their air past them and a row of
 # blocks more, the corners of their tiles past as many again and 32 of their
-# own, and the array has room for all: 2^22 words at the player's 735x462,
-# 2^23 with a ray for every point of the same screen.
+# own, and the array has room for all: 2^23 words, at the player's 735x462 and
+# with a ray for every point of the same screen.
 law the_screen_follows_the_maps:
   {(Camera.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
-    == ((Layout.crests() + 256 : U32), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
+    == (Layout.camera(), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
 
 law the_array_holds_the_screen:
-  {(Screen.room(735, 462), Screen.room(1470, 924)) == (22n, 23n) : Nat & Nat}
+  {(Screen.room(735, 462), Screen.room(1470, 924)) == (23n, 23n) : Nat & Nat}
 
 # --- the two lights: a nibble a cell ---------------------------------------
 # The torches' level, 15 less their dark, and how dark the sky leaves a cell

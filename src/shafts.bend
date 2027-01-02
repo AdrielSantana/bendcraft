@@ -176,7 +176,7 @@ def beam(n: Nat, +base: U32, +fm: U32, +ck: Clouds.Now, +clouds: Bool, +open: U3
           sunlit((i < 6 : U32), (bits >= q / 16 : U32), w, base, open, wind, Util.Line{x, y, z, lx, ly, lz})))
 
 def beam_aim(cam: Camera.Cam, w: Array<U32>, a: Camera.Aim) -> Array<U32> & U32:
-  Camera.Cam{ox, oy, oz, yaw, pit, rw, rh, seen, Camera.Scene{+fl, base, fm, +ck, +lx, +ly, +lz}} = cam
+  Camera.Cam{ox, oy, oz, yaw, pit, rw, rh, seen, Camera.Scene{+fl, base, fm, +ck, +lx, +ly, +lz, grain}} = cam
   Camera.Aim{dx, dy, dz, fx, fy, fz, rx, rz, ex, ey, ez} = a
   +sg = Sky.side(True{}, ly)
   beam(8n, base, fm, ck, Util.on(fl, Looks.cloud_shadow()), Walk.sun_gaps(fl), Walk.wind_of(fl, ck), Util.Line{ox, oy, oz, dx, dy, dz}, (sg * lx : F32), (sg * ly : F32), (sg * lz : F32), 0, 1, (w, 0))

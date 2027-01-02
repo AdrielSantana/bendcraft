@@ -219,13 +219,6 @@ def nth(xs: List<&2, U32>, i: Nat) -> U32:
         case 1n+j:
           nth(t, j)
 
-def show_all(xs: List<&2, U32>) -> String:
-  match xs:
-    case Nil{}:
-      ""
-    case Con{h, t}:
-      " " ++ U32.show(h) ++ show_all(t)
-
 # the bucket used at a cell with `units` in it: the world after, and the
 # units it holds then; `told` puts those units before the world's answers
 def pailed(r: World.World & List<&2, Nat>) -> World.World & U32:

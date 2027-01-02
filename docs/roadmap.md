@@ -45,8 +45,10 @@ finished world.
 9. a taller world, 128 heights with the sea at 64, and a varied one: ten
    climates, mountains that fold over, caves, ores, and the dark under a
    roof (asked for before survival, 2027-01-01) — done, 2027-01-01
-10. survival and crafting
-11. mobs and entities
+10. blocks of real stuff: stone with veins, bark, earth, soft snow, each
+   with its relief, and ice that is seen into — done, 2027-01-02
+11. survival and crafting
+12. mobs and entities
 
 The page in the browser runs on its GPU since 2026-12-31, at
 <https://adrielsantana.github.io/bendcraft/>.
@@ -66,6 +68,8 @@ The page in the browser runs on its GPU since 2026-12-31, at
   in the wild land a few pixels a frame, up to six of 340 thousand, are dark
   at the edge of a lit step: the cell before the face is found again from the
   distance, and a float rounds it into the block beside.
+- **The skins**: the glitter of snow under the sun, and sand whose ripples
+  fade in places, by the world's place as the stains are.
 - **The bucket** scoops from the bottom, the cell before the solid the
   crosshair meets; a scoop at the surface waits for the next change to the
   water.
@@ -109,7 +113,8 @@ The page in the browser runs on its GPU since 2026-12-31, at
   tried to make it cheaper is in [perf.md](perf.md).
 - **The leaves' holes.** At the eye's 30 in a hundred a tree's shadow held
   almost no fleck of light, the sun crossing three or four leaf blocks; at
-  55 the shadow was lost; the sun's glance sees 40. Three divisions in a
+  55 the shadow was lost, so the sun's glance sees more of them than the eye:
+  40 then, and of the skin's 24 and 35 now. Three divisions in a
   leaf's test in place of three rates the walk carries were no cheaper.
 - **The sun's light in the haze.** Three prototypes of rays did not read
   as rays: the same points out to 240 blocks over a haze of 60 read as a
@@ -133,7 +138,9 @@ The page in the browser runs on its GPU since 2026-12-31, at
   which lights the night at 0.48 of the day. The stick's test in the walk's
   step first stood apart from the leaves' pierce, a second match, and cost
   1 to 5 ms at 1470×796 with no torch anywhere; in one match with the
-  leaves but computed for every leaf cell, 1 to 2. The light grid first
+  leaves but computed for every leaf cell, 1 to 2. Since the leaves' skins the
+  walk reads a leaf's hole as it steps in, and the stick's test has the match
+  alone (`Walk.stopped`). The light grid first
   outshone the sun at noon (a cell beside a torch gave 1.08 of the sun's
   white in red, 1.35 on a blade), so the day now fades the torches' light.
 - **The water's unit.** The design said eight units a cell, a nibble; the
@@ -209,8 +216,8 @@ done. Next:
 
 ## The budget
 
-At 1470×796 a frame is 13 ms with a ray for every pixel and 4 at scale 2
-(the bench's fastest frames, 2027-01-01). At 60
+At 1470×796 a frame is 15 ms with a ray for every pixel and 4 at scale 2
+(the bench's fastest frames, 2027-01-02). At 60
 frames a second that leaves 12 ms at scale 2 for the looks still to
 come, and 4 at 120. What each look took is in engine.md; what a ray
 caster can do to cost less, and what was tried, in [perf.md](perf.md).

@@ -1,4 +1,5 @@
 import Base
+import ../src/skins.bend as Skins
 import ../src/world.bend as World
 import ../src/player.bend as Player
 import ../src/inventory.bend as Inventory
@@ -53,13 +54,29 @@ def pool(n: Nat, w: World.World, +y: U32) -> World.World:
       +lz = (67 + i % 8 : U32)
       pool(k, World.pour(World.pour(sunk(8n, w, lx, lz, y), lx, (y - 2 : U32), lz, 255), lx, (y - 1 : U32), lz, U32.min(((i % 8 + 1) * 32 : U32), 255)), y)
 
+# every solid type two blocks by two in a wall at a height where nothing else
+# is, seven side by side over seven, and a floor before it of the lower ones
+def yard(n: Nat, w: World.World) -> World.World:
+  match n:
+    case 0n: w
+    case 1n+ +k:
+      +i = (U32.from_nat(k) / 9 : U32)
+      +j = (U32.from_nat(k) % 9 : U32)
+      +t = (i / 2 + Bool.pick(U32, (j < 4 : U32), (j / 2 * 7 : U32), 0) : U32)
+      yard(k, World.edit(w, (57 + i : U32), Bool.pick(U32, (j < 4 : U32), 70, (61 + j : U32)), Bool.pick(U32, (j < 4 : U32), (110 + j : U32), 109), True{}, Bool.pick(U32, (t < 8 : U32), t, (t + 2 : U32))))
+
+def built(on: Bool, w: World.World) -> World.World:
+  match on:
+    case False{}: w
+    case True{}: yard(126n, w)
+
 def holding(pooled: Bool, w: World.World, +x: U32, +z: U32) -> World.World:
   match pooled:
     case False{}: w
     case True{}: pool(64n, w, Terrain.height(x, z))
 
 # what the place holds more: 1 the torch in the hand, 2 five torches on the
-# ground, 4 the pool
+# ground, 4 the pool, 8 the yard
 def with(lit: Bool, +pooled: Bool, w: World.World, +x: U32, +z: U32) -> World.World:
   match lit:
     case False{}: holding(pooled, w, x, z)
@@ -70,7 +87,7 @@ def eye(+x: U32, +z: U32, +up: U32) -> F32:
     (Heights.roof() - 0.6 : F32))
 
 def at(+res: U32, +x: U32, +z: U32, +up: U32, +yaw: U32, +pit: U32, +clock: U32, +extra: U32) -> Player.Game:
-  Player.G{with(Util.on(extra, 2), Util.on(extra, 4), World.load_world(World.bare(Player.room_for(res), (x - 64 : U32), (z - 64 : U32))), x, z),
+  Player.G{built(Util.on(extra, 8), with(Util.on(extra, 2), Util.on(extra, 4), Skins.clad(World.load_world(World.bare(Player.room_for(res), (x - 64 : U32), (z - 64 : U32)))), x, z)),
     Player.Me{64.5, eye(x, z, up), 64.5, (U32.to_f32(yaw) / 100.0 : F32), (U32.to_f32(pit) / 100.0 - 1.5 : F32), 0.0, 0, 0,
       Bool.pick(U32, Util.on(extra, 1), Torch.slot(), 0), res, clock, Inventory.empty()}}
 

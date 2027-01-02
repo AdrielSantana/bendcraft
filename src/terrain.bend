@@ -468,7 +468,7 @@ def green(c: Corner) -> U32:
   Corner{h, w, +t, +u, m, c2} = c
   +hot = ease(t, th(540), th(610))
   +wet = (U32.to_f32(ramp(u, (th(400) + th(140) * hot / 4096 : U32), (th(620) + th(20) * hot / 4096 : U32), 0, 4096)) / 4096.0 : F32)
-  Util.mix(Util.mix(Util.rgb(82, 168, 66), Util.rgb(72, 150, 78), wet), Util.mix(Util.rgb(180, 168, 72), Util.rgb(72, 178, 46), wet), (U32.to_f32(ramp(t, th(360), th(640), 0, 4096)) / 4096.0 : F32))
+  Util.mix(Util.mix(Util.rgb(84, 148, 73), Util.rgb(75, 132, 79), wet), Util.mix(Util.rgb(162, 153, 83), Util.rgb(77, 155, 58), wet), (U32.to_f32(ramp(t, th(360), th(640), 0, 4096)) / 4096.0 : F32))
 
 # h the height of the ground before the caves, 2 to 123; its look and the
 # green of its grass; the bits of its rock and of the caves through it

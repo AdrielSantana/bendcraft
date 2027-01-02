@@ -434,7 +434,31 @@ means revisiting that rule first. What the runtime allows:
   handed its own square alone (26), and shared whole every node pays a count
   (the guide measured 8.0 → 16.5 ms on its frame).
 - A denoiser only once a look is stochastic, and on the light alone,
-  never on the texture, or the pixel art smears.
+  never on the skins, or their grain smears.
+
+## The blocks' skins
+
+- **60. Skins read from the array** — kept (2027-01-02), for the look. A
+    texel worked out in the pixel, sixteen dots a side, became a read of a
+    tile of 256×256 in the world's array with a relief to go down into
+    ([engine.md](engine.md), "The blocks' skins"). Over the nine places of
+    `make limit`, four alternated rounds, the mean 4.75 → 5.31 ms at 735×462
+    and two rounds 14.5 → 16.7 at 1470×924; the sky alone is the same. With a
+    piece out of the program, over the same places: no skin at all gives back
+    0.2 to 0.5 ms at the start, in the west, in the cave and in the rain, the
+    way down into the relief and its shadow half of that, the edges under 0.1,
+    the ice's branch where no ice is seen 0.1. Where the whole frame is ice,
+    4.1 → 7.1 to 8.2, a tenth of it the way to the sun from what is seen through
+    it and the walk as far as the fog.
+- **The height between four texels** at every step down — free, and a
+    cliff between two texels shows no teeth. A last step back to where the ray
+    crossed the relief, with the nearest texel, left them as they were.
+- **A tone wide over the tile** — dropped. Light and dark as broad as a
+    block, drawn in the tile to break its grid, are what shows the grid: from
+    15 blocks the eye finds them every two. What is wider than a stone comes
+    from the world's place.
+- **Every skin on a core** — kept. The twenty-three take 345 ms on one and
+    55 on the M5's ten, half of it the leaves', the dearest.
 
 ## Passes and primitives
 

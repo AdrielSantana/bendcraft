@@ -148,6 +148,6 @@ def seen_into(cam: Camera.Cam, r: Array<U32> & F32) -> Array<U32> & Camera.Cam:
 
 # the camera with the sun or the moon it sees, the lens on (Looks.lens)
 def sighted(w: Array<U32>, +cam: Camera.Cam) -> Array<U32> & Camera.Cam:
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, ck, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, ck, lx, ly, lz, grain}} = cam
   +s = Sky.side(Sky.moon_on(fl), ly)
   seen_into(cam, sight(Util.on(fl, Looks.lens()), w, base, fm, fl, ck, px, py, pz, (s * lx : F32), (s * ly : F32), (s * lz : F32), Sky.strength(Sky.moon_on(fl), ly)))

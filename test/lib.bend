@@ -1,4 +1,7 @@
 import Base
+import ../src/skins.bend as Skins
+import ../src/skin.bend as Skin
+import ../src/util.bend as Util
 import ../src/player.bend as Player
 import ../src/world.bend as World
 import ../src/layout.bend as Layout
@@ -113,3 +116,22 @@ def hash(+k: Nat, img: Image) -> U32:
         case Qua{tl, tr, bl, br}:
           a b c d = hash(j, tl) hash(j, tr) hash(j, bl) hash(j, br)
           four(a, b, c, d)
+
+# a game in its skins, as main.bend plays it
+def clad(g: Player.Game) -> Player.Game:
+  Player.G{w, me} = g
+  Player.G{Skins.clad(w), me}
+
+# Each skin its one colour alone, so that a pixel with the texture off says
+# which it read: a height that leaves the light as it is, and the climate's
+# green in the grass's top.
+def hue(+skin: U32) -> U32: Util.rgb((90 + skin * 6 : U32), (200 - skin * 4 : U32), (60 + skin * 5 : U32))
+
+def hued_go(n: Nat, w: Array<U32>, +skin: U32) -> Array<U32>:
+  match n:
+    case 0n:
+      Array.set(U32, w, Skin.card_at(16), Skin.card(0, 0, 0, 0, 0, 0, 0, 1))
+    case 1n+m:
+      hued_go(m, Array.set(U32, w, Skin.begin(skin, 8), (157 * 16777216 + hue(skin) : U32)), (skin + 1 : U32))
+
+def hued(w: Array<U32>) -> Array<U32>: hued_go(23n, w, 0)

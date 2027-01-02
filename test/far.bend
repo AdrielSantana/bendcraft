@@ -1,6 +1,6 @@
 import Base
 import ../src/camera.bend as Camera
-import ../src/block.bend as Block
+import ../src/skin.bend as Skin
 import ../src/meadow.bend as Meadow
 import ../src/walk.bend as Walk
 import ./lib.bend as Lib
@@ -59,7 +59,7 @@ def put(ring: Array<U32>, +x: U32, +z: U32, +word: U32) -> Array<U32>:
 # tops over them; the corner's remainders are 0, and the window's own
 # columns are empty
 def map() -> Array<U32>:
-  World.load_grid(put(put(put(put(put(put(put(fill(65536n, [0 : U32^Layout.depth()], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves()))
+  World.load_grid(Lib.hued(put(put(put(put(put(put(put(fill(65536n, [0 : U32^Layout.depth()], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves())))
 
 # the same with a tall column four west of the window
 def west() -> Array<U32>:
@@ -90,7 +90,7 @@ def walk(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +
 
 # the look of what a walk over the map met
 def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Walk.Met) -> U32:
-  Lib.word(Render.met_look(True{}, 0, 123456, Camera.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{ox, at(oy), oz, dx, dy, dz}, r))
+  Lib.word(Render.met_look(True{}, 0, 123456, Camera.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0, 0.3}, Util.Line{ox, at(oy), oz, dx, dy, dz}, r))
 
 # a hit on an axis at p, a hair into the cell met along d
 def hit_word(+axis: U32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
@@ -126,6 +126,8 @@ def darker(+a: U32, +b: U32) -> Bool:
 def top_at(+fl: U32, +x: F32, +z: F32) -> U32:
   look_at(fl, flat(), 1, x, 16.5, (z - 45.0 : F32), 0.0, (0.0 - 0.1 : F32), 1.0, 45.0)
 
+def grass() -> U32: Skin.tinged(Lib.hue(16), Meadow.temperate())
+
 def day(+tone: F32) -> F32:
   (tone * (0.18 + 0.82 * Sky.daylight(0.8)) : F32)
 
@@ -159,26 +161,26 @@ def main() -> IO(Unit):
       "past the window's side the far map goes on: a ray the window's walk took ten blocks on meets the column just past it as from the eye, a top by the side is in that column's shadow and lit with the sun behind it, and a cell past the side is the map's")
     Lib.expect(walk(122.0, 20.0005, 64.5, 0.6, (0.0 - 0.8 : F32), 0.0, 10.0, 2, flat(), 10.0006),
       "a ray that leaves the window a hair over the ground falls on its top, not on its side")
-    Lib.expect(U32.is_ne(Lib.word(Render.mirror_walk(False{}, 123456, Camera.Scene{0, 0, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{4.5, at(16.5), 64.5, (0.0 - 1.0 : F32), 0.0, 0.0}, 0.0, at(16.5), west())), 123456),
+    Lib.expect(U32.is_ne(Lib.word(Render.mirror_walk(False{}, 123456, Camera.Scene{0, 0, 0, Wet.now(0), 0.5, 0.8, 0.0, 0.3}, Util.Line{4.5, at(16.5), 64.5, (0.0 - 1.0 : F32), 0.0, 0.0}, 0.0, at(16.5), west())), 123456),
       "a mirror's ray that leaves the window by its west side goes on over the far map, and shows what stands there")
     Lib.expect(walk((0.0 - 35.5 : F32), 16.5, 64.5, 1.0, 0.0, 0.0, 100.0, 0, 0, 0.0), "the walk ends where the fog is whole: the tall column 131.5 blocks off is not met")
-    Lib.expect(U32.is_eq(look(0, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Block.blockcol(0, False{}, 0.0, False{}, Meadow.temperate()), day(1.0)))
-      && U32.is_eq(look(0, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(2, True{}, 0.5, False{}, Meadow.temperate()), day(0.8)))
-      && U32.is_eq(look(0, tall(), 0, 23.9, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(0, True{}, 0.9, False{}, Meadow.temperate()), day(0.8)))
-      && U32.is_eq(look(0, tall(), 0, 23.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(1, True{}, 0.5, False{}, Meadow.temperate()), day(0.8))),
-      "a far block is the window's: the grass top, stone deep in a side, the green band atop a grass block's side and the dirt under it")
-    Lib.expect(U32.is_eq(look(1, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Util.dim(Block.blockcol(2, True{}, 0.5, False{}, Meadow.temperate()), day(0.8)), 0.6))
-      && U32.is_eq(look(1, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Util.dim(Block.blockcol(0, False{}, 0.0, False{}, Meadow.temperate()), day(1.0)), 1.0)),
+    Lib.expect(U32.is_eq(look(0, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(grass(), day(1.0)))
+      && U32.is_eq(look(0, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Lib.hue(2), day(0.8)))
+      && U32.is_eq(look(0, tall(), 0, 23.9, 1.0, 0.0, 0.0, 31.5), Util.dim(Lib.hue(0), day(0.8)))
+      && U32.is_eq(look(0, tall(), 0, 22.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Lib.hue(1), day(0.8))),
+      "a far block wears the window's skins: the grass's top in its green, stone deep in a side, the grass block's own side over it and the dirt under that")
+    Lib.expect(U32.is_eq(look(1, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Util.dim(Lib.hue(2), day(0.8)), 0.6))
+      && U32.is_eq(look(1, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Util.dim(grass(), day(1.0)), 1.0)),
       "with the shadow flag, a side turned from the sun is darker and the top it shines on is not")
     Lib.expect(U32.is_eq(look(8, tall(), 0, 16.5, 1.0, 0.0, 0.0, 10000.0), 123456), "the fog takes a far block into the sky at the reach")
     Lib.expect(U32.is_eq(top_at(2, 64.5, 109.5), top_at(0, 64.5, 109.5)) && darker(top_at(2, 95.5, 64.5), top_at(0, 95.5, 64.5)),
       "with the occlusion flag, a far top in the open is as it was, and one at the tall column's foot darkens")
     Lib.expect(U32.is_eq(top_at(6, (0.0 - 22.7 : F32), (0.0 - 43.6 : F32)), top_at(6, 97.3, 64.4)),
       "west and north of the window, where its coordinates are negative, a far top at a tall column's foot is textured and occluded as one east of it")
-    Lib.expect(U32.is_eq(top_at(1, 90.5, 64.5), Util.dim(Util.dim(Block.blockcol(0, False{}, 0.0, False{}, Meadow.temperate()), day(1.0)), 0.6))
-      && U32.is_eq(top_at(1, 90.5, 74.5), Util.dim(Util.dim(Block.blockcol(0, False{}, 0.0, False{}, Meadow.temperate()), day(1.0)), 1.0)),
+    Lib.expect(U32.is_eq(top_at(1, 90.5, 64.5), Util.dim(Util.dim(grass(), day(1.0)), 0.6))
+      && U32.is_eq(top_at(1, 90.5, 74.5), Util.dim(Util.dim(grass(), day(1.0)), 1.0)),
       "the far walk casts a far block's shadow: a top the tall column hides from the sun is the window's shade, one beside it is lit")
-    Lib.expect(U32.is_eq(far_pixel(0, 0, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0), Util.dim(Block.blockcol(1, False{}, 0.0, False{}, Meadow.temperate()), day(1.0)))
+    Lib.expect(U32.is_eq(far_pixel(0, 0, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0), Util.dim(Lib.hue(1), day(1.0)))
       && U32.is_eq(far_pixel(0, 2097152, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0),
                    water_over(far_pixel(0, 0, 76.5, 16.5, 86.5, 0.0, (0.0 - 1.0 : F32), 0.0), 2097152, 16.5, (0.0 - 1.0 : F32), 8.5, 4.5)),
       "without the water the far sea shows its bed, dirt; with it, the window's water over that bed from where the ray went under")

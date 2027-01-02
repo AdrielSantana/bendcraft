@@ -49,6 +49,10 @@ def ease(+f: F32) -> F32:
 def across(+a: F32, +b: F32, +c: F32, +d: F32, +u: F32, +v: F32) -> F32:
   ((a * (1.0 - u) + b * u) * (1.0 - v) + (c * (1.0 - u) + d * u) * v : F32)
 
+# how much higher they are a cell along u, at v
+def rise(+a: F32, +b: F32, +c: F32, +d: F32, +v: F32) -> F32:
+  ((b - a) * (1.0 - v) + (d - c) * v : F32)
+
 # a lattice point's hash, whose bits are mixed: a product is a ramp along
 # each axis at any distance
 def hash(+i: U32, +j: U32, +seed: U32) -> U32:

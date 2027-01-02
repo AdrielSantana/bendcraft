@@ -62,7 +62,7 @@ def shown(r: Array<U32> & U32) -> U32:
   (c / 65536 + c / 256 % 256 + c % 256 : U32)
 
 def scene(+fl: U32) -> Camera.Scene:
-  Camera.Scene{fl, Looks.all_base(), 0, Wet.now(0), 0.48, 0.8, 0.36}
+  Camera.Scene{fl, Looks.all_base(), 0, Wet.now(0), 0.48, 0.8, 0.36, 0.3}
 
 # how bright what the eye sees by day along d from (x, y, 64.5) in the hall is,
 # its three channels' sum
@@ -114,7 +114,7 @@ def shore(+off: F32) -> U32:
 # a wall of stone along z in the mirror, which its ray closes on by dx a block
 def skimmed(w: World.World, +dx: F32) -> U32:
   World.W{ring, meta} = w
-  Lib.word(Render.mirror_walk(False{}, 123456, scene(0), Util.Line{65.99, 10.5, 62.0, dx, 0.0, 1.0}, 0.0, 10.5, ring))
+  Lib.word(Render.mirror_walk(False{}, 123456, scene(0), Util.Line{65.99, 10.5, 62.0, dx, 0.0, 1.0}, 0.0, 10.5, Lib.hued(ring)))
 
 def main() -> IO(Unit):
   do IO<Unit>:

@@ -116,7 +116,7 @@ make profile    # what each look costs there
 make lands      # the places drawn on a sheet: look at it
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `ef4d1b3b203c43754c646be89f94cccb` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `0f91ca2c0e32c8e08fc292db1a7904e9` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
 digest. `bend test/physics.bend | md5` is `d313424a96f1...`; same rule.
@@ -256,7 +256,7 @@ noise.
 place, and `Cam` holds one; a line of sight is a `Util.Line`. The defs of a
 pixel's look take the two whole and open what they use.
 - The looks are `src/looks.bend`'s, a bit each of `Scene.fl` or of `Scene.base`'s
-high bits; of `fl` the bits 5 and 6 are spare. Name them (`Util.on(fl,
+high bits; all of `fl`'s are taken. Name them (`Util.on(fl,
 Looks.meadow())`), never a number, never by `<`. The moon's is its disc, its
 sky and its light on the world once the sun has set (`Sky.side`).
 - `Scene.fm`: the far map's corner mod 256, x's over z's
@@ -292,7 +292,8 @@ drawn again only when a word of `Hud` changes (`Hud.same`): `sel` the slot
 chosen, `items` the sixteen counts shown, seven bits each, 100 for `99+`
 (`Inventory.hud`; the bucket's is its full cells), `stat` the readout, bits
 0..9 the tenths of a millisecond and 10..17 the frames a second
-(`Hud.stat_of`; zero hides it), and `flame` the torch in the hand. A new part
+(`Hud.stat_of`; zero hides it), `flame` the torch in the hand, and `art` the blocks' pictures, sixteen in one
+image, made with the skins (`Skins.pictures`). A new part
 needs its box in `Hud.touched`, or the tree leaves it out. A slot of the bar
 is a type: `Me.bag` keeps sixteen full `Nat` counts, the bucket's units at 8,
 none for the torch at 9.
@@ -307,7 +308,7 @@ many blocks from `Heights.level()`, and a law's or a walk's bound is
 `Heights.top()`, never a number.
 - The world's one `Array<U32>` is laid out in `src/layout.bend`, which alone
 knows where a part starts and what a section's thirty-two words hold; it is
-2^22 words, more with a large screen's (`Screen.room`). First in it is a ring
+2^23 words, more with a large screen's (`Screen.room`). First in it is a ring
 of 128x128 columns, each in four sections of 32 heights; a `World.Col` is a
 section, and its place is `World.sec_at(base, x, y, z)`, y any height in it.
 A height is a bit only within its section: `Util.bit`, `Layout.type_at`,
@@ -403,14 +404,27 @@ too low, kept by every write of a column and every shift, so a test that writes
 a block into the array by hand shows the eye nothing. The eye's walk runs
 on the span they leave it (`Walk.span`); a walk of its own, `walk_from`, has
 no span and is the truth to hold it against.
-- The leaves' holes (`Walk.through`): a walk that enters a leaf block
-through an open texel of its face (8x8, `Walk.hole`, the same on every
-block) goes through it. The eye's walk and the mirror see
-`Walk.gaps()`, 30 in a hundred; the sun's glance `sun_gaps`, 40, since
-it crosses three or four leaf blocks under a canopy; picking and the far
-walk none. The glance takes that count (0 opens none), the DDA a
-Bool; both take the clock as `wind` (0 for still leaves), and
-`Walk.swayed` slides the texels by the grass's gust and quiver
+- The blocks' skins (`src/skin.bend`, `docs/engine.md`): 23 of 87382 words
+each, with room for one more, the finest 256x256 texels first, a word a texel, the height over the
+colour; `Skins.clad` makes them on the host's cores and lays them, and a world
+it did not dress shows black blocks (a test's `Lib.hued` gives each skin one
+colour). A design is a def `@+u: F32 -> @+v: F32 -> U32` of `src/noise.bend`'s
+noises, whole cells a side so that it closes on itself; a jump of its height
+is spread over three texels, since the ray goes down in twelve steps and a
+cliff between two shows teeth. No wide light or dark goes in
+a tile: it draws the tile's grid from afar, and `Skin.pieced` stains by the
+world's place instead. A skin's card (`Skin.card`) says the rest of it.
+- The ice (`src/glass.bend`): a section's mask of it is `Layout.ice_at`, and
+`~clear` makes a walk go through it, counted as water, until it comes down on ice
+again out of the air. A solid block to all the rest. What such a walk meets is
+looked at by the mirror's `glance_look`, with `clear` set.
+- The leaves' holes (`src/leaves.bend`): a walk that enters a leaf block where
+its skin's height is under a number of 255 goes through it, the eye's walk and
+the mirror under `Leaves.gaps()`, a quarter of the skin, the sun's glance under
+`sun_gaps`, since it crosses three or four leaf blocks under a canopy; picking
+and the far walk go through none. The glance takes that number (0 opens none),
+the DDA a Bool; both take the clock as `wind` (0 for still leaves), and
+`Leaves.under` slides the skin by the grass's gust and quiver
 (`Grass.gusting`, `Grass.quiver`) over the column's slot, which a world
 column keeps whatever the window. The leaf plane
 (`World.plane`), leaves and torches, is written by `put_col`, and every
@@ -433,11 +447,11 @@ queued columns' marked cells, bottom up; `Flow.advance` runs it from
 grid holds across the wrap), at most twice a frame. Its writes are
 `World.pour`; its marks `World.mark_around`. Tests build worlds with
 edits and ask them a list of questions in one pass (`test/flow.bend`'s
-`query`), since a World is linear. The types are `src/block.bend`'s list, and
+`query`), since a World is linear. The types are `Skin.of`'s list, and
 all but water, 8, and the torch, 9, are solid (`World.is_block`). Water
 is absent from solid collision, picking and shadow masks. The
 torch is type 9, in neither mask: its nibble in a cell that is not solid,
-on the leaf plane; the eye's walks meet its stick (`Walk.through`, one match with the leaves' holes), and a hit on
+on the leaf plane; the eye's walks meet its stick (`Walk.stopped`), and a hit on
 it sets a bit of the hit word (`Walk.torch_met`); the picking is the eye's walk
 (`Player.aim`); a break under it and water in its cell
 (`World.pour_col`) take it. The

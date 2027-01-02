@@ -4,6 +4,8 @@ import ./src/frame.bend as Frame
 import ./src/hud.bend as Hud
 import ./src/day.bend as Day
 import ./src/save.bend as Save
+import ./src/skins.bend as Skins
+import ./src/world.bend as World
 import ./src/util.bend as Util
 
 # Bendcraft: an endless voxel world you can walk, jump, break and build,
@@ -111,7 +113,7 @@ def overlaid(same: Bool, window: Window, +hud: Hud.Hud) -> IO(Window):
     case True{}:
       IO.pure(Window, window)
     case False{}:
-      Hud.Hud{w, h, sel, items, stat, flame} = hud
+      Hud.Hud{w, h, sel, items, stat, flame, art} = hud
       do IO<Window>:
         r : Window & Image <- Window.overlay(window, w, h, Hud.image(hud))
         IO.pure(Window, Pair.fst(Window, Image, r))
@@ -155,9 +157,14 @@ def loop(fuel: Nat, window: Window, old: Image, run: Run, g: Player.Game) -> IO(
       turn(window, old, run, g, w => i => s => h => loop(f, w, i, s, h))
 
 # the switches on at the start go over as if their keys were pressed
-def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, g: Player.Game) -> IO(Unit):
-  Player.G{w, +me} = g
-  keyed(window, Pix{0}, Run{0, t, Player.spot(me), Stat{t, 0, 0, 0, 0}, hud}, (Player.G{w, me}, on), w => i => s => h => loop(U32.to_nat(4294967295), w, i, s, h))
+def started(window: Window, on: U32, hud: Hud.Hud, +t: Nat, +me: Player.Me, r: World.World & Image) -> IO(Unit):
+  (w, art) = r
+  keyed(window, Pix{0}, Run{0, t, Player.spot(me), Stat{t, 0, 0, 0, 0}, Hud.pictured(hud, art)}, (Player.G{w, me}, on), w => i => s => h => loop(U32.to_nat(4294967295), w, i, s, h))
+
+# the world in its skins
+def clad(window: Window, on: U32, hud: Hud.Hud, t: Nat, g: Player.Game) -> IO(Unit):
+  Player.G{w, me} = g
+  started(window, on, hud, t, me, Skins.pictures(Skins.clad(w)))
 
 def run(o: Opening) -> IO(Unit):
   Opening{+w, +h, +s, on, hud} = o
@@ -165,10 +172,10 @@ def run(o: Opening) -> IO(Unit):
     g : Player.Game <- Save.load(Player.res_of((w / s : U32), (h / s : U32)))
     window : Window <- IO.try(Window, Window.open("Bendcraft", w, h))
     t : Nat <- IO.now()
-    started(window, on, hud, t, g)
+    clad(window, on, hud, t, g)
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    IO.print("WASD move | space jump | mouse look | click break | right click place | J/L break/place | 1-9 or wheel choose | P save | F frame time | T full screen | Esc quit")
+    IO.print("WASD move | space jump | mouse look | click break | right click place | J/L break/place | 1-9, 0 or wheel choose | P save | F frame time | T full screen | Esc quit")
     xs : List<String> <- IO.args()
     run(size_of(xs))

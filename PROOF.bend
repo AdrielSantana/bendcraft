@@ -257,6 +257,8 @@ def Laws.a_torch_is_not_solid(): {==}
 def Laws.a_torch_rides_the_leaf_plane(): {==}
 def Laws.a_torch_s_break_leaves_nothing(): {==}
 def Laws.water_puts_a_torch_out(): {==}
+def Laws.the_skins_follow_the_crests(): {==}
+def Laws.a_card_holds_each_number_apart(): {==}
 def Laws.the_screen_follows_the_maps(): {==}
 def Laws.the_array_holds_the_screen(): {==}
 def Laws.a_torch_lights_its_cell_fourteen(): {==}

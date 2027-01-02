@@ -177,6 +177,11 @@ def plane(c: Col) -> U32:
   Col{+m, +types, +water, lv} = c
   ((m .&. kind(5, types)) .|. (U32.not((m .|. water : U32)) .&. kind(9, types)) : U32)
 
+# where its blocks are ice, which the eye sees into (src/render.bend)
+def ice(c: Col) -> U32:
+  Col{m, types, water, lv} = c
+  (m .&. kind(12, types) : U32)
+
 # A section's fourteen words in the ring's order are the record's fields
 # in order, so a read or a write walks them by turning the record: the
 # first field falls off and the new word comes in last.
@@ -293,7 +298,7 @@ def put_col(ring: Array<U32>, +slot: U32, +c: Col, +np: U32) -> Array<U32> & U32
   +m = first(c)
   put_partial(np, slot, partial_mask(levels(c)),
     Array.get(U32, told((slot < 1572864 : U32), slot, over(slot), told((slot >= 524288 : U32), under(slot), slot,
-      put_go(14n, Array.set(U32, Array.set(U32, ring, Layout.leaf_at(slot), plane(c)), Layout.floor_at(slot), ((m * 2) .&. U32.not(m) : U32)), slot, 0, c))),
+      put_go(14n, Array.set(U32, Array.set(U32, Array.set(U32, ring, Layout.ice_at(slot), ice(c)), Layout.leaf_at(slot), plane(c)), Layout.floor_at(slot), ((m * 2) .&. U32.not(m) : U32)), slot, 0, c))),
       Layout.partial_at(slot)))
 
 # The world is its ring and the rest beside it: the edited sections, the

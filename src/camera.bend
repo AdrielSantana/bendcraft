@@ -10,9 +10,10 @@ import ./layout.bend as Layout
 # THE SCENE: what all the pixels of a frame share but the camera's place.
 # fl and base's high bits hold the looks (src/looks.bend), base's low 14
 # the ring; fm is the far map's base (World.far_cam), ck the moment, and
-# (lx, ly, lz) the way to the sun.
+# (lx, ly, lz) the way to the sun. grain is how many of the finest texels of a
+# block's skin a pixel spans a block away (src/skin.bend).
 type Scene is Data:
-  Scene{fl: U32, base: U32, fm: U32, ck: Clouds.Now, lx: F32, ly: F32, lz: F32}
+  Scene{fl: U32, base: U32, fm: U32, ck: Clouds.Now, lx: F32, ly: F32, lz: F32, grain: F32}
 
 # THE CAMERA: Data, shared down the fork; the world is the array, threaded.
 # seen is how much of the sun, or the moon, the eye sees (Lens.sighted).
@@ -20,13 +21,13 @@ type Cam is Data:
   Cam{px: F32, py: F32, pz: F32, yaw: F32, pit: F32, rw: U32, rh: U32, seen: F32, sc: Scene}
 
 def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, fm: U32, more: U32, sel: U32,
-           +fl: U32, rw: U32, rh: U32, +clock: U32) -> Cam:
+           +fl: U32, rw: U32, +rh: U32, +clock: U32) -> Cam:
   +cycle = Util.on(fl, Looks.day())
   +now = Wet.now(clock)
   Cam{px, py, pz, yaw, pit, rw, rh, 0.0,
       Scene{Bool.pick(U32, (Wet.wetness(True{}, now) > 0.0 : F32), fl, (fl .&. U32.not(Looks.rainy()) : U32)), Torch.in_hand(Looks.in_base(base, more), sel), fm, now,
         Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
-        Bool.pick(F32, cycle, Day.sun_y(clock), 0.8), Bool.pick(F32, cycle, Day.sun_z(clock), 0.36)}}
+        Bool.pick(F32, cycle, Day.sun_y(clock), 0.8), Bool.pick(F32, cycle, Day.sun_z(clock), 0.36), (230.4 / U32.to_f32(rh) : F32)}}
 
 # A frame's camera is words of the world's array, 32 from here, which every
 # task of the frame reads for itself: a word more that a task hands on is
@@ -34,13 +35,13 @@ def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, fm: U32, mo
 def cam_word() -> U32: Layout.camera()
 
 def cam_put(w: Array<U32>, cam: Cam) -> Array<U32>:
-  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
+  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz, grain}} = cam
   Util.put_four(Util.put_four(Util.put_four(Util.put_four(Util.put_four(w,
     cam_word(), Util.Four{Util.wide(px), Util.wide(py), Util.wide(pz), Util.wide(Util.wrap(yaw))}),
     (cam_word() + 4 : U32), Util.Four{Util.fine(pit), base, fm, fl}),
     (cam_word() + 8 : U32), Util.Four{rw, rh, Util.fine(lx), Util.fine(ly)}),
     (cam_word() + 12 : U32), Util.Four{Util.fine(lz), clock, Util.fine(weather), Util.fine(wet)}),
-    (cam_word() + 16 : U32), Util.Four{Util.fine(seen), Util.fine(air), 0, 0})
+    (cam_word() + 16 : U32), Util.Four{Util.fine(seen), Util.fine(air), Util.wide(grain), 0})
 
 def cam_e(a: Util.Four, b: Util.Four, c: Util.Four, d: Util.Four, r: Array<U32> & Util.Four) -> Array<U32> & Cam:
   Util.Four{px, py, pz, yaw} = a
@@ -48,9 +49,9 @@ def cam_e(a: Util.Four, b: Util.Four, c: Util.Four, d: Util.Four, r: Array<U32> 
   Util.Four{rw, rh, lx, ly} = c
   Util.Four{lz, clock, weather, wet} = d
   (w, e) = r
-  Util.Four{seen, air, e2, e3} = e
+  Util.Four{seen, air, grain, e3} = e
   (w, Cam{Util.unwide(px), Util.unwide(py), Util.unwide(pz), Util.unwide(yaw), Util.unfine(pit), rw, rh, Util.unfine(seen),
-    Scene{fl, base, fm, Clouds.Now{clock, Util.unfine(weather), Util.unfine(wet), Util.unfine(air)}, Util.unfine(lx), Util.unfine(ly), Util.unfine(lz)}})
+    Scene{fl, base, fm, Clouds.Now{clock, Util.unfine(weather), Util.unfine(wet), Util.unfine(air)}, Util.unfine(lx), Util.unfine(ly), Util.unfine(lz), Util.unwide(grain)}})
 
 def cam_d(a: Util.Four, b: Util.Four, c: Util.Four, r: Array<U32> & Util.Four) -> Array<U32> & Cam:
   (w, d) = r
@@ -109,5 +110,5 @@ def aim(+yaw: F32, +pit: F32, +u: F32, +v: F32) -> Aim:
 # compiler, which leaves out of the GPU's program what only another look
 # would run
 def plain(+less: U32, cam: Cam) -> Cam:
-  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{fl, base, fm, ck, lx, ly, lz}} = cam
-  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{(Looks.all() .&. U32.not(less) : U32), (base .|. Looks.all_base() : U32), fm, ck, lx, ly, lz}}
+  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{fl, base, fm, ck, lx, ly, lz, grain}} = cam
+  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{(Looks.all() .&. U32.not(less) : U32), (base .|. Looks.all_base() : U32), fm, ck, lx, ly, lz, grain}}
