@@ -2,90 +2,65 @@ import Base
 import ../src/camera.bend as Camera
 import ../src/util.bend as Util
 import ./lib.bend as Lib
+import ../src/terrain.bend as Terrain
 import ../src/world.bend as World
 import ../src/player.bend as Player
+import ../src/layout.bend as Layout
+import ../src/heights.bend as Heights
+import ../src/inventory.bend as Inventory
+import ../src/day.bend as Day
 
 # The game without a window: synthetic events through `feed` and `step`,
 # the state printed after each. The md5 of the lines is the gate's physics
 # hash (AGENTS.md).
 
-def show_w(+px: F32, +py: F32, +pz: F32, +yaw: F32, +pit: F32, +vy: F32, +held: U32, +edge: U32, +sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-           w: World.World) -> Player.Game & String:
-  World.W{ring, +meta} = w
-  World.Meta{m, +ox, +oz, q, np, gone} = meta
-  (Player.G{World.W{ring, meta}, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}},
-   "p=(" ++ F32.show(px) ++ ", " ++ F32.show(py) ++ ", " ++ F32.show(pz) ++ ") yaw=" ++ F32.show(yaw) ++ " pit=" ++ F32.show(pit) ++ " vy=" ++ F32.show(vy) ++ " held=" ++ U32.show(held) ++ " edge=" ++ U32.show(edge) ++ " sel=" ++ U32.show(sel) ++ " corner=" ++ U32.show(ox) ++ "," ++ U32.show(oz))
+def cell(+i: U32) -> String: U32.show(World.ix_x(i)) ++ "," ++ U32.show(World.ix_y(i)) ++ "," ++ U32.show(World.ix_z(i))
 
 def show(g: Player.Game) -> Player.Game & String:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  show_w(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, w)
+  Player.G{World.W{ring, +meta}, +me} = g
+  World.Meta{m, ox, oz, q, np, gone} = meta
+  Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
+  (Player.G{World.W{ring, meta}, me},
+   "p=(" ++ F32.show(px) ++ ", " ++ F32.show(py) ++ ", " ++ F32.show(pz) ++ ") yaw=" ++ F32.show(yaw) ++ " pit=" ++ F32.show(pit) ++ " vy=" ++ F32.show(vy) ++ " held=" ++ U32.show(held) ++ " edge=" ++ U32.show(edge) ++ " sel=" ++ U32.show(sel) ++ " corner=" ++ U32.show(ox) ++ "," ++ U32.show(oz))
 
-def wcol_fin(meta: World.Meta, r: Array<U32> & U32) -> World.World & U32:
-  (ring, c) = r
-  (World.W{ring, meta}, c)
-
-def wcol(w: World.World, +lx: U32, +lz: U32) -> World.World & U32:
-  World.W{ring, +meta} = w
-  wcol_fin(meta, Array.get(U32, ring, World.sec_at(World.base(meta), lx, 0, lz)))
-
-def target_typ(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-               +prev: U32, +got: U32, +h: U32, +c: U32, r: World.World & U32) -> Player.Game & String:
+def target_typ(me: Player.Me, +prev: U32, +h: U32, r: World.World & U32) -> Player.Game & String:
   (w, t) = r
-  (Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}},
-   "hit=" ++ U32.show(got) ++ " prev=" ++ U32.show(prev) ++ " block=(" ++ U32.show(World.ix_x(h)) ++ "," ++ U32.show(World.ix_y(h)) ++ "," ++ U32.show(World.ix_z(h)) ++ ") column=" ++ U32.show(c) ++ " type=" ++ U32.show(t))
+  (Player.G{w, me}, "before=(" ++ cell(prev) ++ ") block=(" ++ cell(h) ++ ") type=" ++ U32.show(t))
 
-def target_col(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-               +prev: U32, +got: U32, +h: U32, r: World.World & U32) -> Player.Game & String:
-  (w, c) = r
-  target_typ(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, prev, got, h, c,
-             World.voxel(w, World.ix_x(h), World.ix_y(h), World.ix_z(h)))
-
-def target_ph(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-              w: World.World, ph: U32 & U32) -> Player.Game & String:
-  (+prev, +got) = ph
+def target_hit(me: Player.Me, r: World.World & (U32 & U32)) -> Player.Game & String:
+  (w, (+prev, got)) = r
   +h = (got - 1 : U32)
-  target_col(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, prev, got, h, wcol(w, World.ix_x(h), World.ix_z(h)))
+  target_typ(me, prev, h, World.voxel(w, World.ix_x(h), World.ix_y(h), World.ix_z(h)))
 
-def target_hit(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
-               r: World.World & (U32 & U32)) -> Player.Game & String:
-  (w, ph) = r
-  target_ph(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag, w, ph)
-
+# the block aimed at and the cell before it
 def target(g: Player.Game) -> Player.Game & String:
-  Player.G{w, Player.Me{+px, +py, +pz, +yaw, +pit, vy, held, edge, sel, res, clock, bag}} = g
-  target_hit(px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag,
-             Player.aim(w, Util.Line{px, py, pz, Camera.look_x(yaw, pit), Camera.look_y(pit), Camera.look_z(yaw, pit)}))
+  Player.G{w, +me} = g
+  Player.Me{px, py, pz, +yaw, +pit, vy, held, edge, sel, res, clock, bag} = me
+  target_hit(me, Player.aim(w, Util.Line{px, py, pz, Camera.look_x(yaw, pit), Camera.look_y(pit), Camera.look_z(yaw, pit)}))
 
-# an edit survives its column leaving the ring and coming back: the bit
-# and the type
-def persist_typ(+c: U32, r: World.World & U32) -> String:
-  (w, t) = r
-  "column 64,64 after 130 shifts away and back = " ++ U32.show(c) ++ " (bit 20 = 1048576 must be set), type at 20 = " ++ U32.show(t) ++ " (must be 6, brick)"
-
+# an edit survives its column leaving the ring and coming back
 def persist_fin(r: World.World & U32) -> String:
-  (w, c) = r
-  persist_typ(c, World.voxel(w, 64, 20, 64))
+  (w, t) = r
+  "a brick in the rock at 64, 20, 64, after 130 shifts away and back: type " ++ U32.show(t) ++ " (6 is brick)"
 
 def persist(g: Player.Game) -> String:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  persist_fin(wcol(World.follow(130n, False{}, False{}, World.follow(130n, False{}, True{}, World.edit(w, 64, 64, 20, True{}, 6))), 64, 64))
+  Player.G{w, me} = g
+  persist_fin(World.voxel(World.follow(130n, False{}, False{}, World.follow(130n, False{}, True{}, World.edit(w, 64, 64, 20, True{}, 6))), 64, 20, 64))
 
-# Keep the historical physics scenario's one sand placement funded. The
-# inventory tests exercise the real empty start and rejected placements.
+# the start with one sand in the bag, for the one placement
 def supplied(g: Player.Game) -> Player.Game:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, [0n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n]}}
 
-# the player set down in the lake west of the spawn (local 45.5, 66.5 at
-# the start's corner: full water at heights 8 to 11, the surface at 12),
-# the eye half a block over the surface, facing +z
-def dunk(g: Player.Game) -> Player.Game:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  Player.G{w, Player.Me{45.5, 12.5, 66.5, 0.0, 0.0, 0.0, held, edge, sel, res, clock, bag}}
+# the player over a lake east of the start, five deep, its shore 23 blocks
+# ahead, along z; the eye half a block over the surface
+def dunk() -> Player.Game:
+  Player.G{World.load_world(World.bare(Layout.depth(), 1048779, 1048130)),
+    Player.Me{64.5, (Heights.level() + 0.5 : F32), 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), Day.morning(), Inventory.empty()}}
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    IO.print("terrain at the corner: " ++ U32.show(World.terrain(1048512, 1048512)) ++ " " ++ U32.show(World.terrain(1048576, 1048576)) ++ " " ++ U32.show(World.terrain(1048600, 1048530)))
+    IO.print("terrain at the corner: " ++ U32.show(Terrain.height(1048512, 1048512)) ++ " " ++ U32.show(Terrain.height(1048576, 1048576)) ++ " " ++ U32.show(Terrain.height(1048600, 1048530)))
     g0 : Player.Game <- Lib.say("start      ", show(supplied(Player.start())))
     g1 : Player.Game <- Lib.say("fall       ", show(Lib.ticks(200n, g0)))
     g2 : Player.Game <- Lib.say("jump 1     ", show(Player.step(Player.feed(Lib.one(Key{32, True{}}), g1))))
@@ -102,7 +77,7 @@ def main() -> IO(Unit):
     g12 : Player.Game <- Lib.say("walk W 600 ", show(Lib.ticks(600n, g11)))
     g13 : Player.Game <- Lib.say("walk S 1200", show(Lib.ticks(1200n, Player.feed(Con{Key{119, False{}}, Lib.one(Key{115, True{}})}, g12))))
     IO.print(persist(g13))
-    s0 : Player.Game <- Lib.say("dunk       ", show(dunk(Player.start())))
+    s0 : Player.Game <- Lib.say("dunk       ", show(dunk()))
     s1 : Player.Game <- Lib.say("sink 60    ", show(Lib.ticks(60n, s0)))
     s2 : Player.Game <- Lib.say("on the bed ", show(Lib.ticks(340n, s1)))
     s3 : Player.Game <- Lib.say("swim up 60 ", show(Lib.ticks(60n, Player.feed(Lib.one(Key{32, True{}}), s2))))

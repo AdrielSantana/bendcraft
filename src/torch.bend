@@ -48,10 +48,11 @@ def light(+ck: U32, +t: F32, +da: F32) -> F32:
 # the hand's 14 - l blocks away
 def glow(+l: F32) -> F32: fall((14.0 - l : F32))
 
-# what the day leaves of the torches' light, the sun at height sy: all of
-# it once the sun is 0.12 under the horizon, none from 0.17 over it, since
-# a torch's warm red outshines the sun's white by its own
-def night(+sy: F32) -> F32: (1.0 - Sky.daylight(sy) : F32)
+# what the day leaves of the torches' light, the sun at height sy, where the
+# sky's share is s (Dark.share): under the open sky all of it once the sun is
+# 0.12 under the horizon and none from 0.17 over it, since a torch's warm red
+# outshines the sun's white by its own; deep in a cave next to all at noon
+def night(+sy: F32, +s: F32) -> F32: (1.0 - Sky.daylight(sy) * s : F32)
 
 # the same over a surface of level l, none out of the hand
 def over(held: Bool, +ck: U32, +t: F32, +da: F32, +l: F32) -> F32:
@@ -85,14 +86,14 @@ def lamp(held: Bool, tint: Sky.Tint, +k: F32) -> Sky.Tint:
       Sky.Tint{+r, +g, +b} = tint
       brighter(r, g, b, k)
 
-# the water's colour ink with the torch's light k on it, as it lights the
-# day's water, day
+# the water's colour ink with the torch's light k on the day's water, day, as
+# if it were white: its orange would turn the blue to a green
 def ink(held: Bool, +ink: U32, +day: U32, +k: F32) -> U32:
   match held:
     case False{}:
       ink
     case True{}:
-      +lit = Sky.tinted(day, brighter(0.0, 0.0, 0.0, k))
+      +lit = Util.dim(day, k)
       Util.rgb(U32.max((ink / 65536 : U32), (lit / 65536 : U32)), U32.max((ink / 256 % 256 : U32), (lit / 256 % 256 : U32)), U32.max((ink % 256 : U32), (lit % 256 : U32)))
 
 # THE TORCH BLOCK, type 9: a stick of 2 by 10 texels of 16 standing in the

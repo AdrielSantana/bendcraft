@@ -45,7 +45,7 @@ def build(n: Nat, w: World.World, +i: U32) -> World.World:
     case 0n:
       w
     case 1n+m:
-      build(m, World.edit(w, (56 + i % 16 : U32), (70 + i / 16 % 12 : U32), (19 + i % 2 : U32), True{}, (i % 8 : U32)), (i + 1 : U32))
+      build(m, World.edit(w, (56 + i % 16 : U32), (70 + i / 16 % 12 : U32), (74 + i % 2 : U32), True{}, (i % 8 : U32)), (i + 1 : U32))
 
 def edited(n: Nat, g: Player.Game) -> Player.Game:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g

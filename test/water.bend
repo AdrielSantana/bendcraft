@@ -220,6 +220,9 @@ def far_surface_w(w: World.World, +fl: U32, +oy: F32, +dy: F32) -> U32:
 def low_pool() -> World.World:
   pool_at(2n, empty(), 51, 2, 53)
 
+# the looks without the low mist, which is whole this far under the sea
+def clear_low() -> U32: (Looks.all() .&. U32.not(Looks.height_fog()) : U32)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     axes(3n, 0)
@@ -229,9 +232,9 @@ def main() -> IO(Unit):
     Lib.expect(Lib.near(Water.opacity(True{}, 0.0), 0.12, 0.0001) && Lib.near(Water.opacity(True{}, 1.0), 0.5171, 0.001)
       && (Water.opacity(True{}, 4.0) > 0.84 : F32) && (Water.opacity(True{}, 60.0) < 1.0 : F32)
       && Lib.near(Water.opacity(False{}, 4.0), 0.54, 0.0001) && (Water.opacity(False{}, 4.0) < Water.opacity(True{}, 4.0) : F32), "water is dense seen from the air and clear for an eye under it")
-    Lib.expect(U32.is_eq(Water.ink_at(Water.colour(0.8), 0.8, 0.0), Water.colour(0.8))
-      && U32.is_eq(Water.ink_at(Water.colour(0.8), 0.8, 6.0), Water.deep(0.8))
-      && U32.is_eq(Water.ink_at(Water.colour(0.8), 0.8, 20.0), Water.deep(0.8))
+    Lib.expect(U32.is_eq(Water.ink_at(Water.colour(0.8), 0.8, 1.0, 0.0), Water.colour(0.8))
+      && U32.is_eq(Water.ink_at(Water.colour(0.8), 0.8, 1.0, 6.0), Water.deep(0.8))
+      && U32.is_eq(Water.ink_at(Water.colour(0.8), 0.8, 1.0, 20.0), Water.deep(0.8))
       && (Water.deep(0.8) < Water.colour(0.8) : U32) && (Water.deep((0.0 - 0.5 : F32)) < Water.colour((0.0 - 0.5 : F32)) : U32),
       "the water's colour darkens with the depth under the surface, by day and by night")
     Lib.expect(Lib.near(Water.lit_path(3.0, (0.0 - 1.0 : F32)), 6.0, 0.0001) && Lib.near(Water.lit_path(3.0, 0.0), 3.0, 0.0001)
@@ -287,8 +290,8 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(surface_ray(Looks.all(), True{}, False{}), surface_ray((Looks.all() .&. U32.not(1048576) : U32), True{}, False{}))
       && U32.is_eq(surface_ray(Looks.all(), False{}, True{}), surface_ray((Looks.all() .&. U32.not(1048576) : U32), False{}, True{})),
       "ripples preserve submerged eyes and foreground banks")
-    Lib.expect(U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), Looks.all(), 15.5, (0.0 - 0.1 : F32)), far_surface_w(pool(88n, empty(), 40, 128), (Looks.all() .&. U32.not(8) : U32), 15.5, (0.0 - 0.1 : F32)))
-      && U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), Looks.all(), 15.5, (0.0 - 0.1 : F32)), Util.rgb(100, 140, 180)),
+    Lib.expect(U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), clear_low(), 15.5, (0.0 - 0.1 : F32)), far_surface_w(pool(88n, empty(), 40, 128), (clear_low() .&. U32.not(Looks.fog()) : U32), 15.5, (0.0 - 0.1 : F32)))
+      && U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), clear_low(), 15.5, (0.0 - 0.1 : F32)), Util.rgb(100, 140, 180)),
       "air fog dims a reflecting water top 45 blocks off and leaves it in view")
     Lib.expect(U32.is_eq(far_surface_w(low_pool(), Looks.all(), 5.5, (0.0 - 0.05 : F32)), Util.rgb(100, 140, 180)), "the mist hides a reflecting water top 50 blocks off in low ground: the exact sky")
     Lib.expect(no_silhouette(2157969416, 0.8) && no_silhouette(2157969416, 0.0)
@@ -298,13 +301,13 @@ def main() -> IO(Unit):
       && U32.is_ne(fog_ray_y(2149580808, 2, 2, 50), Util.rgb(100, 140, 180)), "the mist through a wet side exit reaches the same tinted sky")
     Lib.expect(U32.is_eq(fog_ray_w(2157969416, 2.5, World.edit(pool_at(78n, empty(), 50, 2, 128), 58, 64, 2, True{}, 2)),
       Util.rgb(100, 140, 180)), "water past the mist's reach stays hidden, the wall behind it too: the exact sky")
-    Lib.expect(U32.is_eq(fog_ray(6291464, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, Water.drop(10.5)))
-      && U32.is_eq(fog_ray(6291464, 128, 100), Water.ink_at(Water.colour(0.8), 0.8, Water.drop(10.5)))
+    Lib.expect(U32.is_eq(fog_ray(6291464, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, 1.0, Water.drop(Heights.level(), 10.5)))
+      && U32.is_eq(fog_ray(6291464, 128, 100), Water.ink_at(Water.colour(0.8), 0.8, 1.0, Water.drop(Heights.level(), 10.5)))
       && (fog_ray(6291464, 128, 40) < Water.colour(0.8) : U32), "underwater wall and ray limit converge to the same fog colour, the water's at the eye's depth")
-    Lib.expect(U32.is_ne(fog_ray(2097160, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, Water.drop(10.5))), "water fog has its own flag")
+    Lib.expect(U32.is_ne(fog_ray(2097160, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, 1.0, Water.drop(Heights.level(), 10.5))), "water fog has its own flag")
     Lib.expect(F32.is_eq(Water.light(0.0), 1.0) && Lib.near(Water.light(3.0), 0.575, 0.0001) && Lib.near(Water.light(6.0), 0.15, 0.0001)
-      && Lib.near(Water.light(30.0), 0.15, 0.0001) && F32.is_eq(Water.drop(Heights.level()), 0.0) && F32.is_eq(Water.drop((Heights.level() + 2.0 : F32)), 0.0)
-      && F32.is_eq(Water.drop((Heights.level() - 2.5 : F32)), 2.5), "the light left under the surface: all of it at the level, a sixth six blocks down")
+      && Lib.near(Water.light(30.0), 0.15, 0.0001) && F32.is_eq(Water.drop(64.0, 64.0), 0.0) && F32.is_eq(Water.drop(64.0, 66.0), 0.0)
+      && F32.is_eq(Water.drop(64.0, 61.5), 2.5), "the light left under the surface: all of it there, a sixth six blocks down")
     Lib.expect(U32.is_eq(fog_ray_y(2151677960, 2, 128, 50), Util.rgb(100, 140, 180)), "water off keeps the air fog and the mist: a wall in the mist is the exact sky")
     Lib.expect(U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 0.0), 123)
       && U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 24.0), 456)

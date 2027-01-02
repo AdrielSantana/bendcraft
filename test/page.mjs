@@ -75,7 +75,7 @@ try {
     return read();
   };
   const read = async () => {
-    const [head, ...cols] = (await run("localStorage.getItem('bendcraft.save')") ?? "").split("\n");
+    const [head, ...cols] = (await run("localStorage.getItem('bendcraft-2.save')") ?? "").split("\n");
     const [, , , , x, , z, yaw, pitch, , , ...bag] = head.split(" ").map(Number);
     return { x, z, yaw, pitch, bag: bag.reduce((a, b) => a + b, 0), cols: cols.length };
   };

@@ -6,7 +6,7 @@ import ./layout.bend as Layout
 # THE FLOW OF WATER: finite volume, in units of 1/255 of a cell.
 #
 # A cell holds 0 to 255 units (World.Levels). A tick steps the cells the
-# world has marked (World.mark: a word of cells a column, a queue of the
+# world has marked (World.mark: a word of cells a section, a queue of the
 # marked columns' slots, oldest first). For a cell holding a > 0 units:
 # first down, the cell below, if not solid, takes min(a, 255 - b); then
 # sideways, each of the four neighbours that is not solid and holds less
@@ -124,11 +124,11 @@ def settle(+lx: U32, +y: U32, +lz: U32, r: World.World & U32) -> World.World:
 def step(w: World.World, +lx: U32, +y: U32, +lz: U32, +odd: Bool) -> World.World:
   settle(lx, y, lz, World.amount_at(cell_fin(lx, y, lz, odd, World.amount_at(w, lx, y, lz)), lx, y, lz))
 
-# ---------- one section ----------
+# ---------- one column ----------
 
-# the marked cells of a section, from the bottom up: a cell that drains
+# the marked cells of a column, from the bottom up: a cell that drains
 # makes room for the one above it in the same tick, so a column falls
-# whole rather than opening a gap a tick
+# whole rather than opening a gap a tick, or spilling over its sides
 def step_if(some: Bool, w: World.World, +lx: U32, +y: U32, +lz: U32, +odd: Bool) -> World.World:
   match some:
     case False{}:
@@ -137,7 +137,7 @@ def step_if(some: Bool, w: World.World, +lx: U32, +y: U32, +lz: U32, +odd: Bool)
       step(w, lx, y, lz, odd)
 
 # (the fuel is the first parameter: the recursion descends on it)
-def column(n: Nat, done: Bool, +y: U32, +bits: U32, +lx: U32, +lz: U32, +odd: Bool, w: World.World) -> World.World:
+def cells(n: Nat, done: Bool, +y: U32, +bits: U32, +lx: U32, +lz: U32, +odd: Bool, w: World.World) -> World.World:
   match n:
     case 0n:
       w
@@ -146,7 +146,10 @@ def column(n: Nat, done: Bool, +y: U32, +bits: U32, +lx: U32, +lz: U32, +odd: Bo
         case True{}:
           w
         case False{}:
-          column(m, U32.is_eq((bits / 2 : U32), 0), (y + 1 : U32), (bits / 2 : U32), lx, lz, odd, step_if(Util.on(bits, 1), w, lx, y, lz, odd))
+          cells(m, U32.is_eq((bits / 2 : U32), 0), (y + 1 : U32), (bits / 2 : U32), lx, lz, odd, step_if(Util.on(bits, 1), w, lx, y, lz, odd))
+
+def section(+low: U32, +bits: U32, +lx: U32, +lz: U32, +odd: Bool, w: World.World) -> World.World:
+  cells(32n, U32.is_eq(bits, 0), low, bits, lx, lz, odd, w)
 
 # the local column of a queued slot (World.sec_at): the world column (X, Z)
 # = (ox + lx, oz + lz) is the (X * 128 + Z) th of the ring, and the carry of
@@ -157,16 +160,26 @@ def lz_of(+slot: U32, +oz: U32) -> U32:
 def lx_of(+slot: U32, +ox: U32, +oz: U32, +lz: U32) -> U32:
   ((slot / 4096 - (oz + lz) / 128 - ox) % 128 : U32)
 
-# the section at the slot: its marks read and cleared, its cells stepped
-def slot_fin(+meta: World.Meta, +slot: U32, +odd: Bool, r: Array<U32> & U32) -> World.World:
+# the column queued by its lowest section's slot: the marks of its four
+# sections read and cleared, then their cells stepped, from the floor up
+def unmarked(n: Nat, ring: Array<U32>, +at: U32) -> Array<U32>:
+  match n:
+    case 0n:
+      ring
+    case 1n+k:
+      unmarked(k, Array.set(U32, ring, at, 0), World.over(at))
+
+def slot_fin(+meta: World.Meta, +slot: U32, +odd: Bool, r: Array<U32> & Util.Four) -> World.World:
   World.Meta{m, +ox, +oz, q, np, gone} = meta
-  (ring, +bits) = r
+  (ring, f) = r
+  Util.Four{+a, +b, +c, +d} = f
   +lz = lz_of(slot, oz)
-  column(32n, U32.is_eq(bits, 0), World.low_of(slot), bits, lx_of(slot, ox, oz, lz), lz, odd, World.W{Array.set(U32, ring, Layout.marks_at(slot), 0), meta})
+  +lx = lx_of(slot, ox, oz, lz)
+  section(96, d, lx, lz, odd, section(64, c, lx, lz, odd, section(32, b, lx, lz, odd, section(0, a, lx, lz, odd, World.W{unmarked(4n, ring, Layout.marks_at(slot)), meta}))))
 
 def step_slot(w: World.World, +slot: U32, +odd: Bool) -> World.World:
   World.W{ring, meta} = w
-  slot_fin(meta, slot, odd, Array.get(U32, ring, Layout.marks_at(slot)))
+  slot_fin(meta, slot, odd, World.marks_of(ring, slot))
 
 # ---------- one tick ----------
 

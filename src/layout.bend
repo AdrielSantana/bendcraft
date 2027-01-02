@@ -20,9 +20,16 @@ def fine() -> U32: (clouds() + 65536 : U32)
 # the meadow (Meadow.map_at)
 def meadow() -> U32: (fine() + 65536 : U32)
 
+# the grass's greens, a word a column mod 256 (Meadow.green_at)
+def greens() -> U32: (meadow() + 65536 : U32)
+
+# over each 8 x 8 places of the ring, how high anything of its columns
+# reaches (World.crest_at)
+def crests() -> U32: (greens() + 65536 : U32)
+
 # a frame's camera, 32 words (Camera.cam_put), then 32 that count the blocks
 # taken and the pixels, as many as the render needs (Screen.room)
-def camera() -> U32: (meadow() + 65536 : U32)
+def camera() -> U32: (crests() + 256 : U32)
 def pixels() -> U32: (camera() + 64 : U32)
 
 # ---------- a section's thirty-two words, from its slot ----------
@@ -33,8 +40,10 @@ def pixels() -> U32: (camera() + 64 : U32)
 # where the block is leaves, or a torch where it is not solid; the cells of
 # partial water; the air over a solid block, of this section or the one
 # under it; the solid mask and the leaf plane of the section over it. Then
-# the flow's marks, the column's roof, one over its highest block, in the
-# lowest section alone, and the torches' light, a nibble a height.
+# the flow's marks; in the lowest section alone the column's roof, one over
+# its highest block, and its top, one over its highest block, water or
+# torch; two to spare; then the torches' light and how far each cell lies
+# from the open sky (src/dark.bend), a nibble a height each.
 def type_at(+slot: U32, +y: U32) -> U32: (slot + 1 + y / 8 % 4 : U32)
 def water_at(+slot: U32) -> U32: (slot + 5 : U32)
 def amount_at(+slot: U32, +y: U32) -> U32: (slot + 6 + y / 4 % 8 : U32)
@@ -44,4 +53,10 @@ def floor_at(+slot: U32) -> U32: (slot + 16 : U32)
 def over_at(+slot: U32) -> U32: (slot + 17 : U32)
 def marks_at(+slot: U32) -> U32: (slot + 19 : U32)
 def roof_at(+slot: U32) -> U32: (slot + 20 : U32)
-def light_at(+slot: U32, +y: U32) -> U32: (slot + 24 + y / 8 % 4 : U32)
+def top_at(+slot: U32) -> U32: (slot + 21 : U32)
+# the two lights' words, alike but for their plane
+def light() -> U32: 24
+def dark() -> U32: 28
+def level_at(+slot: U32, +y: U32) -> U32: (slot + y / 8 % 4 : U32)
+def light_at(+slot: U32, +y: U32) -> U32: (level_at(slot, y) + light() : U32)
+def dark_at(+slot: U32, +y: U32) -> U32: (level_at(slot, y) + dark() : U32)

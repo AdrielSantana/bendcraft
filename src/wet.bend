@@ -21,11 +21,11 @@ def left(+ck: U32) -> F32:
       (0.4 * Rain.amount(Clouds.weather((ck - U32.min(ck, 524288) : U32))) : F32)))
 
 def now(+ck: U32) -> Clouds.Now:
-  Clouds.Now{ck, Clouds.weather(ck), left(ck)}
+  Clouds.Now{ck, Clouds.weather(ck), left(ck), 1.0}
 
 # how wet the frame's world is, with the look on
 def wetness(on: Bool, ck: Clouds.Now) -> F32:
-  Clouds.Now{clock, wx, wet} = ck
+  Clouds.Now{clock, wx, wet, air} = ck
   Bool.pick(F32, on, wet, 0.0)
 
 def pool_fin(+wet: F32, p: Clouds.Slope, q: Clouds.Slope) -> Clouds.Slope:

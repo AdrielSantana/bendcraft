@@ -49,7 +49,7 @@
   const menu = document.querySelector("main");
   const asks = new URLSearchParams(location.search);
   const say  = (text) => at("say").textContent = text;
-  const FILE = "bendcraft.save";
+  const FILE = "bendcraft-2.save";
   const game = import("./bendcraft.wasm.js");
 
   async function play() {

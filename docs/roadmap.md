@@ -42,10 +42,12 @@ finished world.
 8. light: the sun's colour, the sun in the camera, its light in the haze
    and the moonlit night; the torch in the hand, as a block, and its
    light — done, 2026-09-29
-9. survival and crafting
-10. mobs and entities
+9. a taller world, 128 heights with the sea at 64, and a varied one: ten
+   climates, mountains that fold over, caves, ores, and the dark under a
+   roof (asked for before survival, 2027-01-01) — done, 2027-01-01
+10. survival and crafting
+11. mobs and entities
 
-Not yet placed in the order: a taller world (the game's step 4, below).
 The page in the browser runs on its GPU since 2026-12-31, at
 <https://adrielsantana.github.io/bendcraft/>.
 
@@ -60,6 +62,11 @@ The page in the browser runs on its GPU since 2026-12-31, at
 - **The mirror**, when the budget asks: walk the far map instead (a step a
   column and a word a step, where the window's walk steps every block's
   face).
+- **Shadows**: the glance towards the sun gives up some eleven blocks over
+  the point it lights, so a cliff taller than that casts a short shadow. And
+  in the wild land a few pixels a frame, up to six of 340 thousand, are dark
+  at the edge of a lit step: the cell before the face is found again from the
+  distance, and a float rounds it into the block beside.
 - **The bucket** scoops from the bottom, the cell before the solid the
   crosshair meets; a scoop at the surface waits for the next change to the
   water.
@@ -149,11 +156,12 @@ The page in the browser runs on its GPU since 2026-12-31, at
    tools remain.
 2. **Water — done.** Breath remains.
 3. **Day and night — done** with the look's first step.
-4. **A taller world.** The terrain stays under 32 blocks, the solid mask's
-   word a column, with no mountains and no caves, so next to Minecraft it
-   reads as a miniature (said 2026-09-27). More height is more words a
-   column in the ring and the save, more bits a height in the far map, and
-   longer walks; where it goes in the order is not decided.
+4. **A taller world — done**: 128 heights, mountains, caves, sixteen looks.
+   Tried for its terrain and dropped: caves sampled at every level of the
+   lattice, and a column's words built by strict picks of records (a shift of
+   the window cost 0.9 to 1.2 ms; a value every sixteen heights and a match
+   cost 0.54 and look the same); the far map's ground taken as its highest
+   rock, which made a wall of every arch past the window.
 5. **Survival.** Health, falling hurts, hunger, death and a place to come
    back to.
 6. **Crafting.** A recipe is a vector over the counts: what it takes, what
@@ -206,8 +214,8 @@ done. Next:
 
 ## The budget
 
-At 1470×796 a frame is 10 ms with a ray for every pixel and 4 at scale 2
-(the bench's fastest frames, 2026-12-30). At 60
+At 1470×796 a frame is 13 ms with a ray for every pixel and 4 at scale 2
+(the bench's fastest frames, 2027-01-01). At 60
 frames a second that leaves 12 ms at scale 2 for the looks still to
 come, and 4 at 120. What each look took is in engine.md; what a ray
 caster can do to cost less, and what was tried, in [perf.md](perf.md).

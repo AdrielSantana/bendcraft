@@ -2,9 +2,9 @@
 """The frame's `!`, kernel by kernel, on the GPU's own clock: patch the Metal driver in a program's emitted C, build it,
 and sum what it says.
 
-    bend --relaxed-math test/limit.bend -o build/limit.c
-    python3 test/trace.py build/limit.c                              # builds build/limit_trace
-    BEND_TRACE=kernels build/limit_trace time 735 462 6 16 2> t.txt  # a line a `!` (or BEND_TRACE=turns)
+    bend --relaxed-math test/tour.bend -o build/tour.c
+    python3 test/trace.py build/tour.c                               # builds build/tour_trace
+    BEND_TRACE=kernels build/tour_trace 735 462 time 6 16 $(python3 test/tour.py words limit) 2> t.txt  # a line a `!` (or BEND_TRACE=turns)
     python3 test/trace.py sum t.txt 22 6                             # means by 22 lines, the first 6 left out
 
 A `!` runs in turns, a command buffer each, three sent ahead: grow1 (one group of 128 lanes forks the root till each

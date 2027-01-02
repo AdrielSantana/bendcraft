@@ -13,7 +13,7 @@ def ring_of(r: Array<U32> & U32) -> Array<U32>:
 
 # the lowest section of a column set to these blocks, of a type a height
 def column(w: Array<U32>, +x: U32, +z: U32, +solid: U32, +types: U32) -> Array<U32>:
-  ring_of(World.put_col(w, World.sec_at(0, x, 0, z), World.col6(solid, 0, types, 0, 0, 0), 0))
+  World.crown(ring_of(World.put_col(w, World.sec_at(0, x, 0, z), World.col6(solid, 0, types, 0, 0, 0), 0)), x, z)
 
 # A plateau of 51 by 51 columns whose top block is at 9, grass or stone,
 # with the meadow's map loaded.

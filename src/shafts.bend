@@ -7,6 +7,7 @@ import ./clouds.bend as Clouds
 import ./walk.bend as Walk
 import ./camera.bend as Camera
 import ./looks.bend as Looks
+import ./layout.bend as Layout
 
 # THE SHAFTS: the sun's light in the haze (Cam's base bit 30). Eight
 # points along the rays through a 4x4 tile's corners, out to 96 blocks and
@@ -117,7 +118,7 @@ def over(h: Haze, +prof: U32, +air: U32, +c: U32) -> U32:
 # the look is on while the sun or the moon is up, and not for the
 # profile's counts
 def on(+fl: U32, +base: U32, +ly: F32) -> Bool:
-  Util.on(base, Looks.shafts()) && Bool.not(Util.on(fl, Looks.counts())) && (Sky.up(Sky.moon_on(fl), ly) > 0.0 : F32)
+  Util.on(base, Looks.shafts()) && (Sky.up(Sky.moon_on(fl), ly) > 0.0 : F32)
 
 # how far a ray the window's walk let go on crosses the haze: to the
 # clouds, or as far as the points reach
@@ -128,26 +129,28 @@ def open_air(+oy: F32, +dy: F32) -> F32:
 # The shafts at a corner of the pixels' tiles of 4x4 (src/shafts.bend), once
 # for the four tiles around it (Screen.corners): along the ray through it,
 # how much of the sun reaches each of eight points (at): the clouds'
-# shadow, and within the window's reach a glance over 15 cells towards the
-# sun, the leaves' gaps and their wind as the ground's shadow sees them; a
-# nibble a point. A point inside a block, past the ray's hit, counts as
-# lit: a pixel beside it looks past the block, and a shadow there would
-# ring the block's outline.
-def from_air(air: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32,
-             +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
+# shadow, and within the window's reach the sun's way over 15 cells
+# (Walk.way), the leaves' gaps and their wind as the ground's shadow sees
+# them; a nibble a point. A point inside a block, past the ray's hit, counts
+# as lit: a pixel beside it looks past the block, and a shadow there would
+# ring the block's outline. But where the point before it was dark (before),
+# as in a cave, it is too, or the haze on a cave's walls would glow.
+def from_air(air: Bool, +else: F32, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +ln: Util.Line) -> Array<U32> & F32:
   match air:
     case False{}:
-      (w, 1.0)
+      (w, else)
     case True{}:
-      Walk.clear(Walk.run_glance(15.0, w, base, Util.Line{x, y, z, lx, ly, lz}, open, wind))
+      Util.Line{x, y, z, lx, ly, lz} = ln
+      Walk.clear(Walk.way(15.0, base, ln, open, wind, World.level_at(w, Layout.dark(), base, x, y, z)))
 
-def in_air(+near: Bool, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32, +lx: F32, +ly: F32, +lz: F32, r: Array<U32> & U32) -> Array<U32> & F32:
+def in_air(+near: Bool, +before: Bool, +base: U32, +open: U32, +wind: U32, +ln: Util.Line, r: Array<U32> & U32) -> Array<U32> & F32:
+  Util.Line{x, +y, z, lx, ly, lz} = ln
   (w, solid) = r
-  from_air(near && Bool.not(Util.on(solid, Util.bit(F32.to_u32(y)))), w, base, open, wind, x, y, z, lx, ly, lz)
+  from_air(near && Bool.not(Util.on(solid, Util.bit(F32.to_u32(y)))), Bool.pick(F32, near && Bool.not(before), 0.0, 1.0), w, base, open, wind, ln)
 
-def sunlit(+near: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32,
-           +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
-  in_air(near && (y < Heights.roof() : F32) && Walk.inside(128.0, x, z), base, open, wind, x, y, z, lx, ly, lz, Array.get(U32, w, World.sec_at(base, F32.to_u32(x), F32.to_u32(y), F32.to_u32(z))))
+def sunlit(+near: Bool, +before: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +ln: Util.Line) -> Array<U32> & F32:
+  Util.Line{+x, +y, +z, lx, ly, lz} = ln
+  in_air(near && (y < Heights.roof() : F32) && Walk.inside(128.0, x, z), before, base, open, wind, ln, Array.get(U32, w, World.sec_at(base, F32.to_u32(x), F32.to_u32(y), F32.to_u32(z))))
 
 def beamed(+q: U32, +bits: U32, +sun: F32, r: Array<U32> & F32) -> Array<U32> & U32:
   (w, +cloud) = r
@@ -171,7 +174,7 @@ def beam(n: Nat, +base: U32, +fm: U32, +ck: Clouds.Now, +clouds: Bool, +open: U3
       +z = (oz + dz * t : F32)
       beam(k, base, fm, ck, clouds, open, wind, ln, lx, ly, lz, (i + 1 : U32), (q * 16 : U32),
         clouded(q, bits, fm, ck, clouds && (y < Clouds.middle() : F32), x, y, z, lx, ly, lz,
-          sunlit((i < 6 : U32), w, base, open, wind, x, y, z, lx, ly, lz)))
+          sunlit((i < 6 : U32), (bits >= q / 16 : U32), w, base, open, wind, Util.Line{x, y, z, lx, ly, lz})))
 
 def beam_aim(cam: Camera.Cam, w: Array<U32>, a: Camera.Aim) -> Array<U32> & U32:
   Camera.Cam{ox, oy, oz, yaw, pit, rw, rh, seen, Camera.Scene{+fl, base, fm, +ck, +lx, +ly, +lz}} = cam

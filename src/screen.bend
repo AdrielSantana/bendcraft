@@ -144,7 +144,7 @@ def drops_about(+cam: Camera.Cam, w: Array<U32>, +x: U32, +y: U32) -> Array<U32>
   drops_fin(cam, (3.82 * k : F32), w, Camera.aim(yaw, pit, (Camera.p2f(x, rw, rh) + 3.0 * k : F32), (Camera.p2f(y, rh, rh) + 3.0 * k : F32)))
 
 def drops_met(cam: Camera.Cam, d: Rain.Drops, +air: U32, +c: U32, a: Camera.Aim) -> U32:
-  Camera.Cam{ox, oy, oz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{ox, oy, oz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, near}, lx, ly, lz}} = cam
   Camera.Aim{dx, dy, dz, fx, fy, fz, rx, rz, ex, ey, ez} = a
   Rain.fall((air > 0 : U32), d, clock, base, Util.Line{ox, oy, oz, dx, dy, dz}, Shafts.far(air), Shafts.far(U32.shrn(air, 16n)), Shafts.share(air), ly, c)
 
@@ -221,5 +221,5 @@ def t8(+s: Sheet, +x: U32, +y: U32, w: Array<U32>) -> Array<U32> & Image:
   four_a(~t4, 4, s, x, y, t4(s, x, y, w))
 
 def tile(w: Array<U32>, +cam: Camera.Cam, haze: Shafts.Haze, +x: U32, +y: U32) -> Array<U32> & Image:
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
   t8(Sheet{pixels(rw, rh), cam, haze, Util.Four{0, 0, 0, 0}, Rain.none()}, x, y, w)

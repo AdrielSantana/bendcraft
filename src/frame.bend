@@ -8,6 +8,7 @@ import ./util.bend as Util
 import ./screen.bend as Screen
 import ./shafts.bend as Shafts
 import ./player.bend as Player
+import ./render.bend as Render
 import ./wet.bend as Wet
 
 # THE FRAME: the one `!` a frame, and the game's view through it. Its tree
@@ -27,7 +28,7 @@ def shares(~draw: Screen.Draw(), on: Bool, +cam: Camera.Cam, +g: Screen.Grid, w:
 
 def lane(~draw: Screen.Draw(), +i: U32, r: Array<U32> & Camera.Cam) -> Array<U32>:
   (w, +cam) = r
-  Camera.Cam{px, py, pz, yaw, pit, +rw, +rh, seen, Camera.Scene{+fl, +base, fm, Clouds.Now{clock, weather, wet}, lx, +ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, +rw, +rh, seen, Camera.Scene{+fl, +base, fm, Clouds.Now{clock, weather, wet, air}, lx, +ly, lz}} = cam
   shares(~draw, Shafts.on(fl, base, ly), cam, Screen.pixels(rw, rh), w, i)
 
 # The lanes that draw, in six splits, 2, 8 and 8 ways and again: the runtime
@@ -107,7 +108,7 @@ def opened(old: Image) -> Old:
 
 def tile(+x: U32, +y: U32, r: Array<U32> & Camera.Cam) -> Array<U32> & Image:
   (w, +cam) = r
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{+fl, +base, fm, Clouds.Now{clock, weather, wet}, lx, +ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{+fl, +base, fm, Clouds.Now{clock, weather, wet, air}, lx, +ly, lz}} = cam
   Screen.tile(w, cam, Shafts.haze(Shafts.on(fl, base, ly), weather, ly), x, y)
 
 # The image of the pixels, by a binary tree: a node at f = 2k is a square of
@@ -163,10 +164,10 @@ def turns(~draw: Screen.Draw(), +rw: U32, +rh: U32, old: Image, w: Array<U32>) -
 
 @unsafe
 def cast(~draw: Screen.Draw(), +cam: Camera.Cam, old: Image, w: Array<U32>) -> Array<U32> & Image:
-  Camera.Cam{px, py, pz, yaw, pit, +rw, +rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, +rw, +rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
   turns!(~draw, rw, rh, old, Camera.cam_put(Screen.fresh(rw, rh, w), cam))
 
-# the frame of a camera that saw the sun (Lens.sighted)
+# the frame of a camera that saw the sun and the air about it (view_w)
 def cast_seen(~draw: Screen.Draw(), old: Image, r: Array<U32> & Camera.Cam) -> Array<U32> & Image:
   (ring, cam) = r
   cast(~draw, cam, old, ring)
@@ -179,8 +180,8 @@ def view_w(~draw: Screen.Draw(), old: Image, me: Player.Me, +fl: U32, more: U32,
   Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, +res, clock, bag} = me
   World.W{ring, +meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
-  view_fin(meta, cast_seen(~draw, old, Lens.sighted(ring, Camera.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta),
-    Looks.with_partial(more, (np > 0 : U32)), sel, fl, (res / 65536 : U32), (res % 65536 : U32), clock))))
+  view_fin(meta, cast_seen(~draw, old, Render.breathed(Lens.sighted(ring, Camera.camera(px, py, pz, yaw, pit, World.base(meta), World.far_cam(meta),
+    Looks.with_partial(more, (np > 0 : U32)), sel, fl, (res / 65536 : U32), (res % 65536 : U32), clock)))))
 
 def view_back(me: Player.Me, r: World.World & Image) -> Player.Game & Image:
   (w, img) = r

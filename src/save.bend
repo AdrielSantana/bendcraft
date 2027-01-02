@@ -2,16 +2,20 @@ import Base
 import ./util.bend as Util
 import ./world.bend as World
 import ./player.bend as Player
+import ./inventory.bend as Inventory
 
-# SAVE AND LOAD: the edited columns and where the player stands, as text.
+# SAVE AND LOAD: the edited sections and where the player stands, as text.
 #
-# The file is `bendcraft.save` in the working directory: a first line with
-# the corner, position, look, chosen block, day clock and nine counts
-# (the eight block types' and the bucket's units),
-# then a line per edited column: its key "x,z" and its fourteen words. The
+# The file is file() in the working directory: a first line with
+# the corner, position, look, chosen block, day clock and the sixteen
+# counts (Inventory.empty), then a line per edited section: its key "x,z,s" and its fourteen words. The
 # game loads it at start and writes it on P and on quit; a line that does
 # not fit is skipped. Floats travel as thousandths, offset by a thousand so
-# they stay positive.
+# they stay positive. `bendcraft.save` is the first world's, 32 blocks tall:
+# what stands in it has no place in this one, so it is neither read nor
+# written over.
+
+def file() -> String: "bendcraft-2.save"
 
 def enc(+v: F32) -> U32:
   F32.to_u32(((v + 1000.0) * 1000.0 : F32))
@@ -24,7 +28,7 @@ def num(s: String) -> U32:
 
 # --- writing ---------------------------------------------------------------
 
-# a column's line, before the lines after it
+# a section's line, before the lines after it
 def col_line(kv: Sigma<&2, &2, String, _ => World.Col>, rest: String) -> String:
   (k, c) = kv
   World.Col{m, a, b, cc, d, water, lv} = c
@@ -51,7 +55,7 @@ def text(g: Player.Game) -> Player.Game & String:
   World.Meta{m, ox, oz, q, np, gone} = meta
   Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag} = me
   (Player.G{World.W{ring, meta}, me},
-   String.join(["bendcraft", "1", U32.show(ox), U32.show(oz), U32.show(enc(px)), U32.show(enc(py)), U32.show(enc(pz)),
+   String.join(["bendcraft", "2", U32.show(ox), U32.show(oz), U32.show(enc(px)), U32.show(enc(py)), U32.show(enc(pz)),
      U32.show(enc(Util.wrap(yaw))), U32.show(enc(pit)), U32.show(sel), U32.show(clock)], " ") ++ counts_text(bag)
    ++ col_lines(Map.to_list(&2, World.Col, m)))
 
@@ -77,7 +81,7 @@ def save_to(path: String, g: Player.Game) -> IO(Player.Game):
   save_text(path, text(g))
 
 def save(g: Player.Game) -> IO(Player.Game):
-  save_to("bendcraft.save", g)
+  save_to(file(), g)
 
 # --- reading ---------------------------------------------------------------
 
@@ -96,7 +100,7 @@ def cols_of(ls: List<&2, String>, m: Map<&2, World.Col>) -> Map<&2, World.Col>:
     case Con{l, rest}:
       cols_of(rest, col_of(String.split(l, ' '), m))
 
-# the nine counts, zero where the header is short
+# the counts, zero where the header is short
 def counts_of(n: Nat, fs: List<&2, String>) -> List<&2, Nat>:
   match n:
     case 0n:
@@ -111,10 +115,8 @@ def counts_of(n: Nat, fs: List<&2, String>) -> List<&2, Nat>:
 def game_of(fs: List<&2, String>, ls: List<&2, String>, +res: U32) -> Player.Game:
   match fs:
     case Con{tag, Con{ver, Con{ox, Con{oz, Con{px, Con{py, Con{pz, Con{yaw, Con{pit, Con{sel, Con{clock, counts}}}}}}}}}}}:
-      +cx = num(ox)
-      +cz = num(oz)
-      Player.G{World.load_world(World.W{[0 : U32^Player.room_for(res)], World.Meta{cols_of(ls, Map.new(&2, World.Col)), cx, cz, Nil{}, 0, 0}}, cx, cz),
-               Player.Me{dec(num(px)), dec(num(py)), dec(num(pz)), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 10 : U32), res, num(clock), counts_of(9n, counts)}}
+      Player.G{World.load_world(World.edited(Player.room_for(res), cols_of(ls, Map.new(&2, World.Col)), num(ox), num(oz))),
+               Player.Me{dec(num(px)), dec(num(py)), dec(num(pz)), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 16 : U32), res, num(clock), counts_of(Inventory.slots(), counts)}}
     case short:
       Player.start_at(res)
 
@@ -162,7 +164,7 @@ def load_from(path: String, +res: U32) -> IO(Player.Game):
   IO.bind(Result<&1, &1, U32 & String, File>, Player.Game, File.open(path, "r"), opened_r(res))
 
 def load(+res: U32) -> IO(Player.Game):
-  load_from("bendcraft.save", res)
+  load_from(file(), res)
 
 # --- the file after the steps: P saves, quitting saves ----------------------
 
@@ -186,4 +188,4 @@ def alive_at(path: String, g: Player.Game) -> IO(Maybe<Player.Game>):
   alive_go(quit || Util.on(edge, 256), quit, path, Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, (edge .&. U32.not(4352) : U32), sel, res, clock, bag}})
 
 def alive(g: Player.Game) -> IO(Maybe<Player.Game>):
-  alive_at("bendcraft.save", g)
+  alive_at(file(), g)

@@ -31,21 +31,15 @@ def Laws.nib_roundtrip(): {==}
 def Laws.nib_keeps_the_one_below(): {==}
 def Laws.nib_keeps_the_one_above(): {==}
 def Laws.nib_top_of_the_word(): {==}
-def Laws.top_is_grass(): {==}
-def Laws.submerged_grass_heights_are_dirt(): {==}
-def Laws.packed_lake_floor_is_dirt(): {==}
-def Laws.under_the_top_is_dirt(): {==}
-def Laws.deep_is_stone(): {==}
-def Laws.low_top_is_sand(): {==}
-def Laws.high_top_is_snow(): {==}
-def Laws.packed_word_reads_back(): {==}
-def Laws.packed_word_reads_back_dirt(): {==}
-def Laws.trunk_is_wood(): {==}
-def Laws.leaves_over_the_trunk(): {==}
-def Laws.grass_under_the_trunk(): {==}
-def Laws.trees_reject_submerged_ground(): {==}
-def Laws.trees_accept_dry_grass(): {==}
-def Laws.trees_reject_snow_heights(): {==}
+def Laws.a_look_says_its_blocks(): {==}
+def Laws.under_fifteen_blocks_all_is_stone(): {==}
+def Laws.the_badlands_lie_in_layers(): {==}
+def Laws.what_a_cave_bares_is_a_look_s_top(): {==}
+def Laws.a_soil_goes_on_under_a_section_s_edge(): {==}
+def Laws.the_sea_fills_what_the_rock_leaves_under_it(): {==}
+def Laws.a_frozen_sea_wears_ice_and_its_bed_soil(): {==}
+def Laws.a_cave_holds_air(): {==}
+def Laws.a_tree_stands_over_a_section_s_edge(): {==}
 def Laws.unknown_key_is_no_bit(): {==}
 def Laws.wheel_goes_around(): {==}
 def Laws.stat_reads_back(): {==}
@@ -170,16 +164,12 @@ def Laws.inventory_keeps_slot_count(xs, i, put, solid):
           prepend_length(h, Inventory.edit(t, p, put, solid))
 
 def Laws.inventory_hud_slots_read_back(): {==}
-def Laws.inventory_hud_keeps_selection(): {==}
 def Laws.inventory_hud_empty_is_zero(): {==}
 def Laws.inventory_hud_99_is_exact(): {==}
 def Laws.inventory_hud_large_is_capped(): {==}
 def Laws.save_and_quit_survive_the_step(): {==}
 
 
-def Laws.water_fills_above_ground(): {==}
-def Laws.water_stops_at_sea(): {==}
-def Laws.water_generation_skips_solids(): {==}
 def Laws.water_place_is_not_solid(): {==}
 def Laws.solid_displaces_water(): {==}
 def Laws.water_edit_keeps_neighbors(): {==}
@@ -208,16 +198,17 @@ def Laws.a_pour_is_what_the_cell_lacks(): {==}
 def Laws.a_pour_into_air_is_a_full_cell(): {==}
 def Laws.a_pour_into_a_full_cell_is_nothing(): {==}
 def Laws.a_pour_into_a_solid_is_nothing(): {==}
-def Laws.the_bucket_is_the_ninth_slot(): {==}
 def Laws.the_bucket_shows_its_full_cells(): {==}
 def Laws.the_window_wraps_under_the_far_map(): {==}
 def Laws.far_columns_live_above_the_window(): {==}
 def Laws.the_render_reads_what_the_host_wrote(): {==}
-def Laws.a_far_column_is_its_run_and_its_canopy(): {==}
-def Laws.a_column_s_top_is_its_run_s_or_its_canopy_s(): {==}
-def Laws.leaves_inside_the_run_are_the_run_s(): {==}
+def Laws.a_far_word_reads_back(): {==}
+def Laws.a_far_column_is_its_run_and_its_crown(): {==}
+def Laws.a_far_bed_lies_under_the_sea_s_plane(): {==}
+def Laws.a_far_ledge_hangs_and_a_thick_one_is_the_ground(): {==}
 def Laws.a_far_ground_is_grass_dirt_and_stone(): {==}
 def Laws.a_far_trunk_is_wood_under_its_leaves(): {==}
+def Laws.a_far_ledge_is_the_ground_s_own(): {==}
 def Laws.the_far_sea_is_water_over_its_bed(): {==}
 def Laws.the_far_sea_is_not_solid(): {==}
 def Laws.the_far_sea_is_a_plane_over_its_bed(): {==}
@@ -270,8 +261,13 @@ def Laws.water_puts_a_torch_out(): {==}
 def Laws.the_screen_follows_the_maps(): {==}
 def Laws.the_array_holds_the_screen(): {==}
 def Laws.a_torch_lights_its_cell_fourteen(): {==}
-def Laws.a_word_of_torches_is_all_fourteen(): {==}
 def Laws.no_torch_no_light(): {==}
+def Laws.the_lights_are_a_section_s_last_words(): {==}
+def Laws.the_least_of_two_words_is_each_nibble_s(): {==}
+def Laws.a_cell_is_one_darker_than_its_least_neighbour(): {==}
+def Laws.a_block_is_dark_and_the_open_sky_is_not(): {==}
+def Laws.the_sky_stops_at_the_highest_block(): {==}
+def Laws.a_step_and_back_is_none(): {==}
 
 # --- a cell's word reads back, for every cell ------------------------------
 # A word is worth a natural (U32.to_nat), and there the packing is a

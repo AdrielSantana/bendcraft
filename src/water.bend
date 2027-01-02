@@ -66,9 +66,13 @@ def colour(sun_y: F32) -> U32:
 # 0.35 d)^2 (an exponential's shape without one: a half at one block, 0.85
 # at four), so the bed does not compete with what the surface mirrors. An
 # eye under the water keeps the clear one, or a diver would see two blocks.
-# A point's depth under the surface is the sea's level less its height:
-# the lakes lie at the sea level, and a poured pool is shallow.
-def drop(y: F32) -> F32: F32.max((Heights.level() - y : F32), 0.0)
+# A point's depth is the surface's height less its own, and the surface is
+# where the ray went in. Over a submerged eye it is the sea's, as far as the
+# sky's light comes to the eye (its share s): a cave's pool is shallow.
+def over(+entry: F32, +oy: F32, +dy: F32, +s: F32) -> F32:
+  Bool.pick(F32, (entry > 0.0 : F32), (oy + dy * entry : F32), (oy + (Heights.level() - oy) * s : F32))
+
+def drop(+top: F32, +y: F32) -> F32: F32.max((top - y : F32), 0.0)
 
 # What lies deep is lit by what little light got down to it. The light
 # left at a depth dims whatever a wet ray meets there, from the air or
@@ -83,8 +87,8 @@ def light(+drop: F32) -> F32:
 def deep(sun_y: F32) -> U32:
   Util.mix(Util.rgb(3, 12, 22), Util.rgb(5, 30, 48), Sky.daylight(sun_y))
 
-def ink_at(+ink: U32, sun_y: F32, +drop: F32) -> U32:
-  Util.mix(ink, deep(sun_y), F32.clamp((drop / 6.0 : F32), 0.0, 1.0))
+def ink_at(+ink: U32, sun_y: F32, +s: F32, +drop: F32) -> U32:
+  Util.mix(ink, Util.dim(deep(sun_y), s), F32.clamp((drop / 6.0 : F32), 0.0, 1.0))
 
 def opacity(from_air: Bool, +depth: F32) -> F32:
   +k = (1.0 + 0.35 * depth : F32)
@@ -319,8 +323,9 @@ def dry(r: Array<U32> & Mirror) -> Array<U32> & U32:
 # miss has its atmosphere and discs already); the background is fogged
 # before the tint, since a hidden block and the sky behind it pass through
 # the same water, and the haze in front reduces the tint, so a lake past
-# the air's reach stays hidden and fades to the sky.
-def shade(on: Bool, +fl: U32, +sky: U32, +ink: U32, +oy: F32, +dy: F32, +sun_y: F32, water_top: Bool,
+# the air's reach stays hidden and fades to the sky. s is how much of the
+# sky's light comes to the surface.
+def shade(on: Bool, +fl: U32, +sky: U32, +ink: U32, +s: F32, +oy: F32, +dy: F32, +sun_y: F32, water_top: Bool,
           +distance: F32, +hit: Bool, tr: Trace, r: Array<U32> & Mirror) -> Array<U32> & U32:
   match on:
     case False{}: dry(r)
@@ -330,8 +335,9 @@ def shade(on: Bool, +fl: U32, +sky: U32, +ink: U32, +oy: F32, +dy: F32, +sun_y: 
       Mirror{bottom, mr, mcolour} = m
       +front = Sky.fog(fl, entry, oy, (oy + dy * entry : F32))
       +air = Bool.pick(F32, hit, Sky.fog(fl, distance, oy, (oy + dy * distance : F32)), front)
-      +down = drop((oy + dy * distance : F32))
+      +over = over(entry, oy, dy, s)
+      +down = drop(over, (oy + dy * distance : F32))
       +lit = Util.mix(bottom, 0, Bool.pick(F32, hit, (1.0 - light(down) : F32), 0.0))
-      +base = Util.mix(Util.mix(lit, sky, air), ink_at(ink, sun_y, down), (opacity((entry > 0.0 : F32), lit_path(depth, dy)) * (1.0 - front) : F32))
-      (w, surface(water_top && reflection_on(fl), (front >= 1.0 : F32), fl, fog(fog_on(fl), base, ink_at(ink, sun_y, drop(oy)), sky, front, depth),
+      +base = Util.mix(Util.mix(lit, sky, air), ink_at(ink, sun_y, s, down), (opacity((entry > 0.0 : F32), lit_path(depth, dy)) * (1.0 - front) : F32))
+      (w, surface(water_top && reflection_on(fl), (front >= 1.0 : F32), fl, fog(fog_on(fl), base, ink_at(ink, sun_y, s, drop(over, oy)), sky, front, depth),
         sky, front, m))

@@ -19,7 +19,7 @@ def spot(g: Player.Game) -> Player.Game & String:
   spot_fin(px, py, pz, yaw, pit, sel, res, clock, bag, w)
 
 # the brick sits at world column (1048572, 1048572): local (60, 60) at
-# the start, (60, 55) once the walk has moved the corner five columns
+# the start, (60, 57) once the walk has moved the corner three columns
 def brick_fin(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
               +lz: U32, r: World.World & U32) -> Player.Game & String:
   (w, t) = r
@@ -38,11 +38,11 @@ def main() -> IO(Unit):
     g0 : Player.Game <- Lib.say("start   ", spot(Lib.ticks(200n, Player.feed(Lib.one(Key{55, True{}}), Player.start()))))
     g1 : Player.Game <- Lib.say("placed  ", brick(place(g0), 60))
     g2a : Player.Game <- Lib.say("walked  ", spot(Lib.ticks(40n, Player.feed(Lib.one(Key{119, True{}}), g1))))
-    g2 : Player.Game <- Lib.say("walked  ", brick(g2a, 55))
+    g2 : Player.Game <- Lib.say("walked  ", brick(g2a, 57))
     g3 : Player.Game <- Save.save_to("build/test.save", g2)
     g4 : Player.Game <- Save.load_from("build/test.save", Player.res512())
     g5 : Player.Game <- Lib.say("loaded  ", spot(g4))
-    g6 : Player.Game <- Lib.say("loaded  ", brick(g5, 55))
+    g6 : Player.Game <- Lib.say("loaded  ", brick(g5, 57))
     g7 : Player.Game <- Save.load_from("build/no_such_file.save", Player.res512())
     g8 : Player.Game <- Lib.say("missing ", spot(g7))
     IO.pure(Unit, Unit{})

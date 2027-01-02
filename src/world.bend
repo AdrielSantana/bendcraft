@@ -2,8 +2,10 @@ import Base
 import ./util.bend as Util
 import ./layout.bend as Layout
 import ./heights.bend as Heights
+import ./terrain.bend as Terrain
 import ./clouds.bend as Clouds
 import ./meadow.bend as Meadow
+import ./dark.bend as Dark
 
 # THE WORLD: endless, seeded, and one array of it shared by every pixel.
 #
@@ -17,23 +19,6 @@ import ./meadow.bend as Meadow
 # untouched one does. 32 heights in one word is what makes this cheap: the
 # ray reads a section as a machine word, and break/place is one bit.
 
-# the terrain's noise
-def seed() -> U32: 7
-
-def hmix(+i: U32, +j: U32) -> F32:
-  (U32.to_f32((Util.hash(i, j, seed()) % 256 : U32)) / 255.0 : F32)
-
-def tnoise(+u: F32, +v: F32) -> F32:
-  +i = F32.to_u32(u)
-  +j = F32.to_u32(v)
-  +fu = Util.smooth((u - U32.to_f32(i) : F32))
-  +fv = Util.smooth((v - U32.to_f32(j) : F32))
-  +a = hmix(i, j)
-  +b = hmix((i + 1 : U32), j)
-  +c = hmix(i, (j + 1 : U32))
-  +d = hmix((i + 1 : U32), (j + 1 : U32))
-  Util.across(a, b, c, d, fu, fv)
-
 # ---------- the world ----------
 
 # A seeded noise says the terrain of any column; a Map keeps the columns
@@ -45,8 +30,8 @@ def tnoise(+u: F32, +v: F32) -> F32:
 # (sec_at), so the loaded window is one-to-one with the slots and local
 # column (lx, lz) is the (base + lx * 128 + lz) th, base = ox * 128 + oz:
 # the one word a reader carries. A flow's mark, which no ray reads: bit y
-# says cell y is due a step, and the section's slot is then in the world's
-# queue, once, until the flow pops it. The
+# says cell y is due a step, and the column's lowest slot is then in the
+# world's queue, once, until the flow pops it. The
 # partial mask, bit y set when 0 < amount < 255, is written with the
 # amounts; the world counts these cells over the window (partials), and a
 # frame with none walks the ray as if every wet cell were full.
@@ -61,7 +46,7 @@ def under(+slot: U32) -> U32: (slot - 524288 : U32)
 def over(+slot: U32) -> U32: (slot + 524288 : U32)
 
 # a local cell as one word, (lx * top + y) * 128 + lz, and back: the
-# pick's (Player.aim) and the light's rounds'
+# pick's (Player.aim)
 def pk_u(+x: U32, +y: U32, +z: U32) -> U32:
   ((x * Heights.top() + y) * 128 + z : U32)
 
@@ -70,8 +55,12 @@ def ix_y(+i: U32) -> U32: (i / 128 % Heights.top() : U32)
 def ix_z(+i: U32) -> U32: (i % 128 : U32)
 
 # the block types: 0 grass, 1 dirt, 2 stone, 3 sand, 4 wood, 5 leaves,
-# 6 brick, 7 snow; 8 is water, held in a separate non-solid mask; 9 a
-# torch, in neither mask: its nibble in a cell that is not solid
+# 6 brick, 7 snow, 10 sandstone, 11 cactus, 12 ice, 13 red rock, 14 coal,
+# 15 diamond; 8 is water, held in a separate non-solid mask; 9 a torch, in
+# neither mask: its nibble in a cell that is not solid
+def is_block(+what: U32) -> Bool:
+  U32.is_ne(what, 8) && U32.is_ne(what, 9)
+
 def nib_shift(+y: U32) -> Nat:
   U32.to_nat(((y .&. 7) * 4 : U32))
 
@@ -80,104 +69,6 @@ def nib_set(+word: U32, +y: U32, +what: U32) -> U32:
 
 def nib_get(+word: U32, +y: U32) -> U32:
   (U32.shrn(word, nib_shift(y)) .&. 15 : U32)
-
-# hills, three octaves of the noise
-def terrain(+x: U32, +z: U32) -> U32:
-  +fx = U32.to_f32(x)
-  +fz = U32.to_f32(z)
-  +n = (0.55 * tnoise((fx * 0.031 : F32), (fz * 0.031 : F32))
-        + 0.3 * tnoise((fx * 0.09 + 17.0 : F32), (fz * 0.09 + 5.0 : F32))
-        + 0.15 * tnoise((fx * 0.23 + 3.0 : F32), (fz * 0.23 + 11.0 : F32)) : F32)
-  F32.to_u32(F32.clamp((3.0 + 24.0 * n : F32), 2.0, 27.0))
-
-# The top is sand up to the height sand(), dirt from there to the sea,
-# grass on dry ground and snow from snow() on; three of dirt under it,
-# stone below.
-def sand() -> U32: (Heights.sea() - 6 : U32)
-
-def snow() -> U32: (Heights.sea() + 13 : U32)
-
-def tnib(+y: U32, +h: U32) -> U32:
-  +cap = Bool.pick(U32, (h <= sand() : U32), 3,
-    Bool.pick(U32, (h < Heights.sea() : U32), 1, Bool.pick(U32, (h >= snow() : U32), 7, 0)))
-  Bool.pick(U32, U32.is_eq((y + 1 : U32), h), cap, Bool.pick(U32, ((y + 4 : U32) >= h : U32), 1, 2))
-
-def tree_ground(+h: U32) -> Bool:
-  (h >= Heights.sea() : U32) && (h < snow() : U32)
-
-# Trees. A dry column of grass grows one when its hash
-# says so, about one in eighty: a trunk of four wood on the top, two of
-# leaves above it, and a canopy on the columns around: three layers one
-# column out, two layers two columns out, none on the far corners. A
-# column takes its wood and leaf bits from the trees of the 25 columns
-# around it, so a canopy crosses columns without anyone writing across.
-def tree_at(+x: U32, +z: U32) -> Bool:
-  +h = (x * 2654435761 + z * 2246822519 + seed() * 3266489917 : U32)
-  +g = (U32.xor(h, (h / 65536 : U32)) * 2654435761 : U32)
-  U32.is_eq((U32.xor(g, (g / 8192 : U32)) % 80 : U32), 0)
-
-type Masks is Data:
-  Masks{wood: U32, leaf: U32}
-
-# a pattern of cells from the height h up, as a mask of the 32 heights from
-# low on
-def risen(+cells: U32, +h: U32, +low: U32) -> U32:
-  Bool.pick(U32, (h >= low : U32), U32.shln(cells, U32.to_nat((h - low : U32))), U32.shrn(cells, U32.to_nat((low - h : U32))))
-
-# the tree at (tx, tz), d columns away: its bits in this column's 32 heights
-# from low on, none where its ground holds no tree
-def tree_bits(grows: Bool, +low: U32, +tx: U32, +tz: U32, +d: U32, +corner: Bool, m: Masks) -> Masks:
-  match grows:
-    case False{}:
-      m
-    case True{}:
-      Masks{+wood, +leaf} = m
-      +th = terrain(tx, tz)
-      +one = Bool.pick(U32, tree_ground(th), 1, 0)
-      Masks{(wood .|. risen(Bool.pick(U32, U32.is_eq(d, 0), (one * 15 : U32), 0), th, low) : U32),
-            (leaf .|. risen((one * Bool.pick(U32, U32.is_eq(d, 0), 48, Bool.pick(U32, U32.is_eq(d, 1), 28, Bool.pick(U32, corner, 0, 12))) : U32), th, low) : U32)}
-
-def tree_here(+low: U32, +tx: U32, +tz: U32, +d: U32, +corner: Bool, m: Masks) -> Masks:
-  tree_bits(tree_at(tx, tz), low, tx, tz, d, corner, m)
-
-def canopy(n: Nat, +low: U32, +x: U32, +z: U32, +i: U32, m: Masks) -> Masks:
-  match n:
-    case 0n:
-      m
-    case 1n+k:
-      +dx = (i / 5 : U32)
-      +dz = (i % 5 : U32)
-      +ax = Util.apart(dx, 2)
-      +az = Util.apart(dz, 2)
-      canopy(k, low, x, z, (i + 1 : U32),
-             tree_here(low, (x + dx - 2 : U32), (z + dz - 2 : U32), U32.max(ax, az), U32.is_eq(ax, 2) && U32.is_eq(az, 2), m))
-
-# the type at height y: wood or leaves where a tree is, the terrain's else
-def tnib2(+y: U32, +ybit: U32, +h: U32, +wood: U32, +leaf: U32) -> U32:
-  Bool.pick(U32, Util.on(wood, ybit), 4, Bool.pick(U32, Util.on(leaf, ybit), 5, tnib(y, h)))
-
-# the word of eight nibbles from height y down, so height y - 7 lands in
-# the low nibble
-def tword(n: Nat, +y: U32, +ybit: U32, +h: U32, +wood: U32, +leaf: U32, +acc: U32) -> U32:
-  match n:
-    case 0n:
-      acc
-    case 1n+k:
-      tword(k, (y - 1 : U32), U32.shr(ybit), h, wood, leaf, (acc * 16 + tnib2(y, ybit, h, wood, leaf) : U32))
-
-# the kth eight of a column's heights, whose section's wood and leaves these
-# are
-def types_word(+k: U32, +h: U32, +wood: U32, +leaf: U32) -> U32:
-  tword(8n, (k * 8 + 7 : U32), Util.bit((k * 8 + 7 : U32)), h, wood, leaf, 0)
-
-# a section's heights under h, from its first height
-def below(+h: U32, +low: U32) -> U32:
-  Bool.pick(U32, (h <= low : U32), 0, (U32.shln(1, U32.to_nat((h - low : U32))) - 1 : U32))
-
-# Water fills low terrain to the sea. Keeping its mask separate lets physics,
-# picking, shadows and occlusion read the solid word alone.
-def flood(+low: U32, +h: U32, +solid: U32) -> U32:
-  (below(Heights.sea(), low) .&. U32.not((below(h, low) .|. solid : U32)) : U32)
 
 # The amount of water in each cell, 0 to 255 units in a byte, eight words
 # a column, four cells a word: the water mask's bit y is set exactly when
@@ -233,16 +124,14 @@ def levels(c: Col) -> Levels:
   Col{m, a, b, cc, d, water, lv} = c
   lv
 
-def section_fin(+low: U32, +h: U32, m: Masks) -> Col:
-  Masks{+wood, +leaf} = m
-  +solid = (below(h, low) .|. wood .|. leaf : U32)
-  +k = (low / 8 : U32)
-  col6(solid,
-       types_word(k, h, wood, leaf), types_word((k + 1 : U32), h, wood, leaf), types_word((k + 2 : U32), h, wood, leaf), types_word((k + 3 : U32), h, wood, leaf), flood(low, h, solid))
+# the terrain's section of a column, the one of the height y
+def born(t: Terrain.Section) -> Col:
+  Terrain.Section{solid, water, types} = t
+  Util.Four{a, b, c, d} = types
+  col6(solid, a, b, c, d, water)
 
-# the terrain's section of the column (x, z) from the height low on
-def section(+low: U32, +x: U32, +z: U32) -> Col:
-  section_fin(low, terrain(x, z), canopy(25n, low, x, z, 0, Masks{0, 0}))
+def section(c: Terrain.Column, +x: U32, +y: U32, +z: U32) -> Col:
+  born(Terrain.section(c, x, z, (y / 32 : U32)))
 
 # the partial bits of a levels word, gathered into a nibble: a byte is
 # partial exactly when it is neither 0 nor 255
@@ -261,19 +150,20 @@ def partial_mask(+lv: Levels) -> U32:
     .|. (partial_nibble(l4) * 65536 : U32) .|. (partial_nibble(l5) * 1048576 : U32) .|. (partial_nibble(l6) * 16777216 : U32)
     .|. (partial_nibble(l7) * 268435456 : U32) : U32)
 
-# the bits of a type word's eight blocks that are of the kind what
-def kind_byte(n: Nat, +word: U32, +what: U32, +i: U32, +acc: U32) -> U32:
-  match n:
-    case 0n:
-      acc
-    case 1n+k:
-      kind_byte(k, word, what, (i + 1 : U32), (acc + Bool.pick(U32, U32.is_eq(nib_get(word, i), what), Util.bit(i), 0) : U32))
+# the bits of a type word's eight blocks that are of the kind what: a nibble
+# is it where their difference is 0, and the eight answers are gathered
+def kind_byte(+word: U32, +what: U32) -> U32:
+  +d = U32.xor(word, (what * 286331153 : U32))
+  +a = (U32.shrn(U32.not((((d .&. 2004318071) + 2004318071) .|. d : U32)), 3n) .&. 286331153 : U32)
+  +b = ((a .|. U32.shrn(a, 3n)) .&. 50529027 : U32)
+  +c = ((b .|. U32.shrn(b, 6n)) .&. 983055 : U32)
+  ((c .|. U32.shrn(c, 12n)) .&. 255 : U32)
 
 def kind(+what: U32, +a: U32, +b: U32, +c: U32, +d: U32) -> U32:
-  Clouds.quad(kind_byte(8n, a, what, 0, 0), kind_byte(8n, b, what, 0, 0), kind_byte(8n, c, what, 0, 0), kind_byte(8n, d, what, 0, 0))
+  Clouds.quad(kind_byte(a, what), kind_byte(b, what), kind_byte(c, what), kind_byte(d, what))
 
-# the leaf plane: the solid leaves and the torches, in cells neither
-# solid nor wet
+# the leaf plane: the solid leaves, and the torches, in cells neither solid
+# nor wet
 def plane(c: Col) -> U32:
   Col{+m, +a, +b, +cc, +d, +water, lv} = c
   ((m .&. kind(5, a, b, cc, d)) .|. (U32.not((m .|. water : U32)) .&. kind(9, a, b, cc, d)) : U32)
@@ -330,22 +220,58 @@ def told(both: Bool, +lo: U32, +hi: U32, ring: Array<U32>) -> Array<U32>:
     case True{}:
       told_down(lo, hi, Array.get(U32, ring, lo))
 
-# one over the highest block of a section, 0 for none
+# one over the highest bit of a mask of a section, 0 for none
 def height_over(+mask: U32, +slot: U32) -> U32:
   Bool.pick(U32, U32.is_eq(mask, 0), 0, (low_of(slot) + U32.from_nat(U32.log2(mask)) + 1 : U32))
 
-# the column's roof, from its sections down: one over its highest block
-def roofed(n: Nat, +slot: U32, +roof: U32, r: Array<U32> & U32) -> Array<U32>:
+# one over the highest bit a column has in its sections' masks, from the
+# mask at a place of the highest section down
+def highest(n: Nat, +at: U32, +best: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   match n:
     case 0n:
       (ring, mask) = r
-      Array.set(U32, ring, Layout.roof_at(slot), U32.max(roof, height_over(mask, slot)))
+      (ring, U32.max(best, height_over(mask, at)))
     case 1n+k:
       (ring, mask) = r
-      roofed(k, under(slot), U32.max(roof, height_over(mask, slot)), Array.get(U32, ring, under(slot)))
+      highest(k, under(at), U32.max(best, height_over(mask, at)), Array.get(U32, ring, under(at)))
 
-def roof(+slot: U32, ring: Array<U32>) -> Array<U32>:
-  roofed(3n, slot, 0, Array.get(U32, ring, slot))
+# a column's roof and its top, from the slot of its highest section
+def topped(+low: U32, r: Array<U32> & U32) -> Array<U32>:
+  (ring, top) = r
+  Array.set(U32, ring, Layout.top_at(low), top)
+
+def crowned(+slot: U32, r: Array<U32> & U32) -> Array<U32>:
+  (ring, +top) = r
+  topped((slot % 524288 : U32), highest(3n, Layout.leaf_at(slot), top, Array.get(U32, ring, Layout.leaf_at(slot))))
+
+def roofed(+slot: U32, r: Array<U32> & U32) -> Array<U32>:
+  (ring, +roof) = r
+  crowned(slot, highest(3n, Layout.water_at(slot), roof, Array.get(U32, Array.set(U32, ring, Layout.roof_at((slot % 524288 : U32)), roof), Layout.water_at(slot))))
+
+def crown(ring: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
+  +slot = sec_at(0, x, 96, z)
+  roofed(slot, highest(3n, slot, 0, Array.get(U32, ring, slot)))
+
+# The crest of a square of 8 x 8 places of the ring: no block, water, torch
+# or blade of grass of its columns reaches over it, so a ray over it passes
+# the square in a step (Walk.span). A place at the window's edge may stand
+# by one from the other edge: a square is of places, not of the world.
+def crest_at(+place: U32) -> U32:
+  (Layout.crests() + place / 1024 % 16 * 16 + place / 8 % 16 : U32)
+
+def crest_go(n: Nat, +place: U32, +i: U32, +best: U32, r: Array<U32> & U32) -> Array<U32>:
+  match n:
+    case 0n:
+      (ring, top) = r
+      Array.set(U32, ring, crest_at(place), (U32.max(best, top) + 1 : U32))
+    case 1n+k:
+      (ring, top) = r
+      crest_go(k, place, (i + 1 : U32), U32.max(best, top), Array.get(U32, ring, Layout.top_at(((place + (i + 1) / 8 * 128 + (i + 1) % 8) * 32 : U32))))
+
+# the crest of the square that holds the world's column (x, z)
+def crest(ring: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
+  +place = ((x * 128 + z) .&. 15480 : U32)
+  crest_go(63n, place, 0, 0, Array.get(U32, ring, Layout.top_at((place * 32 : U32))))
 
 def put_go(n: Nat, ring: Array<U32>, +slot: U32, +i: U32, +c: Col) -> Array<U32>:
   match n:
@@ -358,8 +284,8 @@ def put_go(n: Nat, ring: Array<U32>, +slot: U32, +i: U32, +c: Col) -> Array<U32>
 def put_col(ring: Array<U32>, +slot: U32, +c: Col, +np: U32) -> Array<U32> & U32:
   +m = first(c)
   put_partial(np, slot, partial_mask(levels(c)),
-    Array.get(U32, roof((slot % 524288 + 1572864 : U32), told((slot < 1572864 : U32), slot, over(slot), told((slot >= 524288 : U32), under(slot), slot,
-      put_go(14n, Array.set(U32, Array.set(U32, ring, Layout.leaf_at(slot), plane(c)), Layout.floor_at(slot), ((m * 2) .&. U32.not(m) : U32)), slot, 0, c)))),
+    Array.get(U32, told((slot < 1572864 : U32), slot, over(slot), told((slot >= 524288 : U32), under(slot), slot,
+      put_go(14n, Array.set(U32, Array.set(U32, ring, Layout.leaf_at(slot), plane(c)), Layout.floor_at(slot), ((m * 2) .&. U32.not(m) : U32)), slot, 0, c))),
       Layout.partial_at(slot)))
 
 # The world is its ring and the rest beside it: the edited columns, the
@@ -384,33 +310,42 @@ def put_fin(meta: Meta, r: Array<U32> & U32) -> World:
   (ring, np) = r
   W{ring, Meta{m, ox, oz, q, np, gone}}
 
-# a world with no block and no edit, its corner at (ox, oz), in an array of
+# a world with no block but its edits, its corner at (ox, oz), in an array of
 # 2^depth words
-def bare(depth: Nat, ox: U32, oz: U32) -> World:
-  W{[0 : U32^depth], Meta{Map.new(&2, Col), ox, oz, Nil{}, 0, 0}}
+def edited(depth: Nat, m: Map<&2, Col>, ox: U32, oz: U32) -> World:
+  W{[0 : U32^depth], Meta{m, ox, oz, Nil{}, 0, 0}}
+
+def bare(depth: Nat, ox: U32, oz: U32) -> World: edited(depth, Map.new(&2, Col), ox, oz)
 
 # the section of the column (x, z) that holds the height y, as the edits and
 # the save name it
 def key(+x: U32, +y: U32, +z: U32) -> String:
   U32.show(x) ++ "," ++ U32.show(z) ++ "," ++ U32.show((y / 32 : U32))
 
+# the roof over a column, for the rain and what it wets
+def roof_of(w: Array<U32>, +base: U32, +x: U32, +z: U32) -> Array<U32> & U32:
+  Array.get(U32, w, Layout.roof_at(sec_at(base, x, 0, z)))
+
 # ---------- the flow's marks ----------
 
 # A mark says the flow steps these cells of the section next tick; the
-# first mark on a section queues its slot. Marks are on slots, so a mark
-# on a column that has left the window is spent on the one that took
-# its slot, harmlessly, and never lost.
-def queue_if(first: Bool, +slot: U32, q: List<&2, U32>) -> List<&2, U32>:
-  match first:
-    case False{}:
-      q
-    case True{}:
-      Con{slot, q}
+# first mark on a column queues it, by its lowest section's slot. Marks are
+# on slots, so a mark on a column that has left the window is spent on the
+# one that took its slot, harmlessly, and never lost.
+def marks_of(ring: Array<U32>, +low: U32) -> Array<U32> & Util.Four:
+  +at = Layout.marks_at(low)
+  Util.fours(ring, at, over(at), over(over(at)), over(over(over(at))))
 
-def mark_fin(meta: Meta, +slot: U32, +bits: U32, r: Array<U32> & U32) -> World:
-  Meta{m, ox, oz, q, np, gone} = meta
+def marked(+slot: U32, +bits: U32, r: Array<U32> & U32) -> Array<U32>:
   (ring, +had) = r
-  W{Array.set(U32, ring, Layout.marks_at(slot), (had .|. bits : U32)), Meta{m, ox, oz, queue_if(U32.is_eq(had, 0), slot, q), np, gone}}
+  Array.set(U32, ring, Layout.marks_at(slot), (had .|. bits : U32))
+
+def mark_fin(meta: Meta, +slot: U32, +bits: U32, r: Array<U32> & Util.Four) -> World:
+  Meta{m, ox, oz, q, np, gone} = meta
+  (ring, f) = r
+  Util.Four{a, b, c, d} = f
+  W{marked(slot, bits, Array.get(U32, ring, Layout.marks_at(slot))),
+    Meta{m, ox, oz, Dark.due_if(U32.is_eq((a .|. b .|. c .|. d : U32), 0), (slot % 524288 : U32), q), np, gone}}
 
 def mark_in(ok: Bool, w: World, +lx: U32, +y: U32, +lz: U32, +bits: U32) -> World:
   match ok:
@@ -419,12 +354,12 @@ def mark_in(ok: Bool, w: World, +lx: U32, +y: U32, +lz: U32, +bits: U32) -> Worl
     case True{}:
       W{ring, +meta} = w
       +slot = sec_at(base(meta), lx, y, lz)
-      mark_fin(meta, slot, bits, Array.get(U32, ring, Layout.marks_at(slot)))
+      mark_fin(meta, slot, bits, marks_of(ring, (slot % 524288 : U32)))
 
 # the cells `bits` of the section that holds the height y of a local column;
-# outside the window or the world's heights, nothing
+# none of them, or outside the window or the world's heights, nothing
 def mark(w: World, +lx: U32, +y: U32, +lz: U32, +bits: U32) -> World:
-  mark_in((lx < 128 : U32) && (lz < 128 : U32) && (y < Heights.top() : U32), w, lx, y, lz, bits)
+  mark_in((bits > 0 : U32) && (lx < 128 : U32) && (lz < 128 : U32) && (y < Heights.top() : U32), w, lx, y, lz, bits)
 
 # the four sides of a section, or of a cell of it
 def mark_sides(w: World, +lx: U32, +y: U32, +lz: U32, +bits: U32) -> World:
@@ -436,154 +371,23 @@ def mark_around(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
   +up = (y + 1 : U32)
   mark_sides(mark(mark(w, lx, y, lz, Util.bit(y)), lx, up, lz, Util.bit(up)), lx, y, lz, Util.bit(y))
 
-# ---------- the blocks' light ----------
-# A cell's light from the torches, 0 to 14, as Minecraft's block light: a
-# torch's cell holds 14, and the light spreads through the cells that are
-# not solid, one less a step; a cell holds the most any path brings it.
-# A nibble a height, as the types are.
+# ---------- the two lights (src/dark.bend) ----------
 
-# the nibbles of 14 under a byte's torches
-def lit_byte(n: Nat, +bits: U32, +i: U32, +acc: U32) -> U32:
-  match n:
-    case 0n:
-      acc
-    case 1n+k:
-      lit_byte(k, bits, (i + 1 : U32), (acc + Bool.pick(U32, Util.on(bits, Util.bit(i)), nib_set(0, i, 14), 0) : U32))
+# the window's columns [x0, x1) x [z0, z1) are new to it
+def came(ring: Array<U32>, +base: U32, +x0: U32, +x1: U32, +z0: U32, +z1: U32) -> Array<U32>:
+  Dark.came(~False{}, Dark.came(~True{}, ring, base, x0, x1, z0, z1), base, x0, x1, z0, z1)
 
-# a section's own light: 14 in a torch's cell, none elsewhere
-def own_fin(+slot: U32, +solid: U32, r: Array<U32> & U32) -> Array<U32>:
-  (ring, +plane) = r
-  +t = (plane .&. U32.not(solid) : U32)
-  +a = Layout.light_at(slot, 0)
-  Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, ring,
-    a, lit_byte(8n, (t % 256 : U32), 0, 0)), (a + 1 : U32), lit_byte(8n, (t / 256 % 256 : U32), 0, 0)),
-    (a + 2 : U32), lit_byte(8n, (t / 65536 % 256 : U32), 0, 0)), (a + 3 : U32), lit_byte(8n, (t / 16777216 : U32), 0, 0))
-
-def own(+slot: U32, r: Array<U32> & U32) -> Array<U32>:
-  (ring, +solid) = r
-  own_fin(slot, solid, Array.get(U32, ring, Layout.leaf_at(slot)))
-
-# n sections of a box nz deep from local (x0, z0), four a column, the ith on
-def owned(n: Nat, ring: Array<U32>, +base: U32, +x0: U32, +z0: U32, +nz: U32, +i: U32) -> Array<U32>:
-  match n:
-    case 0n:
-      ring
-    case 1n+k:
-      +j = (i / 4 : U32)
-      +slot = sec_at(base, (x0 + j / nz : U32), (i % 4 * 32 : U32), (z0 + j % nz : U32))
-      owned(k, own(slot, Array.get(U32, ring, slot)), base, x0, z0, nz, (i + 1 : U32))
-
-# A lit cell is a seed: its word (pk_u) times 16, plus its level.
-def seeds_word(n: Nat, +word: U32, +id: U32, +i: U32, acc: List<&2, U32>) -> List<&2, U32>:
-  match n:
-    case 0n:
-      acc
-    case 1n+k:
-      +l = nib_get(word, i)
-      seeds_word(k, word, id, (i + 1 : U32), queue_if((l > 0 : U32), ((id + i * 128) * 16 + l : U32), acc))
-
-def seeds_of(+id: U32, acc: List<&2, U32>, r: Array<U32> & U32) -> Array<U32> & List<&2, U32>:
-  (ring, +word) = r
-  (ring, seeds_word(8n, word, id, 0, acc))
-
-def seeds_col(n: Nat, +a: U32, +id: U32, r: Array<U32> & List<&2, U32>) -> Array<U32> & List<&2, U32>:
-  match n:
-    case 0n:
-      r
-    case 1n+k:
-      (ring, acc) = r
-      seeds_col(k, (a + 1 : U32), (id + 1024 : U32), seeds_of(id, acc, Array.get(U32, ring, a)))
-
-def gathered(n: Nat, +base: U32, +x0: U32, +z0: U32, +nz: U32, +i: U32, r: Array<U32> & List<&2, U32>) -> Array<U32> & List<&2, U32>:
-  match n:
-    case 0n:
-      r
-    case 1n+k:
-      +j = (i / 4 : U32)
-      +x = (x0 + j / nz : U32)
-      +y = (i % 4 * 32 : U32)
-      +z = (z0 + j % nz : U32)
-      gathered(k, base, x0, z0, nz, (i + 1 : U32), seeds_col(4n, Layout.light_at(sec_at(base, x, y, z), 0), pk_u(x, y, z), r))
-
-# a cell gives l to its neighbour n, in the window (ok), not solid and
-# holding less, and n joins the next round
-def give_set(go: Bool, +n: U32, +y: U32, +a: U32, +word: U32, +l: U32, next: List<&2, U32>, ring: Array<U32>) -> Array<U32> & List<&2, U32>:
-  match go:
-    case False{}:
-      (ring, next)
-    case True{}:
-      (Array.set(U32, ring, a, nib_set(word, y, l)), n <> next)
-
-def give_word(+open: Bool, +n: U32, +y: U32, +a: U32, +l: U32, next: List<&2, U32>, r: Array<U32> & U32) -> Array<U32> & List<&2, U32>:
-  (ring, +word) = r
-  give_set(open && (nib_get(word, y) < l : U32), n, y, a, word, l, next, ring)
-
-def give_solid(+ok: Bool, +n: U32, +y: U32, +a: U32, +l: U32, next: List<&2, U32>, r: Array<U32> & U32) -> Array<U32> & List<&2, U32>:
-  (ring, +solid) = r
-  give_word(ok && Bool.not(Util.on(solid, Util.bit(y))), n, y, a, l, next, Array.get(U32, ring, a))
-
-def give(+ok: Bool, +n: U32, +base: U32, +l: U32, r: Array<U32> & List<&2, U32>) -> Array<U32> & List<&2, U32>:
-  (ring, next) = r
-  +slot = sec_at(base, ix_x(n), ix_y(n), ix_z(n))
-  give_solid(ok, n, ix_y(n), Layout.light_at(slot, ix_y(n)), l, next, Array.get(U32, ring, slot))
-
-def spread(+id: U32, +base: U32, +l: U32, r: Array<U32> & List<&2, U32>) -> Array<U32> & List<&2, U32>:
-  +x = ix_x(id)
-  +y = ix_y(id)
-  +z = ix_z(id)
-  give((x < 127 : U32), (id + pk_u(1, 0, 0) : U32), base, l, give((x > 0 : U32), (id - pk_u(1, 0, 0) : U32), base, l,
-    give((y + 1 < Heights.top() : U32), (id + 128 : U32), base, l, give((y > 0 : U32), (id - 128 : U32), base, l,
-      give((z < 127 : U32), (id + 1 : U32), base, l, give((z > 0 : U32), (id - 1 : U32), base, l, r))))))
-
-def round(f: List<&2, U32>, +base: U32, +l: U32, r: Array<U32> & List<&2, U32>) -> Array<U32> & List<&2, U32>:
-  match f:
-    case []:
-      r
-    case id <> t:
-      round(t, base, l, spread(id, base, l, r))
-
-# the seeds at level l, into the frontier f
-def picked(s: List<&2, U32>, +l: U32, f: List<&2, U32>) -> List<&2, U32>:
-  match s:
-    case []:
-      f
-    case +h <> t:
-      picked(t, l, queue_if(U32.is_eq((h % 16 : U32), l), (h / 16 : U32), f))
-
-# the rounds from level 14 down to 2: a round's frontier is the cells the
-# one before lit and the seeds at its level, each giving one less
-def rounds(n: Nat, +base: U32, +seeds: List<&2, U32>, +l: U32, r: Array<U32> & List<&2, U32>) -> Array<U32>:
-  match n:
-    case 0n:
-      (ring, f) = r
-      ring
-    case 1n+k:
-      (ring, f) = r
-      rounds(k, base, seeds, (l - 1 : U32), round(picked(seeds, l, f), base, (l - 1 : U32), (ring, [])))
-
-def relit(+base: U32, r: Array<U32> & List<&2, U32>) -> Array<U32>:
-  (ring, +seeds) = r
-  rounds(13n, base, seeds, 14, (ring, []))
-
-# The window's columns [x0, x1) x [z0, z1) hold their own light again,
-# and the rounds spread it from their torches and from the lit cells of
-# the columns around them, which a change inside cannot have reached.
 def relight(w: World, +x0: U32, +x1: U32, +z0: U32, +z1: U32) -> World:
   W{ring, +meta} = w
-  +b = base(meta)
-  +ex = (x0 - U32.min(x0, 1) : U32)
-  +ez = (z0 - U32.min(z0, 1) : U32)
-  +nz = (U32.min((z1 + 1 : U32), 128) - ez : U32)
-  W{relit(b, gathered(U32.to_nat(((U32.min((x1 + 1 : U32), 128) - ex) * nz * 4 : U32)), b, ex, ez, nz, 0,
-      (owned(U32.to_nat(((x1 - x0) * (z1 - z0) * 4 : U32)), ring, b, x0, z0, (z1 - z0 : U32), 0), []))), meta}
+  W{came(ring, base(meta), x0, x1, z0, z1), meta}
 
-# the light a change at a column can reach: 13 columns each way
-def relight_near(w: World, +lx: U32, +lz: U32) -> World:
-  relight(w, (lx - U32.min(lx, 13) : U32), U32.min((lx + 14 : U32), 128), (lz - U32.min(lz, 13) : U32), U32.min((lz + 14 : U32), 128))
+# the block of a cell changed, or the torch in it
+def changed(ring: Array<U32>, +base: U32, +lx: U32, +y: U32, +lz: U32) -> Array<U32>:
+  Dark.edited(~False{}, Dark.edited(~True{}, ring, base, lx, y, lz), base, lx, y, lz)
 
-# the roof over a column, for the rain and what it wets
-def roof_of(w: Array<U32>, +base: U32, +x: U32, +z: U32) -> Array<U32> & U32:
-  Array.get(U32, w, Layout.roof_at(sec_at(base, x, 0, z)))
+def relight_near(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
+  W{ring, +meta} = w
+  W{changed(ring, base(meta), lx, y, lz), meta}
 
 # ---------- loading ----------
 
@@ -599,64 +403,112 @@ def load_put(ring: Array<U32>, meta: Meta, +x: U32, +y: U32, +z: U32, r: Map<&2,
   mark_sides(mark(mark(put_fin(Meta{m, ox, oz, q, np, gone}, put_col(ring, sec_at(0, x, y, z), c, np)),
     lx, y, lz, water), lx, (y + 32 : U32), lz, 4294967295), lx, y, lz, 4294967295)
 
-def load_had(had: Bool, ring: Array<U32>, m: Map<&2, Col>, meta: Meta, +x: U32, +y: U32, +z: U32) -> World:
+def load_had(had: Bool, c: Terrain.Column, ring: Array<U32>, m: Map<&2, Col>, meta: Meta, +x: U32, +y: U32, +z: U32) -> World:
   match had:
     case True{}:
       load_put(ring, meta, x, y, z, Map.get(Col, col6(0, 0, 0, 0, 0, 0), m, key(x, y, z)))
     case False{}:
       Meta{old, ox, oz, q, +np, gone} = meta
-      put_fin(Meta{m, ox, oz, q, np, gone}, put_col(ring, sec_at(0, x, y, z), section(y, x, z), np))
+      put_fin(Meta{m, ox, oz, q, np, gone}, put_col(ring, sec_at(0, x, y, z), section(c, x, y, z), np))
 
-def load_go(ring: Array<U32>, meta: Meta, +x: U32, +y: U32, +z: U32, r: Map<&2, Col> & Bool) -> World:
+def load_go(c: Terrain.Column, ring: Array<U32>, meta: Meta, +x: U32, +y: U32, +z: U32, r: Map<&2, Col> & Bool) -> World:
   (m, had) = r
-  load_had(had, ring, m, meta, x, y, z)
+  load_had(had, c, ring, m, meta, x, y, z)
 
 # the section from the height y on
-def load_sec(w: World, +x: U32, +y: U32, +z: U32) -> World:
+def load_sec(c: Terrain.Column, w: World, +x: U32, +y: U32, +z: U32) -> World:
   W{ring, meta} = w
   Meta{m, ox, oz, q, np, gone} = meta
-  load_go(ring, Meta{Map.new(&2, Col), ox, oz, q, np, gone}, x, y, z, Map.has(&2, Col, m, key(x, y, z)))
+  load_go(c, ring, Meta{Map.new(&2, Col), ox, oz, q, np, gone}, x, y, z, Map.has(&2, Col, m, key(x, y, z)))
+
+# something done to the array at a column of the world
+def on_ring(~f: Util.Put(Array<U32>), w: World, +x: U32, +z: U32) -> World:
+  W{ring, meta} = w
+  W{f(ring, x, z), meta}
 
 # a column, from its floor up
-def load(w: World, +x: U32, +z: U32) -> World:
-  load_sec(load_sec(load_sec(load_sec(w, x, 0, z), x, 32, z), x, 64, z), x, 96, z)
+def load_all(w: World, +c: Terrain.Column, +x: U32, +z: U32) -> World:
+  on_ring(~crown, load_sec(c, load_sec(c, load_sec(c, load_sec(c, w, x, 0, z), x, 32, z), x, 64, z), x, 96, z), x, z)
+
+# What the terrain's columns go to, each as it comes. A rectangle of them,
+# dx by dz from (x0, z0), is the plots it touches, nz of them to a line, and
+# of each plot the columns inside it; `whole` asks the plots for all their
+# heights, not only the tops (Terrain.plot).
+def Sow(-W: Type) -> Type:
+  W -> @+c: Terrain.Column -> @+x: U32 -> @+z: U32 -> W
+
+def sow_if(~W: Type, ~sow: Sow(W), in: Bool, w: W, p: Terrain.Plot, ts: List<&2, Terrain.Tree>, +x: U32, +z: U32) -> W:
+  match in:
+    case False{}:
+      w
+    case True{}:
+      sow(w, Terrain.column(p, ts, x, z), x, z)
+
+def sow_plot(~W: Type, ~sow: Sow(W), n: Nat, w: W, +p: Terrain.Plot, +ts: List<&2, Terrain.Tree>, +x: U32, +z: U32, +x0: U32, +z0: U32, +dx: U32, +dz: U32) -> W:
+  match n:
+    case 0n:
+      w
+    case 1n+ +k:
+      +cx = (x + U32.from_nat(k) / 4 : U32)
+      +cz = (z + U32.from_nat(k) % 4 : U32)
+      sow_plot(~W, ~sow, k, sow_if(~W, ~sow, (cx - x0 < dx : U32) && (cz - z0 < dz : U32), w, p, ts, cx, cz), p, ts, x, z, x0, z0, dx, dz)
+
+def sow_plots(~W: Type, ~sow: Sow(W), ~whole: Bool, n: Nat, w: W, +nz: U32, +x0: U32, +z0: U32, +dx: U32, +dz: U32) -> W:
+  match n:
+    case 0n:
+      w
+    case 1n+ +k:
+      +x = (Terrain.low_of(x0) + U32.from_nat(k) / nz * 4 : U32)
+      +z = (Terrain.low_of(z0) + U32.from_nat(k) % nz * 4 : U32)
+      sow_plots(~W, ~sow, ~whole, k, sow_plot(~W, ~sow, 16n, w, Terrain.plot(whole, x, z), Terrain.trees_of(x, z), x, z, x0, z0, dx, dz), nz, x0, z0, dx, dz)
+
+def sown(~W: Type, ~sow: Sow(W), ~whole: Bool, w: W, +x0: U32, +z0: U32, +dx: U32, +dz: U32) -> W:
+  +nz = ((z0 % 4 + dz + 3) / 4 : U32)
+  sow_plots(~W, ~sow, ~whole, U32.to_nat(((x0 % 4 + dx + 3) / 4 * nz : U32)), w, nz, x0, z0, dx, dz)
+
+def load(w: World, +x0: U32, +z0: U32, +dx: U32, +dz: U32) -> World:
+  sown(~World, ~load_all, ~True{}, w, x0, z0, dx, dz)
 
 # ---------- the far map: the terrain beyond the window, a word a column ----------
 # Past the window a ray goes on over a map of 256 x 256 columns around
 # it, a part of the array of its own (Walk.run_far): a column's shape,
 # as Distant Horizons keeps its nearest level, not its blocks. A word:
-# bits 0..6 the ground's height h, the types under it as tnib gives them;
-# bits 7..13 the top of the solid run from the floor, h, or the trunk's
-# wood over it, or the sea's plane over a bed under it; bits 14..17 how far
-# over that run the leaves start and 18..20 how many cells of them there
-# are, none for no leaves; bits 21..27 the highest top of the column's cell,
-# the 4 x 4 columns from a multiple of four, so a ray over it skips the
-# cell. World column (x, z) is the (x mod 256) * 256 + z mod 256 th: the
-# map's corner is the window's less 64 on each axis, and the render finds a
-# column from the corner's remainders by 256 (far_cam). Edits do not
-# reach it.
+# bits 0..6 the ground's height h; bits 7..13 the top of the solid run from
+# the floor, h, or the trunk's wood over it, or the sea's plane over a bed
+# under it; bits 14..17 how far over that run what hangs over it starts and
+# 18..21 how many cells of it there are, none for nothing; bits 22..25 the
+# look, which says the types (Terrain.type_at); bit 26 that what hangs is the
+# ground's own rock and not leaves; bits 27..31 the highest top of the
+# column's cell in fours, the 4 x 4 columns from a multiple of four, so a
+# ray over it skips the cell. World column (x, z) is the (x mod 256) * 256 +
+# z mod 256 th: the map's corner is the window's less 64 on each axis, and
+# the render finds a column from the corner's remainders by 256 (far_cam).
+# Edits do not reach it.
 def far_corner(+o: U32) -> U32:
   (o - 64 : U32)
 
 def far_at(+x: U32, +z: U32) -> U32:
   (Layout.far() + (x .&. 255) * 256 + (z .&. 255) : U32)
 
-# a column's word from its ground, its run and its leaves, from lb up to lt
-def far_word(+h: U32, +run: U32, +lb: U32, +lt: U32) -> U32:
-  (h + 128 * run + 16384 * (lb - run) + 262144 * (lt - lb) : U32)
+# a column's word from its ground, its run, what hangs from lb up to lt, its
+# look and whether that is rock, 1, or leaves, 0
+def far_word(+h: U32, +run: U32, +lb: U32, +lt: U32, +look: U32, +rock: U32) -> U32:
+  (h + 128 * run + 16384 * (lb - run) + 262144 * (lt - lb) + 4194304 * look + 67108864 * rock : U32)
 
 def far_ground(+word: U32) -> U32: (word .&. 127 : U32)
 def far_run(+word: U32) -> U32: (U32.shrn(word, 7n) .&. 127 : U32)
 def far_low(+word: U32) -> U32: (far_run(word) + (U32.shrn(word, 14n) .&. 15) : U32)
-def far_cell(+word: U32) -> U32: (U32.shrn(word, 21n) .&. 127 : U32)
+def far_look(+word: U32) -> U32: (U32.shrn(word, 22n) .&. 15 : U32)
+def far_rock(+word: U32) -> Bool: Util.on(word, 67108864)
+def far_cell(+word: U32) -> U32: (U32.shrn(word, 27n) * 4 : U32)
 
 # a column's word without its cell's top, and with it
-def far_own(+word: U32) -> U32: (word % 2097152 : U32)
-def far_under(+word: U32, +top: U32) -> U32: (far_own(word) + 2097152 * top : U32)
+def far_own(+word: U32) -> U32: (word % 134217728 : U32)
+def far_under(+word: U32, +top: U32) -> U32: (far_own(word) + 134217728 * ((top + 3) / 4) : U32)
 
-# the highest solid top of a column: its leaves' or, with none, its run's
+# the highest solid top of a column: of what hangs or, with nothing, its run's
 def far_top(+word: U32) -> U32:
-  (far_low(word) + (U32.shrn(word, 18n) .&. 7) : U32)
+  (far_low(word) + (U32.shrn(word, 18n) .&. 15) : U32)
 
 # a far column the sea is over: its run is the sea's plane over its
 # ground, so a map of zeros, never loaded, holds no sea
@@ -669,37 +521,43 @@ def far_sea(+word: U32) -> Bool:
 def far_solid_top(+word: U32) -> U32:
   Bool.pick(U32, far_sea(word), far_ground(word), far_run(word))
 
-# the type at height y of a far column: leaves in the canopy, the sea or
-# the trunk above the ground, the ground's own under it
+# the type at height y of a far column: its crown's leaves, under snow where
+# the look wears it; the ground's own, its ledge's too, by the depth under
+# its top; over them the sea or a trunk
 def far_type(+word: U32, +y: U32) -> U32:
   +h = far_ground(word)
-  Bool.pick(U32, (y >= far_low(word) : U32) && (y < far_top(word) : U32), 5,
-    Bool.pick(U32, (y >= h : U32), Bool.pick(U32, far_sea(word), 8, 4), tnib(y, h)))
+  +look = far_look(word)
+  +lt = far_top(word)
+  +hung = (y >= far_low(word) : U32) && (y < lt : U32)
+  Bool.pick(U32, hung && Bool.not(far_rock(word)), Bool.pick(U32, U32.is_eq((y + 1 : U32), lt) && Terrain.snowy(look), 7, 5),
+    Bool.pick(U32, hung || (y < h : U32), Terrain.type_at(look, (Bool.pick(U32, hung, lt, h) - 1 - y : U32), y),
+      Bool.pick(U32, far_sea(word), 8, Terrain.trunk_type(look))))
 
 # the type at height y of a block whose types' word is word: a far column's
 # (distant) or the window's
 def type_in(+distant: Bool, +word: U32, +y: U32) -> U32:
   Bool.pick(U32, distant, far_type(word, y), nib_get(word, y))
 
-# a column's word from its height and its trees, from that height up: the
-# trunk is the only wood, four over the ground; leaves inside the run are
-# the run's
-def far_fin(+h: U32, m: Masks) -> U32:
-  Masks{+wood, +leaf} = m
-  +run = Bool.pick(U32, (h < Heights.sea() : U32), Heights.sea(), Bool.pick(U32, (wood > 0 : U32), (h + 4 : U32), h))
-  +lb = U32.max((h + U32.from_nat(U32.ctz(leaf)) : U32), run)
-  +lt = (h + U32.from_nat(U32.log2(leaf)) + 1 : U32)
-  +slab = (lt > lb : U32)
-  far_word(h, run, Bool.pick(U32, slab, lb, run), Bool.pick(U32, slab, lt, run))
+# a column's word from the terrain's: what hangs too far over its run is
+# brought down to what the bits hold, and a crown too tall is cut
+def far_fin(c: Terrain.Far) -> U32:
+  Terrain.Far{ground, +run, low, +high, rock, look, green} = c
+  +lb = U32.min(low, (run + 15 : U32))
+  far_word(ground, run, lb, U32.min(high, (lb + 15 : U32)), look, rock)
 
-def far_grown(+h: U32, +x: U32, +z: U32) -> U32:
-  far_fin(h, canopy(25n, h, x, z, 0, Masks{0, 0}))
+def far_green(c: Terrain.Far) -> U32:
+  Terrain.Far{ground, run, low, high, rock, look, green} = c
+  green
 
-def far_col(+x: U32, +z: U32) -> U32:
-  far_grown(terrain(x, z), x, z)
+def far_kept(ring: Array<U32>, +x: U32, +z: U32, +c: Terrain.Far) -> Array<U32>:
+  Array.set(U32, Array.set(U32, ring, far_at(x, z), far_fin(c)), Meadow.green_at(x, z), far_green(c))
 
-def load_far(ring: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
-  Array.set(U32, ring, far_at(x, z), far_col(x, z))
+# a column of the far map, and the green of its grass
+def far_put(ring: Array<U32>, +c: Terrain.Column, +x: U32, +z: U32) -> Array<U32>:
+  far_kept(ring, x, z, Terrain.far(c))
+
+def load_far(ring: Array<U32>, +x0: U32, +z0: U32, +dx: U32, +dz: U32) -> Array<U32>:
+  sown(~Array<U32>, ~far_put, ~False{}, ring, x0, z0, dx, dz)
 
 # a cell: the highest top of its sixteen columns, from (x, z) a multiple
 # of four, then that top into each column's word. A cell at the
@@ -738,12 +596,14 @@ def load_cell(ring: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
 def load_grid(ring: Array<U32>) -> Array<U32>:
   Util.lines(~Array<U32>, ~load_cell, 64n, 64n, ring, 0, 0, 4)
 
+def crested(w: World, +x: U32, +z: U32) -> World: on_ring(~crest, w, x, z)
+
 # the window, the far map around it, the clouds' map and the meadow's,
 # from a corner
-def load_world(w: World, +x: U32, +z: U32) -> World:
-  W{ring, meta} = w
-  relight(Util.lines(~World, ~load, 128n, 128n,
-    W{Meadow.load(Clouds.load(256n, load_grid(Util.lines(~Array<U32>, ~load_far, 256n, 256n, ring, far_corner(x), far_corner(z), 1)), 0)), meta}, x, z, 1), 0, 128, 0, 128)
+def load_world(w: World) -> World:
+  W{ring, Meta{m, +x, +z, q, np, gone}} = w
+  relight(Util.lines(~World, ~crested, 16n, 16n, load(
+    W{Meadow.load(Clouds.load(256n, load_grid(load_far(ring, far_corner(x), far_corner(z), 256, 256)), 0)), Meta{m, x, z, q, np, gone}}, x, z, 128, 128), 0, 0, 8), 0, 128, 0, 128)
 
 # the far map for the render: its corner's remainders by 256, x's over z's
 def far_cam(meta: Meta) -> U32:
@@ -760,16 +620,16 @@ def shift_x(+pos: Bool, w: World) -> World:
   Meta{m, +ox, +oz, q, np, gone} = meta
   +nox = Bool.pick(U32, pos, (ox + 1 : U32), (ox - 1 : U32))
   +fx = (far_corner(nox) + Bool.pick(U32, pos, 255, 0) : U32)
-  relight(Util.line(~World, ~load, 128n, W{Util.line(~Array<U32>, ~load_cell, 64n, Util.line(~Array<U32>, ~load_far, 256n, ring, fx, far_corner(oz), 0, 1), (fx - fx % 4 : U32), 0, 0, 4), Meta{m, nox, oz, q, np, gone}},
-    Bool.pick(U32, pos, (ox + 128 : U32), nox), oz, 0, 1), edge(pos), (edge(pos) + 1 : U32), 0, 128)
+  relight(Util.line(~World, ~crested, 17n, load(W{Util.line(~Array<U32>, ~load_cell, 64n, load_far(ring, fx, far_corner(oz), 1, 256), (fx - fx % 4 : U32), 0, 0, 4), Meta{m, nox, oz, q, np, gone}},
+    Bool.pick(U32, pos, (ox + 128 : U32), nox), oz, 1, 128), Bool.pick(U32, pos, (ox + 128 : U32), nox), oz, 0, 8), edge(pos), (edge(pos) + 1 : U32), 0, 128)
 
 def shift_z(+pos: Bool, w: World) -> World:
   W{ring, meta} = w
   Meta{m, +ox, +oz, q, np, gone} = meta
   +noz = Bool.pick(U32, pos, (oz + 1 : U32), (oz - 1 : U32))
   +fz = (far_corner(noz) + Bool.pick(U32, pos, 255, 0) : U32)
-  relight(Util.line(~World, ~load, 128n, W{Util.line(~Array<U32>, ~load_cell, 64n, Util.line(~Array<U32>, ~load_far, 256n, ring, far_corner(ox), fz, 1, 0), 0, (fz - fz % 4 : U32), 4, 0), Meta{m, ox, noz, q, np, gone}},
-    ox, Bool.pick(U32, pos, (oz + 128 : U32), noz), 1, 0), 0, 128, edge(pos), (edge(pos) + 1 : U32))
+  relight(Util.line(~World, ~crested, 17n, load(W{Util.line(~Array<U32>, ~load_cell, 64n, load_far(ring, far_corner(ox), fz, 256, 1), 0, (fz - fz % 4 : U32), 4, 0), Meta{m, ox, noz, q, np, gone}},
+    ox, Bool.pick(U32, pos, (oz + 128 : U32), noz), 128, 1), ox, Bool.pick(U32, pos, (oz + 128 : U32), noz), 8, 0), 0, 128, edge(pos), (edge(pos) + 1 : U32))
 
 def shift(along_x: Bool, pos: Bool, w: World) -> World:
   match along_x:
@@ -826,7 +686,7 @@ def edit_col(c: Col, +y: U32, +set: Bool, +what: U32) -> Col:
   +wet = U32.is_eq(what, 8)
   +blocked = set && wet && Util.on(m, bit)
   +poured = set && wet && Bool.not(blocked)
-  Col{Bool.pick(U32, blocked, m, setbit(m, bit, set && (what < 8 : U32))),
+  Col{Bool.pick(U32, blocked, m, setbit(m, bit, set && is_block(what))),
       Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 0), nib_set(a, y, what), a),
       Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 1), nib_set(b, y, what), b),
       Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 2), nib_set(cc, y, what), cc),
@@ -847,19 +707,19 @@ def pour_col(c: Col, +y: U32, +a: U32) -> Col:
 # an edited section written over the height y of (x, z), and remembered
 def write_col(ring: Array<U32>, meta: Meta, +x: U32, +y: U32, +z: U32, +c: Col) -> World:
   Meta{m, ox, oz, q, +np, gone} = meta
-  put_fin(Meta{Map.set(&2, Col, m, key(x, y, z), c), ox, oz, q, np, gone}, put_col(ring, sec_at(0, x, y, z), c, np))
+  on_ring(~crest, on_ring(~crown, put_fin(Meta{Map.set(&2, Col, m, key(x, y, z), c), ox, oz, q, np, gone}, put_col(ring, sec_at(0, x, y, z), c, np)), x, z), x, z)
 
-def relit_if(go: Bool, w: World, +lx: U32, +lz: U32) -> World:
+def relit_if(go: Bool, w: World, +lx: U32, +y: U32, +lz: U32) -> World:
   match go:
     case False{}:
       w
     case True{}:
-      relight_near(w, lx, lz)
+      relight_near(w, lx, y, lz)
 
 def pour_fin(+meta: Meta, +x: U32, +z: U32, +lx: U32, +lz: U32, +y: U32, +a: U32, r: Array<U32> & Col) -> World:
   (ring, +c) = r
   relit_if((a > 0 : U32) && Util.on((plane(c) .&. U32.not(first(c)) : U32), Util.bit(y)),
-    write_col(ring, meta, x, y, z, pour_col(c, y, a)), lx, lz)
+    write_col(ring, meta, x, y, z, pour_col(c, y, a)), lx, y, lz)
 
 def pour(w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> World:
   W{ring, +meta} = w
@@ -872,6 +732,16 @@ def inside(+vx: F32, +vy: F32, +vz: F32) -> Bool:
   (vx > (0.0 - 0.5) : F32) && (vx < 127.5 : F32) &&
   (vz > (0.0 - 0.5) : F32) && (vz < 127.5 : F32) &&
   (vy > (0.0 - 0.5) : F32) && (vy < Heights.roof() - 0.5 : F32)
+
+# the nibble in one of the lights' planes of the cell a point is in, 0 past
+# the window's side and over the world
+def level_fin(+in: Bool, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
+  (w, +word) = r
+  (w, Bool.pick(U32, in, nib_get(word, y), 0))
+
+def level_at(w: Array<U32>, +plane: U32, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & U32:
+  +yi = F32.to_u32(y)
+  level_fin((F32.min(F32.min(x, y), z) >= 0.0 : F32) && (F32.max(x, z) < 128.0 : F32) && (y < Heights.roof() : F32), yi, Array.get(U32, w, (Layout.level_at(sec_at(base, F32.to_u32(x), yi, F32.to_u32(z)), yi) + plane : U32)))
 
 def solid_bit(+ybit: U32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, b) = r
@@ -939,6 +809,10 @@ def light_fin(+y: U32, r: World & U32) -> World & U32:
 
 def light(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
   light_fin(y, word_at(w, lx, y, lz, Layout.light_at(0, y)))
+
+# how far a local cell lies from the open sky, 0 to 15
+def dark(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
+  light_fin(y, word_at(w, lx, y, lz, Layout.dark_at(0, y)))
 
 # the units that dried (Flow.settle) or found no room (shove), counted
 def dry(w: World, +k: U32) -> World:
@@ -1020,7 +894,7 @@ def shove(w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> World:
 def shoved(c: Col, +y: U32, set: Bool, +what: U32) -> Col & U32:
   Col{m, a, b, cc, d, +water, +lv} = c
   +bit = Util.bit(y)
-  +solid = set && (what < 8 : U32)
+  +solid = set && is_block(what)
   (Col{m, a, b, cc, d, water, lv}, Bool.pick(U32, solid && Util.on(water, bit), amount(lv, y), 0))
 
 def edit_put(meta: Meta, +x: U32, +z: U32, +lx: U32, +lz: U32, +y: U32, set: Bool, +what: U32, ring: Array<U32>, r: Col & U32) -> World:
@@ -1054,7 +928,7 @@ def topple(+loose: Bool, w: World, +lx: U32, +lz: U32, +y: U32) -> World:
   topple_fin(lx, lz, y, loose, voxel(w, lx, y, lz))
 
 def edit(w: World, +lx: U32, +lz: U32, +y: U32, +set: Bool, +what: U32) -> World:
-  relight_near(topple(Bool.not(set) && (y + 1 < Heights.top() : U32), edit_cell(w, lx, lz, y, set, what), lx, lz, (y + 1 : U32)), lx, lz)
+  relight_near(topple(Bool.not(set) && (y + 1 < Heights.top() : U32), edit_cell(w, lx, lz, y, set, what), lx, lz, (y + 1 : U32)), lx, y, lz)
 
 # ---------- a point in water ----------
 # whether a point is in water: its cell holds some, and the point is under

@@ -25,7 +25,7 @@ def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, fm: U32, mo
   +wet = Wet.left(clock)
   Cam{px, py, pz, yaw, pit, rw, rh, 0.0,
       Scene{Bool.pick(U32, (wet > 0.0 : F32), fl, (fl .&. U32.not(Looks.rainy()) : U32)), Torch.in_hand(Looks.in_base(base, more), sel), fm,
-        Clouds.Now{clock, Clouds.weather(clock), wet}, Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
+        Clouds.Now{clock, Clouds.weather(clock), wet, 1.0}, Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
         Bool.pick(F32, cycle, Day.sun_y(clock), 0.8), Bool.pick(F32, cycle, Day.sun_z(clock), 0.36)}}
 
 # A frame's camera is words of the world's array, 32 from here, which every
@@ -34,26 +34,27 @@ def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, fm: U32, mo
 def cam_word() -> U32: Layout.camera()
 
 def cam_put(w: Array<U32>, cam: Cam) -> Array<U32>:
-  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
-  Array.set(U32, Util.put_four(Util.put_four(Util.put_four(Util.put_four(w,
+  Cam{px, py, pz, yaw, pit, rw, rh, seen, Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
+  Util.put_four(Util.put_four(Util.put_four(Util.put_four(Util.put_four(w,
     cam_word(), Util.Four{Util.wide(px), Util.wide(py), Util.wide(pz), Util.wide(Util.wrap(yaw))}),
     (cam_word() + 4 : U32), Util.Four{Util.fine(pit), base, fm, fl}),
     (cam_word() + 8 : U32), Util.Four{rw, rh, Util.fine(lx), Util.fine(ly)}),
     (cam_word() + 12 : U32), Util.Four{Util.fine(lz), clock, Util.fine(weather), Util.fine(wet)}),
-    (cam_word() + 16 : U32), Util.fine(seen))
+    (cam_word() + 16 : U32), Util.Four{Util.fine(seen), Util.fine(air), 0, 0})
 
-def cam_e(a: Util.Four, b: Util.Four, c: Util.Four, d: Util.Four, r: Array<U32> & U32) -> Array<U32> & Cam:
+def cam_e(a: Util.Four, b: Util.Four, c: Util.Four, d: Util.Four, r: Array<U32> & Util.Four) -> Array<U32> & Cam:
   Util.Four{px, py, pz, yaw} = a
   Util.Four{pit, base, fm, fl} = b
   Util.Four{rw, rh, lx, ly} = c
   Util.Four{lz, clock, weather, wet} = d
-  (w, seen) = r
+  (w, e) = r
+  Util.Four{seen, air, e2, e3} = e
   (w, Cam{Util.unwide(px), Util.unwide(py), Util.unwide(pz), Util.unwide(yaw), Util.unfine(pit), rw, rh, Util.unfine(seen),
-    Scene{fl, base, fm, Clouds.Now{clock, Util.unfine(weather), Util.unfine(wet)}, Util.unfine(lx), Util.unfine(ly), Util.unfine(lz)}})
+    Scene{fl, base, fm, Clouds.Now{clock, Util.unfine(weather), Util.unfine(wet), Util.unfine(air)}, Util.unfine(lx), Util.unfine(ly), Util.unfine(lz)}})
 
 def cam_d(a: Util.Four, b: Util.Four, c: Util.Four, r: Array<U32> & Util.Four) -> Array<U32> & Cam:
   (w, d) = r
-  cam_e(a, b, c, d, Array.get(U32, w, (cam_word() + 16 : U32)))
+  cam_e(a, b, c, d, Util.four(w, (cam_word() + 16 : U32), (cam_word() + 18 : U32)))
 
 def cam_c(a: Util.Four, b: Util.Four, r: Array<U32> & Util.Four) -> Array<U32> & Cam:
   (w, c) = r

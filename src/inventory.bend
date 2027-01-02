@@ -36,10 +36,13 @@ def trace(actions: List<Bool>, m: Transfer) -> Transfer:
     case Con{put, rest}:
       trace(rest, again(put, m))
 
-# The game creates nine counts, the eight block types' and the bucket's
-# units; an edit preserves their number, and an invalid slot is rejected.
+# The game creates sixteen counts, one a type: water's, the ninth, is the
+# bucket's units, and the torch's, the tenth, stays 0. An edit preserves
+# their number, and an invalid slot is rejected.
+def slots() -> Nat: 16n
+
 def empty() -> List<&2, Nat>:
-  [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]
+  List.replicate(Nat, slots(), 0n)
 
 def count(xs: List<&2, Nat>, i: Nat) -> Nat:
   Maybe.default(&2, Nat, List.get(&2, Nat, xs, i), 0n)
@@ -70,31 +73,37 @@ def edited(e: Edit) -> List<&2, Nat>:
   Edit{xs, changed} = e
   xs
 
-# What the HUD shows, in words that say at a glance whether it changed. Four
-# seven-bit display counts fit above sel's four bits, the other four fill a
-# second word, and the bucket's full cells ride above the readout's numbers
-# (Hud.with_pail).
+# What the HUD shows, in words that say at a glance whether it changed:
+# four seven-bit display counts a word, the bucket's its full cells.
 # 100 means "99+" in the HUD, without truncating the saved natural count.
 def display(n: Nat) -> U32:
   U32.from_nat(Nat.min(n, 100n))
 
+# the bucket's full cells, the pours it holds
+def pail(units: Nat) -> U32:
+  U32.min((U32.from_nat(units) / 255 : U32), 100)
+
+def shown(+slot: Nat, bag: List<&2, Nat>) -> U32:
+  +n = count(bag, slot)
+  Bool.pick(U32, Nat.is_eq(slot, 8n), pail(n), display(n))
+
+type Shown is Data:
+  Shown{a: U32, b: U32, c: U32, d: U32}
+
 def pack4(a: U32, b: U32, c: U32, d: U32) -> U32:
   (a % 128 + 128 * (b % 128 + 128 * (c % 128 + 128 * (d % 128))) : U32)
 
-def hud_lo(sel: U32, +bag: List<&2, Nat>) -> U32:
-  (sel % 16 + 16 * pack4(display(count(bag, 0n)), display(count(bag, 1n)), display(count(bag, 2n)), display(count(bag, 3n))) : U32)
+def shown4(+slot: Nat, +bag: List<&2, Nat>) -> U32:
+  pack4(shown(slot, bag), shown((1n + slot : Nat), bag), shown((2n + slot : Nat), bag), shown((3n + slot : Nat), bag))
 
-def hud_hi(+bag: List<&2, Nat>) -> U32:
-  pack4(display(count(bag, 4n)), display(count(bag, 5n)), display(count(bag, 6n)), display(count(bag, 7n)))
+def hud(+bag: List<&2, Nat>) -> Shown:
+  Shown{shown4(0n, bag), shown4(4n, bag), shown4(8n, bag), shown4(12n, bag)}
 
-def unpack4(p: U32, +slot: U32) -> U32:
-  (p / Bool.pick(U32, U32.is_eq(slot, 0), 1,
-    Bool.pick(U32, U32.is_eq(slot, 1), 128,
-    Bool.pick(U32, U32.is_eq(slot, 2), 16384, 2097152))) % 128 : U32)
+def hud_count(s: Shown, +slot: U32) -> U32:
+  Shown{a, b, c, d} = s
+  (U32.shrn(Bool.pick(U32, (slot < 8 : U32), Bool.pick(U32, (slot < 4 : U32), a, b), Bool.pick(U32, (slot < 12 : U32), c, d)), U32.to_nat((slot % 4 * 7 : U32))) % 128 : U32)
 
-def hud_count(lo: U32, hi: U32, +slot: U32) -> U32:
-  unpack4(Bool.pick(U32, (slot < 4 : U32), (lo / 16 : U32), hi), (slot % 4 : U32))
-
-# the bucket's full cells, the pours it holds
-def hud_pail(bag: List<&2, Nat>) -> U32:
-  U32.min((U32.from_nat(count(bag, 8n)) / 255 : U32), 100)
+def hud_same(s: Shown, t: Shown) -> Bool:
+  Shown{a, b, c, d} = s
+  Shown{e, f, g, h} = t
+  U32.is_eq(a, e) && U32.is_eq(b, f) && U32.is_eq(c, g) && U32.is_eq(d, h)

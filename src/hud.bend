@@ -1,5 +1,6 @@
 import Base
 import ./block.bend as Block
+import ./meadow.bend as Meadow
 import ./util.bend as Util
 import ./inventory.bend as Inventory
 import ./player.bend as Player
@@ -10,20 +11,19 @@ import ./torch.bend as Torch
 # render, and no ray pays for it. A pixel is 0 where the scene shows, else
 # its colour. main.bend draws it again when a word of it changes.
 
-# the screen it is laid out on, w x h; the choice and four counts, four more
-# (Inventory.hud_lo, hud_hi); the readout's numbers and the bucket's cells
-# (stat_of, with_pail); and the torch in the hand (Torch.flame)
+# the screen it is laid out on, w x h; the choice; the counts; the readout's
+# numbers (stat_of); and the torch in the hand (Torch.flame)
 type Hud is Data:
-  Hud{w: U32, h: U32, sel: U32, items: U32, stat: U32, flame: U32}
+  Hud{w: U32, h: U32, sel: U32, items: Inventory.Shown, stat: U32, flame: U32}
 
 # a screen with nothing shown on it yet, a choice no game makes
 def blank(w: U32, h: U32) -> Hud:
-  Hud{w, h, 15, 0, 0, 0}
+  Hud{w, h, 16, Inventory.Shown{0, 0, 0, 0}, 0, 0}
 
 def same(a: Hud, b: Hud) -> Bool:
   Hud{w, h, sel, items, stat, flame} = a
   Hud{x, y, sel2, items2, stat2, flame2} = b
-  U32.is_eq(sel, sel2) && U32.is_eq(items, items2) && U32.is_eq(stat, stat2) && U32.is_eq(flame, flame2)
+  U32.is_eq(sel, sel2) && Inventory.hud_same(items, items2) && U32.is_eq(stat, stat2) && U32.is_eq(flame, flame2)
 
 # a crosshair straight over the middle
 def cross_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> Bool:
@@ -31,20 +31,22 @@ def cross_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> Bool:
   +dy = Util.apart(pyi, (rh / 2 : U32))
   ((dx < 1 : U32) && (dy < 5 : U32)) || ((dy < 1 : U32) && (dx < 5 : U32))
 
-# the hotbar: the eight block types, the bucket and the torch in a row
-# along the bottom, 20 px each 4 apart, the chosen one framed in white
+# the hotbar: a slot a type, water's the bucket, in a row along the bottom,
+# 20 px each 4 apart, the chosen one framed in white
+def bar() -> U32: 380
+def bar_x(+rw: U32) -> U32: ((U32.max(rw, bar()) - bar()) / 2 : U32)
+
 def slot_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
-  +x0 = (rw / 2 - 118 : U32)
+  +x0 = bar_x(rw)
   +y0 = (rh - 30 : U32)
-  +inx = (pxi >= x0 : U32) && (pxi < (x0 + 236 : U32) : U32)
+  +inx = (pxi >= x0 : U32) && (pxi < (x0 + bar() : U32) : U32)
   +iny = (pyi >= y0 : U32) && (pyi < (y0 + 20 : U32) : U32)
   +inslot = ((pxi - x0) % 24 < 20 : U32)
   Bool.pick(U32, inx && iny && inslot, ((pxi - x0) / 24 + 1 : U32), 0)
 
 # ---------- the readout: a frame's work in milliseconds and the frames a second ----------
 # The two numbers ride in the word `stat` (main.bend measures them): bits 0..9 the tenths of a millisecond, to 99.9, bits 10..17 the
-# frames a second, to 255; bits 18..24 hold the bucket's full cells, the
-# hotbar's ninth count. Zeros hide the readout. "16.4 MS  60 FPS" in
+# frames a second, to 255. Zeros hide the readout. "16.4 MS  60 FPS" in
 # the top left corner, glyphs of 3 x 5 drawn 2 px a dot, a bit a dot from
 # the top left: 0-9, then . blank M F P and + (S is the 5).
 
@@ -54,11 +56,7 @@ def stat_of(+ms10: U32, +fps: U32) -> U32:
 def stat_ms(+stat: U32) -> U32: (stat % 1024 : U32)
 def stat_fps(+stat: U32) -> U32: (stat / 1024 % 256 : U32)
 
-# the numbers' eighteen bits
-def stat_on(+stat: U32) -> Bool: (stat % 262144 > 0 : U32)
-
-def with_pail(+stat: U32, +cells: U32) -> U32: (stat + 262144 * cells : U32)
-def stat_pail(+stat: U32) -> U32: (stat / 262144 % 128 : U32)
+def stat_on(+stat: U32) -> Bool: (stat > 0 : U32)
 
 def glyph(+i: U32) -> U32:
   Bool.pick(U32, U32.is_eq(i, 0), 31599,
@@ -125,30 +123,30 @@ def count_col(+n: U32, +lx: U32, +ly: U32) -> U32:
 
 # the bucket's swatch is the water's blue, its count the full cells it
 # holds; the torch's is a torch, with no count
-def slot_col(+sel: U32, items: U32, +stat: U32, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
+def slot_col(+sel: U32, items: Inventory.Shown, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
   +i = (slot - 1 : U32)
-  +lx = ((pxi - (rw / 2 - 118)) % 24 : U32)
+  +lx = ((pxi - bar_x(rw)) % 24 : U32)
   +ly = (pyi - (rh - 30) : U32)
   +border = (lx < 2 : U32) || (lx >= 18 : U32) || (ly < 2 : U32) || (ly >= 18 : U32)
   +label = (lx >= 4 : U32) && (lx < 18 : U32) && (ly >= 10 : U32) && (ly < 17 : U32)
-  Bool.pick(U32, border, Bool.pick(U32, U32.is_eq(i, (sel % 16 : U32)), Util.rgb(255, 255, 255), Util.rgb(40, 40, 40)),
+  Bool.pick(U32, border, Bool.pick(U32, U32.is_eq(i, sel), Util.rgb(255, 255, 255), Util.rgb(40, 40, 40)),
     Bool.pick(U32, U32.is_eq(i, Torch.slot()), Torch.icon((lx - 2 : U32), (ly - 2 : U32)),
-      Bool.pick(U32, label, count_col(Bool.pick(U32, U32.is_eq(i, 8), stat_pail(stat), Inventory.hud_count(sel, items, i)), lx, ly),
-        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Block.blockcol(i, False{}, 1.0)))))
+      Bool.pick(U32, label, count_col(Inventory.hud_count(items, i), lx, ly),
+        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Block.blockcol(i, False{}, 1.0, True{}, Meadow.temperate())))))
 
 # the game's, on the same screen as the one before
 def of(was: Hud, stat: U32, me: Player.Me) -> Hud:
   Hud{w, h, s, i, t, f} = was
   Player.Me{px, py, pz, yaw, pit, vy, held, edge, +sel, res, clock, +bag} = me
-  Hud{w, h, Inventory.hud_lo(sel, bag), Inventory.hud_hi(bag), with_pail(stat, Inventory.hud_pail(bag)), Torch.flame(sel, clock)}
+  Hud{w, h, sel, Inventory.hud(bag), stat, Torch.flame(sel, clock)}
 
 # the slot at this pixel, or nothing
-def slot_px(inside: Bool, sel: U32, items: U32, stat: U32, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:
+def slot_px(inside: Bool, sel: U32, items: Inventory.Shown, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:
   match inside:
     case False{}:
       0
     case True{}:
-      slot_col(sel, items, stat, slot, x, y, w, h)
+      slot_col(sel, items, slot, x, y, w, h)
 
 def first(+a: U32, b: U32) -> U32:
   Bool.pick(U32, (a > 0 : U32), a, b)
@@ -159,7 +157,7 @@ def colour(hud: Hud, +x: U32, +y: U32) -> U32:
   first(stat_px(stat_on(stat) && (x < 128 : U32) && (y < 18 : U32), stat, x, y),
     first(Bool.pick(U32, cross_at(x, y, w, h), Util.rgb(255, 255, 255), 0),
       first(Torch.in_view(flame, x, y, w, h),
-        slot_px((slot > 0 : U32), sel, items, stat, slot, x, y, w, h))))
+        slot_px((slot > 0 : U32), sel, items, slot, x, y, w, h))))
 
 # solid where there is a colour (Window.overlay's top byte)
 def ink(+c: U32) -> U32:
@@ -176,7 +174,7 @@ def touched(hud: Hud, +s: U32, +x: U32, +y: U32) -> Bool:
   +u = Torch.unit(h)
   (stat_on(stat) && meets(s, x, y, 0, 0, 128, 18))
     || meets(s, x, y, (w / 2 - 4 : U32), (h / 2 - 4 : U32), 9, 9)
-    || meets(s, x, y, (w / 2 - 118 : U32), (h - 30 : U32), 236, 20)
+    || meets(s, x, y, bar_x(w), (h - 30 : U32), bar(), 20)
     || ((flame > 0 : U32) && meets(s, x, y, (w - 18 * u : U32), (h - 22 * u : U32), (6 * u : U32), (22 * u : U32)))
 
 # a square that meets no part is one clear pixel, so the tree is as small

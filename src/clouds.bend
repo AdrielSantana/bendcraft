@@ -18,7 +18,7 @@ import ./sky.bend as Sky
 # overcast, from the clock's days, sets how much of the sky they cover and
 # how heavy they are, and greys the sky; the wind moves them along x.
 
-def bottom() -> F32: (Heights.level() + 50.0 : F32)
+def bottom() -> F32: (Heights.roof() + 2.0 : F32)
 
 def top() -> F32: (bottom() + 16.0 : F32)
 
@@ -54,16 +54,21 @@ def weather(+t: U32) -> F32:
   (v * v : F32)
 
 # a frame's moment: the game's clock and what it says, found on the host
-# once a frame (Camera.camera): the weather, and how wet the world is
+# once a frame (Camera.camera): the weather, how wet the world is, and how
+# much of the day's light the air about the eye takes (Render.breathed)
 type Now is Data:
-  Now{clock: U32, weather: F32, wet: F32}
+  Now{clock: U32, weather: F32, wet: F32, air: F32}
 
 def clock(n: Now) -> U32:
-  Now{ck, wx, wet} = n
+  Now{ck, wx, wet, air} = n
   ck
 
+def near(n: Now) -> F32:
+  Now{ck, wx, wet, air} = n
+  air
+
 def heavy(n: Now) -> F32:
-  Now{ck, wx, wet} = n
+  Now{ck, wx, wet, air} = n
   wx
 
 # the window's corner in the world's columns, mod 256

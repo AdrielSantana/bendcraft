@@ -43,8 +43,21 @@ def warmth(t: Sky.Tint) -> F32:
 
 def seen_in(r: Array<U32> & Camera.Cam) -> F32:
   (w, cam) = r
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
   seen
+
+# a world of one slab, 8 x 8 blocks at the height y from (x, z)
+def slab(n: Nat, +x: U32, +y: U32, +z: U32, w: World.World) -> Array<U32>:
+  match n:
+    case 0n:
+      World.W{ring, meta} = w
+      ring
+    case 1n+ +k:
+      +i = U32.from_nat(k)
+      slab(k, x, y, z, World.edit(w, (x + i / 8 : U32), (z + i % 8 : U32), y, True{}, 2))
+
+def under_slab(+x: U32, +y: U32, +z: U32) -> Array<U32>:
+  slab(64n, x, y, z, World.bare(Layout.depth(), 0, 0))
 
 # how much of the fixed sun (0.48, 0.8, 0.36) an eye at (64.5, 10.5, 64.5)
 # of the world w sees, the lens on with the flags more; with the day's
@@ -105,7 +118,8 @@ def walked(n: Nat, ms: Nat) -> String:
 def same_walk(n: Nat, ms: Nat) -> Bool:
   String.eq(walked(n, ms), walked(1000n, 1n))
 
-# the highest the eye of a player who jumps from a block at y 29 stands
+# the highest the eye of a player who jumps from a block three under the
+# world's top stands
 def highest(n: Nat, +top: F32, r: Player.Spot & Player.Game) -> F32:
   match n:
     case 0n:
@@ -117,6 +131,12 @@ def highest(n: Nat, +top: F32, r: Player.Spot & Player.Game) -> F32:
 def stood(g: Player.Game) -> Player.Game:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
   Player.G{World.edit(w, 64, 64, (Heights.top() - 3 : U32), True{}, 6), Player.Me{px, (Heights.roof() - 0.5 : F32), pz, yaw, pit, vy, held, edge, sel, res, t, bag}}
+
+# where along z the player is
+def ahead(r: Player.Spot & Player.Game) -> F32:
+  (from, g) = r
+  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
+  pz
 
 def shown(r: Array<U32> & U32) -> U32:
   (w, c) = r
@@ -352,20 +372,20 @@ def haloed(on: Bool, +dx: F32, +dy: F32) -> U32:
 
 # the looks the game's camera has at the clock t
 def looks_of(cam: Camera.Cam) -> U32:
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = cam
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = cam
   fl
 
 def looks_at(+t: U32) -> U32:
   looks_of(Camera.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, 0, 0, Looks.all(), 64, 64, t))
 
 def same_cam(a: Camera.Cam, r: Array<U32> & Camera.Cam) -> Bool:
-  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet}, lx, ly, lz}} = a
+  Camera.Cam{px, py, pz, yaw, pit, rw, rh, seen, Camera.Scene{fl, base, fm, Clouds.Now{clock, weather, wet, air}, lx, ly, lz}} = a
   (w, b) = r
-  Camera.Cam{qx, qy, qz, qyaw, qpit, qrw, qrh, qseen, Camera.Scene{qfl, qbase, qfar, Clouds.Now{qclock, qweather, qwet}, qlx, qly, qlz}} = b
+  Camera.Cam{qx, qy, qz, qyaw, qpit, qrw, qrh, qseen, Camera.Scene{qfl, qbase, qfar, Clouds.Now{qclock, qweather, qwet, qair}, qlx, qly, qlz}} = b
   Lib.near(px, qx, 0.0) && Lib.near(py, qy, 0.0) && Lib.near(pz, qz, 0.0) && Lib.near((yaw + 6.2831853 : F32), qyaw, 0.000001) && Lib.near(pit, qpit, 0.0)
     && U32.is_eq(base, qbase) && U32.is_eq(fm, qfar) && U32.is_eq(fl, qfl) && U32.is_eq(rw, qrw) && U32.is_eq(rh, qrh)
     && Lib.near(lx, qlx, 0.0) && Lib.near(ly, qly, 0.0) && Lib.near(lz, qlz, 0.0) && U32.is_eq(clock, qclock)
-    && Lib.near(weather, qweather, 0.0) && Lib.near(wet, qwet, 0.0) && Lib.near(seen, qseen, 0.0)
+    && Lib.near(weather, qweather, 0.0) && Lib.near(wet, qwet, 0.0) && Lib.near(air, qair, 0.0) && Lib.near(seen, qseen, 0.0)
 
 # a camera written in the world's array and read from it
 def cam_reads_back(+cam: Camera.Cam) -> Bool:
@@ -437,7 +457,7 @@ def main() -> IO(Unit):
     Lib.expect((Sky.packed(Sky.gradient(True{}, 0.5, (0.0 - 1.0 : F32))) < Sky.packed(Sky.gradient(True{}, 0.5, 1.0)) : U32), "night sky is darker")
     Lib.expect(F32.is_eq(Sky.fog(0, 40.0, 5.0, 5.0), 0.0), "fog flags disable both terms")
     Lib.expect(F32.is_eq(Sky.fog(8, 120.0, 30.0, 30.0), 1.0), "distant terrain reaches sky colour")
-    Lib.expect((Sky.fog(2147483648, 20.0, 5.0, 5.0) > Sky.fog(2147483648, 20.0, 30.0, 30.0) : F32), "mist is denser near the ground")
+    Lib.expect((Sky.fog(2147483648, 20.0, Heights.level(), Heights.level()) > Sky.fog(2147483648, 20.0, Heights.roof(), Heights.roof()) : F32), "mist is denser near the ground")
     Lib.expect(U32.is_ne(Sky.sun(True{}, 0, 1.0, 0.8, 0.8), 0), "sun disc")
     Lib.expect(U32.is_eq(Sky.sun(False{}, 123, 1.0, 0.8, 0.8), 123), "sun flag")
     Lib.expect(white(Sky.light(False{}, 1.0, 0.1)) && F32.is_eq(Sky.sunned(False{}, 0.83, 0.1), 0.83)
@@ -472,10 +492,10 @@ def main() -> IO(Unit):
       && U32.is_eq(haloed(True{}, (0.0 - 0.6 : F32), (0.0 - 0.8 : F32)), 123456)
       && U32.is_eq(haloed(False{}, 0.6, 0.8), 123456), "the sun's halo brightens the sky at the sun and leaves it opposite as it was")
     Lib.expect(Lib.near(eye_sun([0 : U32^Layout.depth()], 0), 1.0, 0.001)
-      && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, 67, 0, 66), U32.shln(1, 15n)), 0), 0.0),
-      "the eye sees the whole sun in an open sky, and none of it behind a block on its line")
+      && F32.is_eq(eye_sun(under_slab(64, 15, 63), 0), 0.0) && F32.is_eq(eye_sun(under_slab(84, 50, 78), 0), 0.0),
+      "the eye sees the whole sun in an open sky, and none of it behind blocks on its line, near or eighty steps off")
     Lib.expect(Lib.near(eye_sun([0 : U32^Layout.depth()], (33554432 + 1073741824 : U32)), 0.35, 0.001)
-      && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, 67, 0, 66), U32.shln(1, 15n)), (33554432 + 1073741824 : U32)), 0.0)
+      && F32.is_eq(eye_sun(under_slab(64, 15, 63), (33554432 + 1073741824 : U32)), 0.0)
       && F32.is_eq(eye_sun([0 : U32^Layout.depth()], 33554432), 0.0),
       "at night the lens sees the moon, a third as bright as the sun, none of it behind a block on its line, and none with the moon off")
     Lib.expect(F32.is_eq(eye_sun([0 : U32^Layout.depth()], (0 - 524288 : U32)), 0.0)
@@ -519,8 +539,9 @@ def main() -> IO(Unit):
                      clock(Player.advance(fixture(1234), 33))), "frame rate independent clock")
     Lib.expect(same_walk(50n, 20n) && same_walk(40n, 25n) && same_walk(20n, 50n) && same_walk(125n, 8n),
       "a second's walk ends at the same place at 20, 40, 50, 125 and 1000 frames a second")
-    Lib.expect(Lib.near(highest(40n, 0.0, (Player.Spot{0.0, 0.0, 0.0}, Player.on_key(stood(fixture(0)), 32, True{}))), (Heights.roof() - 0.5 : F32), 0.0),
-      "the eye stays under the world's top, where every ray starts, jump as the player may")
+    Lib.expect(Lib.near(highest(40n, 0.0, (Player.Spot{0.0, 0.0, 0.0}, Player.on_key(stood(fixture(0)), 32, True{}))), (Heights.roof() - 0.4 : F32), 0.0)
+      && (ahead(Player.steps(5n, Player.Spot{0.0, 0.0, 0.0}, Player.on_key(stood(fixture(0)), 119, True{}))) > 64.8 : F32),
+      "the eye stays under the world's top, where every ray starts, jump as the player may, and the player walks on the highest floor it fits over")
     Lib.expect(U32.is_eq(clock(Player.advance(Player.on_key(fixture(1000), 104, True{}), 16)), 2024)
       && U32.is_eq(clock(Player.advance(Player.on_key(fixture(5000), 71, True{}), 16)), 3976)
       && U32.is_eq(clock(Player.advance(Player.on_key(Player.on_key(fixture(1000), 104, True{}), 104, False{}), 16)), 1016),

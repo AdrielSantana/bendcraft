@@ -137,6 +137,13 @@ def put_four(w: Array<U32>, +p: U32, f: Four) -> Array<U32>:
   Four{a, b, c, d} = f
   Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, w, p, a), (p + 1 : U32), b), (p + 2 : U32), c), (p + 3 : U32), d)
 
+# the kth nibble of a row of eight, and of one of sixteen
+def nibble(+row: U32, +k: U32) -> U32:
+  (U32.shrn(row, U32.to_nat((k * 4 : U32))) .&. 15 : U32)
+
+def nibble16(+lo: U32, +hi: U32, +k: U32) -> U32:
+  nibble(Bool.pick(U32, (k < 8 : U32), lo, hi), (k % 8 : U32))
+
 # what writes an array's map, or the world, at the column (x, z)
 def Put(-W: Type) -> Type:
   W -> @+x: U32 -> @+z: U32 -> W

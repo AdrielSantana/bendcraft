@@ -2,6 +2,7 @@ import Base
 import ./camera.bend as Camera
 import ./walk.bend as Walk
 import ./util.bend as Util
+import ./terrain.bend as Terrain
 import ./world.bend as World
 import ./heights.bend as Heights
 import ./flow.bend as Flow
@@ -76,16 +77,16 @@ def on_button(g: Game, +b: U32, +down: Bool) -> Game:
     (edge .|. Bool.pick(U32, U32.is_eq(b, 0) && down, 1024, 0) .|. Bool.pick(U32, U32.is_eq(b, 2) && down, 2048, 0) : U32),
     sel, res, clock, bag}}
 
-# the wheel moves the choice d slots on, around the ten
+# the wheel moves the choice d slots on, around the sixteen
 def roll(+sel: U32, +d: U32) -> U32:
-  ((sel + d) % 10 : U32)
+  ((sel + d) % 16 : U32)
 
 # a scroll up chooses the slot before, down the slot after, one an event
 # whatever its size, as a trackpad's points would spin the hotbar
 def on_scroll(g: Game, +dy: F32) -> Game:
   G{w, Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
   G{w, Me{px, py, pz, yaw, pit, vy, held, edge,
-    roll(sel, Bool.pick(U32, (dy > 0.0 : F32), 9, Bool.pick(U32, (dy < 0.0 : F32), 1, 0))), res, clock, bag}}
+    roll(sel, Bool.pick(U32, (dy > 0.0 : F32), 15, Bool.pick(U32, (dy < 0.0 : F32), 1, 0))), res, clock, bag}}
 
 # the mouse turns the camera, 0.0045 rad a point; y grows downwards
 def on_look(g: Game, dx: F32, dy: F32) -> Game:
@@ -295,7 +296,7 @@ def step_edit(+me: Me, w: World.World, ph: U32 & U32) -> Game:
   +use = got && (prev > 0 : U32) && Util.on(edge, 2048)
   +put = use && Bool.not(onme)
   step_done(me,
-    edit_world(put && (sel < 8 : U32), tgt, True{}, sel,
+    edit_world(put && World.is_block(sel), tgt, True{}, sel,
       torch_put(use && U32.is_eq(sel, Torch.slot()), tgt,
         edit_world(brk && Bool.not(pail_on), (hit - 1 : U32), False{}, 0,
           pail(pail_on && (brk || put), put, tgt, (w, bag))))))
@@ -311,7 +312,7 @@ def step_bump(me: Me, +npx: F32, +npz: F32, +ty: F32, below: Bool, bank: Bool, r
   +bump = (vy > 0.0 : F32) && above
   +feet = (ty - eye() : F32)
   +npy = F32.clamp(Bool.pick(F32, land, (F32.floor(feet) + 1.0 + eye() : F32),
-                             Bool.pick(F32, bump, py, ty)), eye(), (Heights.roof() - 0.5 : F32))
+                             Bool.pick(F32, bump, py, ty)), eye(), (Heights.roof() - 2.0 + eye() : F32))
   +nvy = Bool.pick(F32, (land && Util.on(held, 8192)) || bank, 0.2,
                    Bool.pick(F32, land || bump, 0.0, vy))
   +cx = F32.to_u32(npx)
@@ -408,8 +409,8 @@ def room_for(+res: U32) -> Nat:
 
 # the world's corner starts far from zero, so walking west never wraps it
 def start_at(+res: U32) -> Game:
-  G{World.load_world(World.bare(room_for(res), 1048512, 1048512), 1048512, 1048512),
-    Me{64.5, (Heights.level() + 18.0 : F32), 64.5, 0.0, (0.0 - 0.55 : F32), 0.0, 0, 0, 0, res, Day.morning(), Inventory.empty()}}
+  G{World.load_world(World.bare(room_for(res), 1048512, 1048512)),
+    Me{64.5, (U32.to_f32(Terrain.height(1048576, 1048576)) + 3.0 : F32), 64.5, 0.0, (0.0 - 0.1 : F32), 0.0, 0, 0, 0, res, Day.morning(), Inventory.empty()}}
 
 def start() -> Game:
   start_at(res512())

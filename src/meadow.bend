@@ -37,3 +37,22 @@ def put(w: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
 
 def load(w: Array<U32>) -> Array<U32>:
   Util.lines(~Array<U32>, ~put, 256n, 256n, w, 0, 0, 1)
+
+# ---------- the greens ----------
+
+# the grass's colour on the column (x, z) of the world, which its climate
+# says (Terrain.green), a word a column mod 256 like the map's; the leaves
+# over it are a shade of it
+def green_at(+x: U32, +z: U32) -> U32:
+  (Layout.greens() + x % 256 * 256 + z % 256 : U32)
+
+# the green of a mild place, the bar's
+def temperate() -> U32: Util.rgb(100, 165, 64)
+
+# the green of the column (x, z) of the window, or the mild one everywhere
+def green(on: Bool, w: Array<U32>, +fm: U32, +x: F32, +z: F32) -> Array<U32> & U32:
+  match on:
+    case False{}:
+      (w, temperate())
+    case True{}:
+      Array.get(U32, w, green_at(F32.to_u32((x + 256.0 + Clouds.corner_x(fm) : F32)), F32.to_u32((z + 256.0 + Clouds.corner_z(fm) : F32))))

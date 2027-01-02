@@ -5,7 +5,6 @@ import ../src/player.bend as Player
 import ../src/world.bend as World
 import ../src/layout.bend as Layout
 import ../src/save.bend as Save
-import ../src/hud.bend as Hud
 
 def counts(e: Inventory.Edit, +i: Nat, n: Nat, changed: Bool) -> Bool:
   Inventory.Edit{xs, did} = e
@@ -31,7 +30,9 @@ def fixture(xs: List<&2, Nat>, sel: U32) -> Player.Game:
   Player.G{World.edit(World.edit(empty_world(), 64, 66, 10, True{}, 3), 64, 67, 10, True{}, 6),
     Player.Me{64.5, 10.5, 64.5, 0.0, 0.0, 0.0, 0, 0, sel, Player.res512(), 786432, xs}}
 
-def sand() -> List<&2, Nat>: [0n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n]
+def many() -> List<&2, Nat>: [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n, 0n, 5n, 1000n, 7n, 8n, 2n, 101n]
+
+def sand() -> List<&2, Nat>: List.set(&2, Nat, Inventory.empty(), 3n, 1n)
 
 # the bucket's fixture: `a` units of water in the cell before the sand,
 # `units` in the bucket, and the bucket chosen
@@ -95,34 +96,25 @@ def types(n: Nat) -> Bool:
       +kind = U32.from_nat(p)
       +expected = Inventory.edited(Inventory.edit(Inventory.empty(), p, False{}, True{}))
       w = World.edit(empty_world(), 64, 66, 10, True{}, kind)
-      cell(edited(Player.edit_world(True{}, World.pk_u(64, 10, 66), False{}, 0, (w, Inventory.empty()))),
-        expected, World.pk_u(64, 10, 66), False{}, 0) && types(p)
+      (Bool.not(World.is_block(kind)) || cell(edited(Player.edit_world(True{}, World.pk_u(64, 10, 66), False{}, 0, (w, Inventory.empty()))),
+        expected, World.pk_u(64, 10, 66), False{}, 0)) && types(p)
 
 def still_playing(m: Maybe<Player.Game>) -> Bool:
   match m:
     case None{}: False{}
     case Some{g}: True{}
 
-# Every display value is tested in every slot, including selection bits
-# and adjacent occupied slots, before the view receives the two words.
+# Every display value is tested in every slot, beside fifteen others
+def packing_at(n: Nat, +v: U32, +s: Inventory.Shown) -> Bool:
+  match n:
+    case 0n: True{}
+    case 1n+ +k: U32.is_eq(Inventory.hud_count(s, U32.from_nat(k)), Bool.pick(U32, Nat.is_eq(k, 8n), 0, v)) && packing_at(k, v, s)
+
 def packing(n: Nat) -> Bool:
   match n:
     case 0n: True{}
     case 1n+ +p:
-      +v = Inventory.display(p)
-      +xs : List<&2, Nat> = [p, p, p, p, p, p, p, p, p]
-      +lo = Inventory.hud_lo(7, xs)
-      +hi = Inventory.hud_hi(xs)
-      U32.is_eq((lo % 8 : U32), 7)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 0), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 1), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 2), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 3), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 4), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 5), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 6), v)
-        && U32.is_eq(Inventory.hud_count(lo, hi, 7), v)
-        && packing(p)
+      packing_at(Inventory.slots(), Inventory.display(p), Inventory.hud(List.replicate(Nat, Inventory.slots(), p))) && packing(p)
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -150,9 +142,9 @@ def main() -> IO(Unit):
     Lib.expect(cell(both(), Inventory.empty(), World.pk_u(64, 10, 65), True{}, 3), "same tick break can fund one placement")
     Lib.expect(cell(both(), Inventory.empty(), World.pk_u(64, 10, 66), False{}, 0), "same tick funded placement removes source")
     Lib.expect(cell(restored(Save.text(both())), Inventory.empty(), World.pk_u(64, 10, 65), True{}, 3), "save keeps world and depleted inventory together")
-    Lib.expect(same(bag(restored(Save.text(fixture([0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n], 6)))),
-      [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n]), "save preserves all nine full counts, the bucket's units the ninth")
-    Lib.expect(types(8n), "each block type is collected into its own slot")
+    Lib.expect(same(bag(restored(Save.text(fixture(many(), 6)))),
+      many()), "save preserves all sixteen full counts, the bucket's units the ninth")
+    Lib.expect(types(Inventory.slots()), "each block type is collected into its own slot")
     Lib.expect(cell(edited(Player.edit_world(True{}, World.pk_u(64, 10, 66), True{}, 3,
       world_of(press(106, fixture(Inventory.empty(), 0))))), Inventory.empty(), World.pk_u(64, 10, 66), True{}, 3), "break then replace restores cell type and count")
     Lib.expect(cell(Player.step_edit(Player.Me{64.5, 10.9, 64.5, 0.0, 0.0, 0.0, 0, 2048, 3, Player.res512(), 786432, sand()},
@@ -162,19 +154,14 @@ def main() -> IO(Unit):
       empty_world(), ((1 + World.pk_u(64, 8, 64) : U32), (1 + World.pk_u(64, 10, 66) : U32))),
       sand(), World.pk_u(64, 8, 64), False{}, 0), "placement at the bottom of the feet does not spend")
     Lib.expect(packing(102n), "all display counts read back in every slot")
-    Lib.expect(U32.is_eq(Inventory.hud_pail(Inventory.empty()), 0) && U32.is_eq(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 254n)), 0)
-      && U32.is_eq(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 255n)), 1) && U32.is_eq(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 25500n)), 100)
-      && U32.is_eq(Hud.stat_pail(Hud.with_pail(Hud.stat_of(999, 255), 100)), 100) && U32.is_eq(Hud.stat_fps(Hud.with_pail(Hud.stat_of(999, 255), 100)), 255)
-      && U32.is_eq(Hud.stat_ms(Hud.with_pail(Hud.stat_of(999, 255), 100)), 999),
-      "the HUD shows the bucket's full cells, 99+ at a hundred, above the readout's numbers")
     # the bucket, the ninth slot
     Lib.expect(U32.is_eq(selected(press(57, fixture(Inventory.empty(), 0))), 8), "9 chooses the bucket")
     Lib.expect(U32.is_eq(selected(press(48, fixture(Inventory.empty(), 0))), 9), "0 chooses the torch")
-    Lib.expect(U32.is_eq(selected(wheel(0.0, 0.1, fixture(Inventory.empty(), 0))), 9)
-      && U32.is_eq(selected(wheel(0.0, (0.0 - 40.0 : F32), fixture(Inventory.empty(), 9))), 0)
+    Lib.expect(U32.is_eq(selected(wheel(0.0, 0.1, fixture(Inventory.empty(), 0))), 15)
+      && U32.is_eq(selected(wheel(0.0, (0.0 - 40.0 : F32), fixture(Inventory.empty(), 15))), 0)
       && U32.is_eq(selected(wheel(0.0, (0.0 - 1.0 : F32), fixture(Inventory.empty(), 3))), 4)
       && U32.is_eq(selected(wheel(3.0, 0.0, fixture(Inventory.empty(), 3))), 3),
-      "the wheel chooses a slot on an event, up the one before, around the ten, and sideways none")
+      "the wheel chooses a slot on an event, up the one before, around the sixteen, and sideways none")
     Lib.expect(U32.is_eq(amount(press(106, wet(255, 0n)), 64, 10, 65), 0) && Nat.is_eq(pail_of(press(106, wet(255, 0n))), 255n)
       && cell(press(106, wet(255, 0n)), List.set(&2, Nat, Inventory.empty(), 8n, 255n), World.pk_u(64, 10, 66), True{}, 3),
       "a click with the bucket takes the water cell before the sand whole, 255 units, and breaks no sand")
@@ -190,9 +177,9 @@ def main() -> IO(Unit):
     Lib.expect(cell(press(106, fixture(sand(), 8)), sand(), World.pk_u(64, 10, 66), True{}, 3)
       && cell(press(108, fixture(sand(), 8)), sand(), World.pk_u(64, 10, 65), False{}, 0),
       "the bucket over dry ground breaks nothing and places nothing, and the sand count stays")
-    saved : Player.Game <- Save.save_to("build/inventory-test.save", fixture([0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n], 6))
+    saved : Player.Game <- Save.save_to("build/inventory-test.save", fixture(many(), 6))
     loaded : Player.Game <- Save.load_from("build/inventory-test.save", Player.res512())
-    Lib.expect(cell(loaded, [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 300n], World.pk_u(64, 10, 66), True{}, 3), "file roundtrip keeps counts and cell type")
+    Lib.expect(cell(loaded, many(), World.pk_u(64, 10, 66), True{}, 3), "file roundtrip keeps counts and cell type")
     stale : Player.Game <- Save.save_to("build/inventory-key.save", fixture(Inventory.empty(), 0))
     playing : Maybe<Player.Game> <- Save.alive_at("build/inventory-key.save", Player.step(Player.feed([Key{106, True{}}, Key{112, True{}}], fixture(Inventory.empty(), 0))))
     Lib.expect(still_playing(playing), "P saves without quitting")

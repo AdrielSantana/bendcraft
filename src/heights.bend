@@ -8,7 +8,7 @@ def top() -> U32: 128
 def roof() -> F32: U32.to_f32(top())
 
 # the first height over the sea: water fills the open cells under it
-def sea() -> U32: 12
+def sea() -> U32: 64
 
 # its surface
 def level() -> F32: U32.to_f32(sea())

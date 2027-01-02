@@ -8,7 +8,8 @@ The budget itself is in [roadmap.md](roadmap.md) ("The budget").
 
 The game's own frame, the mean of `test/limit.bend`'s eight views on an M5
 of 8 cores, the camera turning and the last image given back (2026-12-30),
-beside the same frame, every look in it, written by hand in Metal:
+beside the same frame, every look in it, written by hand in Metal,
+in the world of 32 heights (59 has the new one's):
 
 | ms a frame | 735×462 | 1470×924 |
 |---|---|---|
@@ -336,12 +337,18 @@ glance's columns, all of them.
 - **54. The grass before the ground** — worth nothing (2026-12-30). A pixel
     whose blades hide the ground shaded none: 8.61 → 8.67 ms at 735×462, 8.62
     where they leave 5% of it.
-- **6. A column's top for the near DDA, and 7. a tile's beam** (Laine and
-   Karras) — not built: there is too little left to win (2026-12-30).
-   The eye's whole walk (32) is 0.9 ms of a frame at 735×462: the rays
-   alone read 3.11 ms with 60 steps, 2.70 with 24, 2.35 with 8 and 2.19
-   with one. A beam is a walk of its own and must keep the water and the
-   grass's rim the rays pass before it.
+- **6. A column's top for the near DDA: the span** — kept (2027-01-01), once
+   the world was 128 tall. Nearly every ray starts in open air, tens of steps
+   over the ground. Each 8×8 places of the ring know how high anything in
+   them reaches (`World.crest_at`), a ray crosses the window by those squares,
+   and the walk runs from where it first dips under one to where a rising ray
+   last leaves one. At 735×462, before → after, the mean ratio of five close
+   pairs: the start 4.92 → 4.12 ms (0.84), the badlands 4.25 → 3.08 (0.73), the
+   jungle 4.38 → 3.38 (0.77), a mountain's foot 3.62 → 3.62, from its top 3.62
+   → 3.12, the rain 7.58 → 5.67 (0.77), a view of clouds 4.92 → 5.04. In the
+   world 32 tall there was nothing to win: the eye's whole walk was 0.9 ms.
+- **7. A tile's beam** (Laine and Karras) — not built: it is a walk of its
+   own, and must keep the water and the grass's rim the rays pass before it.
 - **33. Fewer near steps, the far walk taking over sooner** — worth
    nothing (2026-12-30): 45 steps in place of 60 gained 0.1 ms and moved 8%
    of the start's pixels, some by a hundred levels, since the far map knows
@@ -354,6 +361,19 @@ glance's columns, all of them.
    mirror's 64 for 32 costs 0.25 where there is water and moves 0.2% of
    the night lake's pixels; 16 saves as much and moves 3 to 5% of a lake's
    view, most of them by more than 8 levels.
+
+- **58. The sections** — the price of 128 heights (2027-01-01). The same world
+   and the same picture, its 32 heights a column one section of four: 4.43 →
+   4.96 ms at 735×462, the median of the eight views 1.10 of what it was, the
+   night's sky 1.64, since a ray of sky climbed 96 heights more before it was
+   let go. The span gives that back.
+
+- **59. The new land** — the price of what stands in it (2027-01-01): hills
+    that fold, caves, the sky's light, the climates' greens, a texture of
+    its own a block. The old world's eight views against the new one's nine,
+    three alternated rounds on a warm machine, each view's fastest: a mean
+    of 4.45 and 4.94 ms at 735×462, 13.7 and 15.5 at 1470×924, a ninth and
+    an eighth more. The texture a block, alone: nothing (0.97 to 1.02).
 
 ## Fewer rays
 

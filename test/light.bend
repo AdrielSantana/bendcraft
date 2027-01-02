@@ -1,11 +1,13 @@
 import Base
 import ./lib.bend as Lib
 import ../src/player.bend as Player
+import ../src/terrain.bend as Terrain
 import ../src/world.bend as World
 import ../src/layout.bend as Layout
 import ../src/save.bend as Save
 import ../src/inventory.bend as Inventory
 import ../src/torch.bend as Torch
+import ../src/dark.bend as Dark
 
 def empty() -> World.World:
   World.bare(Layout.depth(), 0, 0)
@@ -39,7 +41,7 @@ def far_fin(+h: U32, w: World.World, away: Bool) -> World.World & U32:
 
 def ground(away: Bool, g: Player.Game) -> World.World & U32:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  far_fin(World.terrain(1048582, 1048584), w, away)
+  far_fin(Terrain.height(1048582, 1048584), w, away)
 
 # the level of a cell as the next byte of acc
 def more(+acc: U32, r: World.World & U32) -> World.World & U32:
@@ -80,6 +82,9 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(level(World.edit(one(), 64, 64, 10, False{}, 0), 64, 10, 64), 0) && U32.is_eq(level(World.edit(one(), 64, 64, 10, False{}, 0), 66, 10, 64), 0),
       "a torch taken takes its light")
     Lib.expect(U32.is_eq(level(World.edit(one(), 64, 64, 9, False{}, 0), 65, 10, 64), 0), "the break under a torch takes its light")
+    Lib.expect(U32.is_eq(level(put(put(empty(), 64, 15, 64, 2), 64, 16, 64, 9), 65, 16, 64), 13)
+      && U32.is_eq(level(World.edit(put(put(empty(), 64, 15, 64, 2), 64, 16, 64, 9), 64, 64, 15, False{}, 0), 65, 16, 64), 0), "and where the torch stands in the next word of eight heights")
+    Lib.expect(U32.is_eq(level(put(put(put(put(one(), 65, 10, 64, 5), 64, 11, 64, 2), 63, 10, 64, 2), 64, 10, 63, 2), 65, 10, 64), 13), "a leaf takes the light and hands it on")
     Lib.expect(U32.is_eq(level(World.pour(one(), 64, 10, 64, 255), 64, 10, 64), 0) && U32.is_eq(level(World.pour(one(), 64, 10, 64, 255), 65, 10, 64), 0),
       "water on a torch puts out its light")
     Lib.expect(U32.is_eq(level(put(put(one(), 72, 10, 64, 9), 72, 9, 64, 2), 68, 10, 64), 10) && U32.is_eq(level(put(put(one(), 72, 10, 64, 9), 72, 9, 64, 2), 69, 10, 64), 11)
@@ -91,6 +96,7 @@ def main() -> IO(Unit):
       "the window gone past a torch and back finds its light as it was")
     Lib.expect(U32.is_eq(loaded(restored(Save.text(Player.G{one(), Player.Me{64.5, 11.0, 66.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 786432, Inventory.empty()}}))), 14),
       "a saved torch lights the world it loads into")
-    Lib.expect(F32.is_eq(Torch.night((0.0 - 0.2 : F32)), 1.0) && F32.is_eq(Torch.night(0.3), 0.0) && (Torch.night(0.0) > 0.0 : F32) && (Torch.night(0.0) < 1.0 : F32)
+    Lib.expect(F32.is_eq(Torch.night((0.0 - 0.2 : F32), 1.0), 1.0) && F32.is_eq(Torch.night(0.3, 1.0), 0.0) && (Torch.night(0.0, 1.0) > 0.0 : F32) && (Torch.night(0.0, 1.0) < 1.0 : F32)
+      && (Torch.night(1.0, Dark.share(15.0)) > 0.9 : F32)
       && (Torch.glow(13.0) > Torch.glow(7.0) : F32) && F32.is_eq(Torch.glow(0.0), 0.0),
-      "the torches' light is whole at night, gone by day, and brighter the higher the level")
+      "the torches' light is whole at night, gone by day under the sky and not in a cave, and brighter the higher the level")

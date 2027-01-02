@@ -6,7 +6,7 @@ light the night. It is written in [Bend 2](https://github.com/bendlang/bend),
 a pure, proof-checked functional language, and each frame is one parallel
 call of it on the GPU: no OpenGL, no shader code, no engine.
 
-![An evening over the meadow](docs/shots/evening.jpg)
+![The sun setting over a frozen lake in the mountains](docs/shots/evening.jpg)
 
 ## Written by an AI, checked by a compiler
 
@@ -19,7 +19,7 @@ every decision with its measurements.
 
 What makes that safe is the other half of Bend. The rules the game
 promises are laws in [`LAWS.bend`](LAWS.bend), and `bend PROOF.bend`
-proves all 144 of them before every commit. Ten hold for every input;
+proves all 140 of them before every commit. Ten hold for every input;
 the rest are checked on the exact values the game uses. For example:
 
 - every cell of the window reads back from the one word that names it;
@@ -33,14 +33,16 @@ the rest are checked on the exact values the game uses. For example:
 
 The AI writes; the compiler proves. What the checker cannot decide, the
 float physics (a player never inside a block, a jump that lands) and the
-water's volume through the flow, is checked by windowless tests, 274 of
+water's volume through the flow, is checked by windowless tests, 290 of
 them.
 
 ## What is in it
 
-- **An endless world** from a seeded noise: hills, lakes, beaches, snow
-  and trees, and past the loaded window a far map that carries the land
-  to the fog, 120 blocks away, block for block.
+- **An endless world** from a seeded noise, 128 blocks tall: plains, forests,
+  birch groves, taigas, savannas, jungles, tundras, deserts and badlands,
+  rivers that find the sea, mountains folded into cliffs and arches, and
+  under them dark caves with coal and diamonds. Past the loaded window a far
+  map carries the land to the fog, 120 blocks away.
 - **Water that flows**: a byte of water a cell, moved down and sideways
   by a rule that keeps the volume; a bucket to carry it; swimming. It
   mirrors the sky and the world, ripples, and from under it shows Snell's
@@ -53,20 +55,22 @@ them.
 - **Light**: shadows, soft corners, a lens flare, the sun's light in the
   haze, and torches whose light spreads cell by cell, around a block and
   not through it.
-- **A game**: break and place eight kinds of block, an inventory that
+- **A game**: break and place fourteen kinds of block, an inventory that
   counts them, saves that keep your world.
 
 | | |
 |---|---|
-| ![Rain on the lake](docs/shots/rain.jpg) | ![Torches along the shore under the full moon](docs/shots/night.jpg) |
-| ![The sun setting over the lake](docs/shots/sunset.jpg) | ![Under the lake: the caustic on its bed, the surface a mirror](docs/shots/underwater.jpg) |
+| ![A lagoon in the jungle](docs/shots/jungle.jpg) | ![The badlands at sunset](docs/shots/badlands.jpg) |
+| ![Rain on a stone arch over the savanna](docs/shots/rain.jpg) | ![Out of a cave, onto a lake between cliffs](docs/shots/cave.jpg) |
+| ![Torches in the meadow at night](docs/shots/night.jpg) | ![Under a river: the surface a mirror, the sky in Snell's window](docs/shots/underwater.jpg) |
 
 ## Play
 
 `W A S D` walk · `space` jumps, and swims up in water · the mouse looks
 (or the arrows) · click breaks · right click places (or `J` / `L`) ·
 `1`–`8` or the wheel choose the block to place (grass, dirt, stone, sand,
-wood, leaves, brick, snow) · `9` the bucket: a click takes a cell of
+wood, leaves, brick, snow, and past the torch, by the wheel, sandstone,
+cactus, ice, red rock, coal, diamond) · `9` the bucket: a click takes a cell of
 water, a right click pours one · `0` the torch: in the hand it lights
 what is near, and a right click stands one on the ground · `P` saves ·
 `F` shows the frame's time · `T` full screen, and back · `Esc` quits and saves. For a demo: `H` held
@@ -120,13 +124,13 @@ read, some 6 seconds; if Play comes first the processor draws until it is done,
 at about 13.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
-turning (`make bench`, 2026-12-30):
+turning (`make bench`, 2027-01-01):
 
 | render | a frame |
 |---|---|
 | 735×398, a 14" MacBook at half the rays a side | 4 ms |
-| 960×540, a 1920×1080 window at half the rays a side | 5 ms |
-| 1470×796, a 14" MacBook at a ray every pixel | 10 ms |
+| 960×540, a 1920×1080 window at half the rays a side | 7 ms |
+| 1470×796, a 14" MacBook at a ray every pixel | 13 ms |
 
 ## How it works, briefly
 

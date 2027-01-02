@@ -111,14 +111,15 @@ make check      # every module and test type-checks; PROOF.bend closes the laws
 make test       # physics, save and load, terrain, the readout, windowless
 make test-native  # the same tests built to C, the game's path: the same lines
 make bench      # five frames at six sizes on Metal, a checksum a frame
-make limit      # eight views at scale 2 and at every pixel, docs/perf.md's numbers
-make profile    # what each look costs, at four sizes
+make limit      # nine places at scale 2 and at every pixel, docs/perf.md's numbers
+make profile    # what each look costs there
+make lands      # the places drawn on a sheet: look at it
 ```
 
-- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `675bc543a702e2622e157ac86448d669` today. A change that should not alter
+- **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `ef4d1b3b203c43754c646be89f94cccb` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
-digest. `bend test/physics.bend | md5` is `5b7042502cdd...`; same rule.
+digest. `bend test/physics.bend | md5` is `d313424a96f1...`; same rule.
 - **The frame's time.** Compare two builds by alternated runs and their
 fastest frames, swapping the order every round (the build that runs
 second reads slower on a busy machine), never by one run: the small sizes read twice as slow on a
@@ -216,7 +217,7 @@ shows a crack of sky. Step the column's index by the axis crossed.
 through U32 (the far look west and north of the window, 2026-09-25).
 - A tile's fixed squares are unrolled, as the shaders guide says
 (`Screen.t8` is four `t4`, straight-line). A long walk is never unrolled into a row of
-non-recursive defs: the emitted program explodes. The DDA's 60 steps are
+non-recursive defs: the emitted program explodes. The DDA's steps are
 one recursive def with fuel.
 - A def whose emitted C passes 8192 characters is a real call, wherever it
 is called: the grass walk's call to a cell's blades at every step cost the
@@ -265,8 +266,9 @@ plus 64, plus those remainders, plus 256 (`Walk.run_far`).
 (`Day.advance` no longer wraps a day; its word wraps after 4096); the
 wind (`Clouds.blown`) and the ripples' 8192-ms loop (`Water.phase`)
 read it; and what it says of the weather and of the wet (`Clouds.weather`,
-`Wet.left`), found on the host once a frame (`Wet.now` makes the three of a
-clock).
+`Wet.left`), found on the host once a frame (`Wet.now` makes them of a
+clock); and the share of the day that the air about the eye takes
+(`Render.breathed`).
 - `Scene.base`: the low 14 bits address the ring, and the camera keeps only
 those of the corner's word; `Looks.in_base` puts in the looks `fl` has no
 room for, bits 27..31, all taken. One is no look: the window holds partial
@@ -274,8 +276,8 @@ water (`Looks.partial`, from `World.partials`; the DDA is specialized on it,
 `~partial`), and so is bit 26, the eye holds the torch (`Torch.in_hand`, from
 the choice). Bits 14..25 are spare, and `in_base` lets none through.
 - A walk's fuel is a bound, not a cost: it ends at its answer, and only the
-SIMD groups with a ray that goes on pay (the eye's 60 steps and the far
-walk's, under 1 ms at 735x462; the last 16 of the mirror's 32, 0.25 where there
+SIMD groups with a ray that goes on pay (the eye's 260 steps, the window's
+half each way and its height, and the far walk's; the last 16 of the mirror's 32, 0.25 where there
 is water; the glance towards the
 sun steps a column, not a cell, and takes all its steps, `Walk.glance`).
 What a hit reads and computes after it is most of a frame.
@@ -286,16 +288,14 @@ dry world and a wet one (`Screen.dry`, `Screen.wet`, 46); a third slowed
 all three.
 - The HUD (`src/hud.bend`) is an image of its own over the frame's, sharp
 at any scale; no ray draws it, and the bench does not hold it. It is
-drawn again only when a word of `Hud` changes (`Hud.same`): `sel` the
-selection in bits 0..3 (eight types, the bucket 8, the torch 9, key `0`,
-no count) and four seven-bit display counts in bits 4..31, `items` the
-other four in bits 0..27 (100 means `99+`), `stat` the readout, bits 0..9
-the tenths of a millisecond and 10..17 the frames a second
-(`Hud.stat_of`; zero hides it), 18..24 the bucket's full cells
-(`Hud.with_pail`), and `flame` the torch in the hand. A new part needs its
-box in `Hud.touched`, or the tree leaves it out. `Me.bag` keeps nine full
-`Nat` counts, the bucket's units the ninth; old saves without counts load
-with an empty bag.
+drawn again only when a word of `Hud` changes (`Hud.same`): `sel` the slot
+chosen, `items` the sixteen counts shown, seven bits each, 100 for `99+`
+(`Inventory.hud`; the bucket's is its full cells), `stat` the readout, bits
+0..9 the tenths of a millisecond and 10..17 the frames a second
+(`Hud.stat_of`; zero hides it), and `flame` the torch in the hand. A new part
+needs its box in `Hud.touched`, or the tree leaves it out. A slot of the bar
+is a type: `Me.bag` keeps sixteen full `Nat` counts, the bucket's units at 8,
+none for the torch at 9.
 - The key mask in `Player` (`kmask`): 1 2 4 8 WASD, 16..128 arrows, 256 P,
 512 F, 1024 2048 J L, 4096 Esc, 8192 space, 16384 32768 G H (the day run
 back and fast, `Day.run`), 65536 T; F's and T's bits are also main.bend's
@@ -315,22 +315,35 @@ A height is a bit only within its section: `Util.bit`, `Layout.type_at`,
 What looks over a section's edge reads a word that `put_col` keeps for it
 (`told`: the air over a block, `floor_at`; the section over it, `over_at`),
 or the column's roof (`roof_at`, in the lowest section, for the rain and the
-wet); nothing may tell where a section ends (test/sections.bend). A local
+wet); nothing may tell where a section ends (test/sections.bend). Each 8 x 8
+places of the ring have a crest (`World.crest_at`), how high anything of them
+stands, and the eye's walk runs only under them (`Walk.span`): a load and an
+edit keep them, so a test that writes a block into the array by hand shows the
+eye nothing. A local
 cell as one word is `World.pk_u`, the pick's and the light's rounds'; the
 water mask's bit is set exactly when the amount is over zero (`World.pour`
 keeps both), the partial mask's exactly when it is 1..254 (`put_col` derives
-it and keeps the window's count); edits in a `Map`, a section each; terrain
-from a seeded noise; a save line has a section's fourteen words. `World.W` is the ring and a
+it and keeps the window's count); edits in a `Map`, a section each; a save line has a section's fourteen words. `World.W` is the ring and a
 `World.Meta` (Data, shared: the edits, the corner, and the rest below; `World.base` is the
 corner's word); the meta also carries the flow's
-queue of marked sections (`World.mark`; marks are on slots, so a mark on a
+queue of marked columns (`World.mark`; marks are on slots, so a mark on a
 column that left the window is spent harmlessly on the one at its slot).
+- The terrain (`src/terrain.bend`) is whole numbers and knows nothing of the
+array: a plot of 4x4 columns is asked, whole or only its tops (`plot`), and a
+column of it read (`column`), which a `section` or a `Far` is made of;
+`World.sown` is the one loop over a rectangle of them, so ask it for
+rectangles, never for a column at a time. A look is a row of its tables: the types by depth (`top_type`,
+`under_type`, `deep_type`, and `bared` after them, which a law holds to
+them), and the trees (`odds`, `tree_kind`). The start
+is moved by `east` and `south` alone. A crown reaches three columns out at the
+most: wider, and the nine plots around a column no longer hold its trees.
 - The far map (`World.far_at`): 256x256
 columns, world column (x, z) at (x mod 256, z mod 256), one word each
 (`far_ground` the ground's height; `far_run` the top of the solid run from
 the floor: the ground, the trunk's wood over it or the sea's plane over a
-bed; `far_low` and `far_high` the canopy's bottom and top, none when equal,
-`World.far_fin`; `far_cell` the highest top of the column's 4x4 cell, from a
+bed; `far_low` and `far_top` the bottom and the top of what hangs over it,
+none when equal: the canopy, or a ledge of the ground where `far_rock`;
+`far_look` the look; `Terrain.far`, `World.far_fin`; `far_cell` the highest top of the column's 4x4 cell, from a
 multiple of four, `World.load_cell`), types from `World.far_type`, from
 the noise alone: an edit does not reach it, so past the near walk the
 far walk shows the noise's ground. Its corner is the window's less 64
@@ -338,13 +351,14 @@ on each axis (`World.far_corner`); every shift of the window loads the
 far map's line of 256 that came into view, then the 64 cells it
 touches. A cell at the map's edge shares its slots with the one 256
 columns across, so its top is the higher of both: never under a
-column's, which is all the skip needs. A column's word agrees with the window's own column block
-for block in all but 14 of the start window's 16384 (test/terrain.bend).
+column's, which is all the skip needs. A column's word shows the window's own
+block on top in all but 11 of the start window's 16384, and in all but 392 in
+the worst of five (test/terrain.bend): leaves over a ledge, and ore.
 The render shades a far block through the window's look with `distant`
 set (`Render.shade_face`, `typed`, `after_sun`, `shadow_if`, the mirror's
 `glance_face`): the reads go to the far map (`Render.solid_in`,
 `far_solid`: a far cell is solid under `World.far_solid_top`, its ground
-alone where the sea is over it, and in the canopy). The sea is the run's
+alone where the sea is over it, and in what hangs). The sea is the run's
 plane over a lower ground (`World.far_sea`), so a test's map of zeros
 holds none. The far walk takes the window's wet trace and adds its own
 path under the sea to it (`Water.crossed`), and one `Render.seen` shades
@@ -382,6 +396,16 @@ is throughput-bound, not tail-bound: cutting its skimming rays' work
 gave a millisecond at most (`docs/perf.md`, 5, 17 and 22). In a wet world a
 copy of the walks (`~rain`) thins the blades over the puddles, each by
 the puddle's depth at its root (`Grass.thin`, `Wet.pool`).
+- The greens (`Meadow.green_at`): a colour a column mod 256, the climate's
+(`Terrain.green_of`), written with the far map's word; a pixel that meets
+grass or leaves, near, far, a blade or in the mirror, reads it once. The
+climate's two numbers in the meadow's word and the colour mixed in the pixel
+cost the same within the noise; a colour needs no table and no steps.
+- The crests (`World.crest_at`): a word for each 8x8 places of the ring, one
+over the highest block, water or torch of its columns (`Layout.top_at`), never
+too low, kept by every write of a column and every shift. The eye's walk runs
+on the span they leave it (`Walk.span`); a walk of its own, `walk_from`, has
+no span and is the truth to hold it against.
 - The leaves' holes (`Walk.through`): a walk that enters a leaf block
 through an open texel of its face (8x8, `Walk.hole`, the same on every
 block) goes through it. The eye's walk and the mirror see
@@ -394,12 +418,13 @@ Bool; both take the clock as `wind` (0 for still leaves), and
 column keeps whatever the window. The leaf plane
 (`World.plane`), leaves and torches, is written by `put_col`, and every
 walk of the window reads it with the solid mask. The
-light's words (`Layout.light_at`) hold the torches' levels 0..14, which the host spreads in
-rounds (`World.relight`: an edit relights the 27x27 columns it can
-reach, a shift the row that came in, the birth the window); the render
-reads the cell before a face and the eight around it only where that
-cell is lit (`Render.glow_read`), and the day fades the light out
-(`Torch.night`). The array's last words are the frame's: 32 for
+lights' words hold the torches' levels 0..14 (`Layout.light_at`) and how far
+each cell lies from the open sky, 0 to 15 (`Layout.dark_at`); one machine
+keeps both on the host (`src/dark.bend`: an edit names the word it touched, a
+shift the row that came in, the birth the window); the render
+reads the cell before a face in both, and the eight around it only where
+that cell is neither 0 nor 15 (`Render.blended`), and the day fades the
+torches out as far as the sky comes (`Render.lit_fin`). The array's last words are the frame's: 32 for
 the camera (`Camera.cam_word`), 32 that count the blocks taken, then the
 pixels, a word each of their air (`Shafts.air`), then the
 corners' shafts after 32 counts of their own, in blocks of 8x4 (`Screen.pixels`, `Screen.airs`,
@@ -411,9 +436,9 @@ queued columns' marked cells, bottom up; `Flow.advance` runs it from
 grid holds across the wrap), at most twice a frame. Its writes are
 `World.pour`; its marks `World.mark_around`. Tests build worlds with
 edits and ask them a list of questions in one pass (`test/flow.bend`'s
-`query`), since a World is linear. Solid types 0..7: grass dirt stone
-sand wood leaves brick snow. Water is type 8, outside the eight inventory
-slots; it is absent from solid collision, picking and shadow masks. The
+`query`), since a World is linear. The types are `src/block.bend`'s list, and
+all but water, 8, and the torch, 9, are solid (`World.is_block`). Water
+is absent from solid collision, picking and shadow masks. The
 torch is type 9, in neither mask: its nibble in a cell that is not solid,
 on the leaf plane; the eye's walks meet its stick (`Walk.through`, one match with the leaves' holes), and a hit on
 it sets bit 10 of the hit word; the picking is the eye's walk

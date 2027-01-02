@@ -10,9 +10,12 @@ import Base
 import ./src/camera.bend as Camera
 import ./src/walk.bend as Walk
 import ./src/util.bend as Util
+import ./src/layout.bend as Layout
 import ./src/looks.bend as Looks
+import ./src/terrain.bend as Terrain
 import ./src/world.bend as World
 import ./src/heights.bend as Heights
+import ./src/dark.bend as Dark
 import ./src/player.bend as Player
 import ./src/day.bend as Day
 import ./src/inventory.bend as Inventory
@@ -25,10 +28,10 @@ import ./src/shafts.bend as Shafts
 import ./src/rain.bend as Rain
 
 # --- a cell as one word: (lx * top + y) * 128 + lz, and back --------------
-# The pick's and the light's rounds'. The checker computes integers, not
-# floats: the law is on the integer packing, and Player.pk is that
-# packing of the floored coordinates. It holds for every cell of the
-# window, x and z under 128 and y under the top.
+# The pick's. The checker computes integers, not floats: the law is on the
+# integer packing, and Player.pk is that packing of the floored coordinates.
+# It holds for every cell of the window, x and z under 128 and y under the
+# top.
 
 law cell_reads_back:
   for +x: U32
@@ -87,71 +90,83 @@ law nib_top_of_the_word:
   {World.nib_get(World.nib_set(0, 7, 9), 7) == 9 : U32}
 
 # --- what the terrain is made of ---------------------------------------------
-# Dry ground has grass; submerged soil has dirt, low ground sand and high
-# ground snow. The packed word the loader writes reads back the same.
+# A column's look says its blocks: its top, the three under it, the eleven
+# under those, and stone. What a cave leaves on top of one is the top of
+# another, so that the far map, which keeps a look and no cave, shows it.
 
-law top_is_grass:
-  {World.tnib((Heights.sea() - 1 : U32), Heights.sea()) == 0 : U32}
+def at_depths(looks: List<&2, U32>, +k: U32, +cave: Bool) -> List<U32>:
+  match looks:
+    case []: Nil{}
+    case +look <> rest:
+      Bool.pick(U32, cave, Terrain.type_at(Terrain.bared(look, k), 0, 71), Terrain.type_at(look, k, 71)) <> at_depths(rest, k, cave)
 
-law submerged_grass_heights_are_dirt:
-  {List.map(~U32, ~U32, ~(+k => World.tnib((Heights.sea() - k - 1 : U32), (Heights.sea() - k : U32))), [1, 2, 3, 4, 5])
-    == [1, 1, 1, 1, 1] : List<U32>}
+# the sixteen looks' blocks k deep at height 71, or what they show there once
+# a cave has taken the k over them
+def at_depth(+k: U32, +cave: Bool) -> List<U32>:
+  at_depths([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], k, cave)
 
-law packed_lake_floor_is_dirt:
-  {World.nib_get(World.types_word(1, 10, 0, 0), 9) == 1 : U32}
+law a_look_says_its_blocks:
+  {(at_depth(0, False{}), at_depth(3, False{}), at_depth(14, False{})) ==
+    ([0, 0, 0, 0, 0, 0, 7, 7, 3, 13, 2, 7, 3, 10, 1, 12], [1, 1, 1, 1, 1, 1, 7, 7, 3, 13, 2, 2, 3, 10, 1, 1], [2, 2, 2, 2, 2, 2, 2, 2, 10, 13, 2, 2, 2, 10, 2, 2])
+    : List<U32> & (List<U32> & List<U32>)}
 
-law under_the_top_is_dirt:
-  {World.tnib(7, 10) == 1 : U32}
+law under_fifteen_blocks_all_is_stone:
+  {at_depth(15, False{}) == [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] : List<U32>}
 
-law deep_is_stone:
-  {World.tnib(5, 10) == 2 : U32}
+law the_badlands_lie_in_layers:
+  {List.map(~U32, ~U32, ~(+y => Terrain.type_at(9, 0, y)), [64, 65, 69, 74, 79, 96, 101]) == [10, 13, 6, 10, 13, 10, 6] : List<U32>}
 
-law low_top_is_sand:
-  {World.tnib((World.sand() - 1 : U32), World.sand()) == 3 : U32}
+law what_a_cave_bares_is_a_look_s_top:
+  {(at_depth(1, True{}), at_depth(4, True{})) == (at_depth(1, False{}), at_depth(4, False{})) : List<U32> & List<U32>}
 
-law high_top_is_snow:
-  {(World.tnib((World.snow() - 1 : U32), World.snow()), World.tnib(World.snow(), (World.snow() + 1 : U32))) == (7, 7) : U32 & U32}
+# a column of ground h high of a look, the caves `open` through the heights
+# 32 to 63 of it, under the trees ts, at the world's column (8, 8)
+def land(+h: U32, +look: U32, +open: U32, ts: List<&2, Terrain.Tree>) -> Terrain.Column:
+  Terrain.Column{Terrain.Ground{h, look, 0, Terrain.belows(h), Util.Four{0, open, 0, 0}}, Terrain.grown(ts, 8, 8, Terrain.Growth{Util.Four{0, 0, 0, 0}, Util.Four{0, 0, 0, 0}})}
 
-law packed_word_reads_back:
-  {World.nib_get(World.types_word(1, 12, 0, 0), 11) == 0 : U32}
+def sect(c: Terrain.Column, +y: U32) -> World.Col: World.section(c, 8, y, 8)
 
-law packed_word_reads_back_dirt:
-  {World.nib_get(World.types_word(0, 10, 0, 0), 7) == 1 : U32}
+# its types at the eight heights from y, a multiple of eight, on
+def nibs(n: Nat, +word: U32) -> List<U32>:
+  match n:
+    case 0n: Nil{}
+    case 1n+k: (word % 16 : U32) <> nibs(k, (word / 16 : U32))
 
-# A shoreline trunk at 12..15 is wood, its leaves are at 16 and 17.
+def types_in(c: World.Col, +y: U32) -> List<U32>:
+  World.Col{m, a, b, cc, d, water, lv} = c
+  nibs(8n, Terrain.part(Util.Four{a, b, cc, d}, (y / 8 % 4 : U32)))
 
-law trunk_is_wood:
-  {World.nib_get(World.types_word(1, 12, 61440, 196608), 14) == 4 : U32}
+def types(c: Terrain.Column, +y: U32) -> List<U32>:
+  types_in(sect(c, y), y)
 
-law leaves_over_the_trunk:
-  {World.nib_get(World.types_word(2, 12, 61440, 196608), 16) == 5 : U32}
+law a_soil_goes_on_under_a_section_s_edge:
+  {types(land(65, 0, 0, Nil{}), 56) == [2, 2, 2, 2, 2, 1, 1, 1] : List<U32>}
 
-law grass_under_the_trunk:
-  {World.nib_get(World.types_word(1, 12, 61440, 196608), 11) == 0 : U32}
+law the_sea_fills_what_the_rock_leaves_under_it:
+  {(World.masks(sect(land(60, 14, 0, Nil{}), 32)), World.masks(sect(land(60, 14, 0, Nil{}), 64))) == ((268435455, 4026531840), (0, 0)) : (U32 & U32) & (U32 & U32)}
 
-# From twelve under the sea to seven over the first snow: only dry grass can
-# root a generated tree.
-law trees_reject_submerged_ground:
-  {List.map(~U32, ~Bool, ~(k => World.tree_ground((Heights.sea() - k : U32))), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    == [False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}, False{}] : List<Bool>}
+law a_frozen_sea_wears_ice_and_its_bed_soil:
+  {(World.masks(sect(land(60, 15, 0, Nil{}), 32)), types(land(60, 15, 0, Nil{}), 56)) == ((2415919103, 1879048192), [1, 1, 1, 1, 0, 0, 0, 12]) : (U32 & U32) & List<U32>}
 
-law trees_accept_dry_grass:
-  {List.map(~U32, ~Bool, ~(k => World.tree_ground((Heights.sea() + k : U32))), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    == [True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}, True{}] : List<Bool>}
+law a_cave_holds_air:
+  {World.masks(sect(land(60, 0, 65280, Nil{}), 32)) == (268370175, 4026531840) : U32 & U32}
 
-law trees_reject_snow_heights:
-  {List.map(~U32, ~Bool, ~(k => World.tree_ground((World.snow() + k : U32))), [0, 1, 2, 3, 4, 5, 6])
-    == [False{}, False{}, False{}, False{}, False{}, False{}, False{}] : List<Bool>}
+# A pine six blocks tall on snow 91 high: its trunk and, over it, its
+# leaves, in the two sections it stands in, the last of them the snow its
+# ground wears.
+law a_tree_stands_over_a_section_s_edge:
+  {(types(land(91, 7, 0, Terrain.Tree{3, 8, 8, 91, 6} <> Nil{}), 88), types(land(91, 7, 0, Terrain.Tree{3, 8, 8, 91, 6} <> Nil{}), 96))
+    == ([7, 7, 7, 4, 4, 4, 4, 4], [4, 5, 5, 7, 0, 0, 0, 0]) : List<U32> & List<U32>}
 
 # --- the keys: one the game does not know sets no bit --------------------
 
 law unknown_key_is_no_bit:
   {Player.kmask(65) == 0 : U32}
 
-# --- the wheel: the choice goes around the ten slots ----------------------
+# --- the wheel: the choice goes around the sixteen slots ------------------
 
 law wheel_goes_around:
-  {(Player.roll(9, 1), Player.roll(0, 9)) == (0, 9) : U32 & U32}
+  {(Player.roll(15, 1), Player.roll(0, 15)) == (0, 15) : U32 & U32}
 
 # --- the readout: a word of its own --------------------------------------
 # the numbers read back; past their room they stop at 99.9 and 255; zeros
@@ -227,22 +242,21 @@ law inventory_keeps_slot_count:
   for +solid: Bool
   {List.length(&2, Nat, Inventory.edited(Inventory.edit(xs, i, put, solid))) == List.length(&2, Nat, xs) : Nat}
 
-# Seven-bit HUD counts occupy sel's spare bits and one extra word: boundary
-# and mixed-slot packings.
+# The HUD's counts are seven bits each, four a word: boundary and mixed
+# packings, the bucket's 510 units shown as its two full cells.
 def hud_sample() -> List<&2, Nat>:
-  [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n]
+  [0n, 1n, 9n, 10n, 99n, 100n, 1001n, 42n, 510n, 0n, 5n, 6n, 7n, 8n, 12n, 101n]
 
-def hud_sample_at(i: U32) -> U32:
-  Inventory.hud_count(Inventory.hud_lo(7, hud_sample()), Inventory.hud_hi(hud_sample()), i)
+def hud_sample_at(n: Nat, +i: U32) -> List<U32>:
+  match n:
+    case 0n: Nil{}
+    case 1n+k: Con{Inventory.hud_count(Inventory.hud(hud_sample()), i), hud_sample_at(k, (i + 1 : U32))}
 
 law inventory_hud_slots_read_back:
-  {[hud_sample_at(0), hud_sample_at(1), hud_sample_at(2), hud_sample_at(3), hud_sample_at(4), hud_sample_at(5), hud_sample_at(6), hud_sample_at(7)] == [0, 1, 9, 10, 99, 100, 100, 42] : List<U32>}
-
-law inventory_hud_keeps_selection:
-  {(Inventory.hud_lo(7, hud_sample()) % 8 : U32) == 7 : U32}
+  {hud_sample_at(Inventory.slots(), 0) == [0, 1, 9, 10, 99, 100, 100, 42, 2, 0, 5, 6, 7, 8, 12, 100] : List<U32>}
 
 law inventory_hud_empty_is_zero:
-  {(Inventory.hud_lo(0, Inventory.empty()), Inventory.hud_hi(Inventory.empty())) == (0, 0) : U32 & U32}
+  {Inventory.hud(Inventory.empty()) == Inventory.Shown{0, 0, 0, 0} : Inventory.Shown}
 
 law inventory_hud_99_is_exact:
   {Inventory.display(99n) == 99 : U32}
@@ -253,17 +267,7 @@ law inventory_hud_large_is_capped:
 law save_and_quit_survive_the_step:
   {Player.io_edges(65535) == 4352 : U32}
 
-# The still-water mask never turns water into a solid. These integer laws
-# cover generation and displacement.
-law water_fills_above_ground:
-  {World.flood(0, 10, 0) == 3072 : U32}
-
-law water_stops_at_sea:
-  {World.flood(0, 12, 0) == 0 : U32}
-
-law water_generation_skips_solids:
-  {World.flood(0, 10, 1024) == 2048 : U32}
-
+# A cell's water never makes it a solid, whatever is placed.
 law water_place_is_not_solid:
   {World.masks(World.edit_col(World.col6(0, 0, 0, 0, 0, 0), 31, True{}, 8)) == (0, 2147483648) : U32 & U32}
 
@@ -357,22 +361,18 @@ law a_pour_into_a_full_cell_is_nothing:
 law a_pour_into_a_solid_is_nothing:
   {Player.pail_take(True{}, 256) == 0 : U32}
 
-law the_bucket_is_the_ninth_slot:
-  {(Inventory.hud_lo(8, Inventory.empty()) % 16 : U32) == 8 : U32}
-
 law the_bucket_shows_its_full_cells:
-  {(Inventory.hud_pail(List.set(&2, Nat, Inventory.empty(), 8n, 765n)), Hud.stat_pail(Hud.with_pail(Hud.stat_of(164, 60), 99)), Hud.stat_fps(Hud.with_pail(Hud.stat_of(164, 60), 99))) == (3, 99, 60) : U32 & (U32 & U32)}
+  {(Inventory.pail(254n), Inventory.pail(765n), Inventory.pail(99999n)) == (0, 3, 100) : U32 & (U32 & U32)}
 
 # --- the far map: a word a column past the window ----------------------------
-# The window's slots wrap in the array's low 2^18 words; the far map's
+# The window's slots wrap in the array's low 2^21 words; the far map's
 # columns live above them, at their coordinates mod 256; its corner is
 # the window's less 64, so the render's read of a window column, in the
 # map's coordinates over far_cam's remainders, is the host's write of
-# that world column. A column's word is its run from the floor and the
-# canopy over it, leaves inside the run being the run's, and its top the
-# higher of the two, the cell's skip's measure; its types are the
-# window's: the ground's by depth, the trunk's wood, the sea over its
-# bed, the canopy's leaves.
+# that world column. A column's word is its run from the floor and what
+# hangs over it, leaves or a ledge of the ground, and its top the higher of
+# the two, the cell's skip's measure; its types are the window's: the
+# ground's by depth, the trunk's wood, the sea over its bed, the leaves.
 
 law the_window_wraps_under_the_far_map:
   {((World.sec_at(16383, 127, 127, 127) + 31 : U32) < World.far_at(0, 0) : U32) && ((World.sec_at(16383, 0, 127, 0) + 32 : U32) <= World.far_at(0, 0) : U32) == True{} : Bool}
@@ -385,32 +385,49 @@ law the_render_reads_what_the_host_wrote:
                 (World.far_cam(World.Meta{Map.new(&2, World.Col), 1048513, 1048514, Nil{}, 0, 0}) % 256 + 256 + 127 + 64 : U32))
      == World.far_at((1048513 + 5 : U32), (1048514 + 127 : U32)) : U32}
 
-law a_far_column_is_its_run_and_its_canopy:
-  {(World.far_fin(12, World.Masks{0, 0}), World.far_fin(14, World.Masks{15, 48}), World.far_fin(8, World.Masks{0, 0})) == (World.far_word(12, 12, 12, 12), World.far_word(14, 18, 18, 20), World.far_word(8, 12, 12, 12)) : U32 & (U32 & U32)}
+def parts(+word: U32) -> List<U32>:
+  [World.far_ground(word), World.far_run(word), World.far_low(word), World.far_top(word), World.far_look(word), Bool.pick(U32, World.far_rock(word), 1, 0)]
 
-law a_column_s_top_is_its_run_s_or_its_canopy_s:
-  {(World.far_top(World.far_word(12, 16, 16, 18)), World.far_top(World.far_word(20, 20, 20, 20)), World.far_top(World.far_word(12, 12, 14, 17))) == (18, 20, 17) : U32 & (U32 & U32)}
+law a_far_word_reads_back:
+  {(parts(World.far_word(70, 75, 80, 95, 5, 1)), parts(World.far_under(World.far_word(127, 127, 127, 127, 15, 0), 121)), World.far_cell(World.far_under(World.far_word(127, 127, 127, 127, 15, 1), 121)))
+    == ([70, 75, 80, 95, 5, 1], [127, 127, 127, 127, 15, 0], 124) : List<U32> & (List<U32> & U32)}
 
-law leaves_inside_the_run_are_the_run_s:
-  {(World.far_fin(16, World.Masks{0, 3}), World.far_fin(18, World.Masks{0, 0})) == (World.far_word(16, 16, 16, 18), World.far_word(18, 18, 18, 18)) : U32 & U32}
+law a_far_column_is_its_run_and_its_crown:
+  {(World.far_fin(Terrain.far(land(70, 0, 0, Nil{}))), World.far_fin(Terrain.far(land(70, 1, 0, Terrain.Tree{1, 8, 8, 70, 5} <> Nil{}))), World.far_fin(Terrain.far(land(70, 1, 0, Terrain.Tree{1, 8, 10, 70, 5} <> Nil{}))))
+    == (World.far_word(70, 70, 70, 70, 0, 0), World.far_word(70, 75, 75, 77, 1, 0), World.far_word(70, 70, 73, 75, 1, 0)) : U32 & (U32 & U32)}
+
+law a_far_bed_lies_under_the_sea_s_plane:
+  {(World.far_fin(Terrain.far(land(50, 14, 0, Nil{}))), World.far_fin(Terrain.far(land(50, 15, 0, Nil{})))) == (World.far_word(50, 64, 64, 64, 14, 0), World.far_word(64, 64, 64, 64, 15, 0)) : U32 & U32}
+
+# rock to 64 and a ledge from `low` to 90 over it
+def ledge(+low: U32) -> Terrain.Column:
+  Terrain.Column{Terrain.Ground{90, 1, 0, Terrain.lacking(Util.Four{4294967295, 4294967295, 67108863, 0}, Terrain.lacking(Terrain.belows(low), Terrain.belows(64))), Util.Four{0, 0, 0, 0}},
+    Terrain.Growth{Util.Four{0, 0, 0, 0}, Util.Four{0, 0, 0, 0}}}
+
+law a_far_ledge_hangs_and_a_thick_one_is_the_ground:
+  {(World.far_fin(Terrain.far(ledge(78))), World.far_fin(Terrain.far(ledge(74)))) == (World.far_word(64, 64, 78, 90, 1, 1), World.far_word(90, 90, 90, 90, 1, 0)) : U32 & U32}
 
 law a_far_ground_is_grass_dirt_and_stone:
-  {(World.far_type(World.far_word(20, 20, 20, 20), 19), World.far_type(World.far_word(20, 20, 20, 20), 16), World.far_type(World.far_word(20, 20, 20, 20), 15)) == (0, 1, 2) : U32 & (U32 & U32)}
+  {List.map(~U32, ~U32, ~(+y => World.far_type(World.far_word(70, 70, 70, 70, 0, 0), y)), [69, 66, 65]) == [0, 1, 2] : List<U32>}
 
 law a_far_trunk_is_wood_under_its_leaves:
-  {(World.far_type(World.far_word(20, 24, 24, 26), 21), World.far_type(World.far_word(20, 24, 24, 26), 25), World.far_type(World.far_word(12, 12, 14, 17), 14)) == (4, 5, 5) : U32 & (U32 & U32)}
+  {(List.map(~U32, ~U32, ~(+y => World.far_type(World.far_word(70, 75, 75, 77, 1, 0), y)), [71, 75, 76]), List.map(~U32, ~U32, ~(+y => World.far_type(World.far_word(70, 75, 75, 77, 7, 0), y)), [69, 75, 76]))
+    == ([4, 5, 5], [7, 5, 7]) : List<U32> & List<U32>}
+
+law a_far_ledge_is_the_ground_s_own:
+  {List.map(~U32, ~U32, ~(+y => World.far_type(World.far_word(64, 64, 78, 90, 1, 1), y)), [89, 87, 78, 63]) == [0, 1, 2, 0] : List<U32>}
 
 law the_far_sea_is_water_over_its_bed:
-  {(World.far_type(World.far_word(9, 12, 12, 12), 11), World.far_type(World.far_word(9, 12, 12, 12), 8)) == (8, 1) : U32 & U32}
+  {(World.far_type(World.far_word(61, 64, 64, 64, 14, 0), 63), World.far_type(World.far_word(61, 64, 64, 64, 14, 0), 60)) == (8, 1) : U32 & U32}
 
 # the far walk goes through the sea to its bed: a sea column is solid to
 # its ground, a trunk's to its wood's top, a hill's to its own
 law the_far_sea_is_not_solid:
-  {(World.far_solid_top(World.far_word(9, 12, 12, 12)), World.far_solid_top(World.far_word(20, 24, 24, 26)), World.far_solid_top(World.far_word(12, 12, 12, 12))) == (9, 24, 12) : U32 & (U32 & U32)}
+  {(World.far_solid_top(World.far_word(61, 64, 64, 64, 14, 0)), World.far_solid_top(World.far_word(72, 76, 76, 78, 1, 0)), World.far_solid_top(World.far_word(64, 64, 64, 64, 0, 0))) == (61, 76, 64) : U32 & (U32 & U32)}
 
 # the sea is its plane over a lower ground, so a map never loaded holds none
 law the_far_sea_is_a_plane_over_its_bed:
-  {(World.far_sea(World.far_word(9, 12, 12, 12)), World.far_sea(World.far_word(20, 24, 24, 26)), World.far_sea(0)) == (True{}, False{}, False{}) : Bool & (Bool & Bool)}
+  {(World.far_sea(World.far_word(61, 64, 64, 64, 14, 0)), World.far_sea(World.far_word(72, 76, 76, 78, 1, 0)), World.far_sea(0)) == (True{}, False{}, False{}) : Bool & (Bool & Bool)}
 
 # --- a solid placed in water shoves the water up ------------------------------
 # What a cell holding b takes of a is what fits, and the shove's probe says
@@ -555,7 +572,7 @@ law a_meadow_word_reads_back:
 
 # A walk's place, moved by one sum a step, against the column (x, z) that
 # the steps (sx, sz) reach: the slot of its section over y, and whether it
-# is in the window.
+# is in the window, which each of the four walks here crosses whole.
 def place_checks(n: Nat, +q: U32, +go: U32, +base: U32, +y: U32, +x: U32, +z: U32, +sx: U32, +sz: U32) -> Bool:
   match n:
     case 0n: True{}
@@ -566,11 +583,11 @@ def place_checks(n: Nat, +q: U32, +go: U32, +base: U32, +y: U32, +x: U32, +z: U3
 
 def place_check(+up: Bool, +along_x: Bool, +base: U32, +x: U32, +y: U32, +z: U32) -> Bool:
   +s = Bool.pick(U32, up, 1, (0 - 1 : U32))
-  place_checks(60n, Walk.place(True{}, up, up, base, x, y, z), Bool.pick(U32, along_x, Walk.go_x(up), Walk.go_z(up)), base, y, x, z,
+  place_checks(129n, Walk.place(True{}, up, up, base, x, y, z), Bool.pick(U32, along_x, Walk.go_x(up), Walk.go_z(up)), base, y, x, z,
     Bool.pick(U32, along_x, s, 0), Bool.pick(U32, along_x, 0, s))
 
 law a_walk_s_place_is_its_column_s_slot_to_the_window_s_side:
-  {(place_check(True{}, True{}, 16300, 97, 0, 3), place_check(False{}, True{}, 5, 40, 40, 127), place_check(True{}, False{}, 16300, 97, 95, 90), place_check(False{}, False{}, 5, 0, 127, 31))
+  {(place_check(True{}, True{}, 16300, 0, 0, 3), place_check(False{}, True{}, 5, 127, 40, 127), place_check(True{}, False{}, 16300, 97, 95, 0), place_check(False{}, False{}, 5, 0, 127, 127))
     == (True{}, True{}, True{}, True{}) : Bool & Bool & Bool & Bool}
 
 law a_leaf_mask_marks_the_solid_leaves:
@@ -593,27 +610,86 @@ law a_torch_s_break_leaves_nothing:
 law water_puts_a_torch_out:
   {World.plane(World.pour_col(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9), 1, 255)) == 0 : U32}
 
-# --- the frame's words ------------------------------------------------------
-# The frame's camera lies past the meadow's map, 32 words, its pixels past
+# The frame's camera lies past the crests, 32 words, its pixels past
 # it and the 32 that count their blocks, their air past them and a row of
 # blocks more, the corners of their tiles past as many again and 32 of their
 # own, and the array has room for all: 2^22 words at the player's 735x462,
 # 2^23 with a ray for every point of the same screen.
 law the_screen_follows_the_maps:
   {(Camera.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
-    == ((Meadow.map_at(255, 255) + 1 : U32), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
+    == ((Layout.crests() + 256 : U32), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
 
 law the_array_holds_the_screen:
   {(Screen.room(735, 462), Screen.room(1470, 924)) == (22n, 23n) : Nat & Nat}
 
-law a_torch_lights_its_cell_fourteen:
-  {(World.lit_byte(8n, 1, 0, 0), World.lit_byte(8n, 128, 0, 0)) == (14, 3758096384) : U32 & U32}
+# --- the two lights: a nibble a cell ---------------------------------------
+# The torches' level, 15 less their dark, and how dark the sky leaves a cell
+# (src/dark.bend). The rule works on eight nibbles of a word at once: that it
+# is right for every pair of nibbles is proved here, and that every cell of a
+# world is left obeying it is asked by test/dark.bend, after edits and moves.
 
-law a_word_of_torches_is_all_fourteen:
-  {World.lit_byte(8n, 255, 0, 0) == 4008636142 : U32}
+law the_lights_are_a_section_s_last_words:
+  {(Dark.word_at(~False{}, 0, 0), Dark.word_at(~True{}, 0, 5), Dark.word_at(~True{}, 0, 262143)) == (24, 524317, (Layout.far() - 1 : U32)) : U32 & U32 & U32}
+
+# eight nibbles from b up, each with a: what f makes of them as a word
+def row(~f: @+a: U32 -> @+b: U32 -> U32, n: Nat, +a: U32, +b: U32, +acc: U32) -> U32:
+  match n:
+    case 0n: acc
+    case 1n+k: row(~f, k, a, (b - 1 : U32), (acc * 16 + f(a, b) : U32))
+
+# all the pairs, eight a word: the word a holds a, the word b the nibbles
+# 0 to 7, and then 8 to 15
+def all(~rule: @+a: U32 -> @+b: U32 -> @+top: U32 -> Bool, n: Nat, +i: U32) -> Bool:
+  match n:
+    case 0n: True{}
+    case 1n+k:
+      +half = (i % 2 : U32)
+      rule((i / 2 : U32), (1985229328 + half * 2290649224 : U32), (half * 8 + 7 : U32)) && all(~rule, k, (i + 1 : U32))
+
+def least(+a: U32, +b: U32) -> U32: U32.min(a, b)
+
+def least_rule(+a: U32, +b: U32, +top: U32) -> Bool:
+  U32.is_eq(Dark.least((a * 286331153 : U32), b), row(~least, 8n, a, top, 0))
+
+law the_least_of_two_words_is_each_nibble_s:
+  {all(~least_rule, 32n, 0) == True{} : Bool}
+
+# air at b beside a cell at a: lit by it, or dimmed where b could not lean
+# on it
+def lit(+a: U32, +b: U32) -> U32: U32.min((a + 1 : U32), b)
+
+def dimmed(+a: U32, +b: U32) -> U32: Bool.pick(U32, (U32.min((a + 1 : U32), 15) <= b : U32), b, 15)
+
+def air_rule(+a: U32, +b: U32, +top: U32) -> Bool:
+  U32.is_eq(Dark.settled(~True{}, False{}, 0, 0, b, (a * 286331153 : U32)), row(~lit, 8n, a, top, 0))
+    && U32.is_eq(Dark.settled(~True{}, True{}, 0, 0, b, (a * 286331153 : U32)), row(~dimmed, 8n, a, top, 0))
+
+law a_cell_is_one_darker_than_its_least_neighbour:
+  {all(~air_rule, 32n, 0) == True{} : Bool}
+
+# a block holds 15 and a cell under the open sky 0, whatever is beside them
+def fixed_rule(+a: U32, +b: U32, +top: U32) -> Bool:
+  U32.is_eq(Dark.settled(~True{}, False{}, 4042322160, 252645135, b, (a * 286331153 : U32)), 4042322160)
+
+law a_block_is_dark_and_the_open_sky_is_not:
+  {all(~fixed_rule, 32n, 0) == True{} : Bool}
+
+# the sky comes down to the highest block, and to the ground where there is none
+law the_sky_stops_at_the_highest_block:
+  {(Dark.over(0), (Dark.over(1), (Dark.over(5242881), Dark.over(2147483648)))) == (4294967295, (4294967294, (4286578688, 0))) : U32 & (U32 & (U32 & U32))}
+
+# two torches' cells hold a level of 14 among six of none, and the air beside
+# a word of torches 13
+law a_torch_lights_its_cell_fourteen:
+  {(Dark.told(~False{}, Dark.settled(~False{}, False{}, 0, 255, 4294967295, 4294967295)), Dark.told(~False{}, Dark.settled(~False{}, False{}, 0, 0, 4294967295, 286331153)))
+    == (238, 3722304989) : U32 & U32}
 
 law no_torch_no_light:
-  {World.lit_byte(8n, 0, 0, 0) == 0 : U32}
+  {Dark.told(~False{}, 4294967295) == 0 : U32}
+
+# a word is its neighbour's neighbour
+law a_step_and_back_is_none:
+  {((Dark.step(0) + Dark.step(1) : U32), ((Dark.step(2) + Dark.step(3) : U32), (Dark.step(4) + Dark.step(5) : U32))) == (0, (0, 0)) : U32 & (U32 & U32)}
 
 # --- the shafts: a pixel among its tile's corners --------------------------
 # Four corners alike are the pixel's own profile wherever it stands among

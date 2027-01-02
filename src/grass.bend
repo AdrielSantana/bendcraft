@@ -487,32 +487,24 @@ def march(rain: Bool, w: Array<U32>, +base: U32, +fm: U32, +ck: U32, +wet: F32, 
     case True{}:
       march_in(~True{}, w, base, fm, ck, wet, ln, t0, t1)
 
-# how dry the meadow is at (x, z) of the window
-def dryness(+fm: U32, +x: F32, +z: F32) -> F32:
-  Clouds.lattice(Clouds.wrap((x + Clouds.corner_x(fm) : F32)), Clouds.wrap((z + Clouds.corner_z(fm) : F32)), 0.0625, 16, 947)
-
-# the blades' green, between two, towards straw where it is dry
-def green(+dry: F32) -> U32:
-  Util.mix(Util.mix(Util.rgb(86, 160, 50), Util.rgb(118, 194, 60), dry), Util.rgb(170, 160, 86), (dry * dry * 0.5 : F32))
-
-# The meadow seen from afar, a grass top's colour at (x, z) of the window
-# t from the eye where no blade is met: the blades' green, and a little
+# The meadow seen from afar, a grass top's colour at (x, z) of the window,
+# where its green is green, t from the eye where no blade is met: the blades' green, and a little
 # of their tips, between the shade at their feet and their light as they
 # cover the floor, more where the meadow grows wild, mottled a quarter of
 # a block across, and evenly by 33 blocks.
-def afar(+fm: U32, +x: F32, +z: F32, +t: F32) -> U32:
+def afar(+green: U32, +fm: U32, +x: F32, +z: F32, +t: F32) -> U32:
   +xw = Clouds.wrap((x + Clouds.corner_x(fm) : F32))
   +zw = Clouds.wrap((z + Clouds.corner_z(fm) : F32))
-  Util.dim(Util.mix(green(dryness(fm, x, z)), Util.rgb(168, 206, 92), 0.15),
+  Util.dim(Util.mix(green, Util.rgb(168, 206, 92), 0.15),
     (0.3 + 0.4 * F32.clamp((0.35 + 0.3 * Meadow.wild(xw, zw) + (Clouds.lattice(xw, zw, 4.0, 1024, 977) - 0.5) * 0.4 * F32.clamp((1.0 - t * 0.03 : F32), 0.0, 1.0) : F32), 0.0, 1.0) : F32))
 
-# The grass's colour: its green by how dry, yellower up the blades, darker down in the grass; in
+# The grass's colour: its green by the climate, yellower up the blades, darker down in the grass; in
 # the light of the body l, the sun or the moon, where the ray met it (sun: 0.6 in the shade),
 # as bright as tone, its colour tint, more of it on the side the ray sees when the body is behind it, and through the
 # blades against it; darker when wet, the flowers' heads among them;
 # fogged as the ray (v, f) and over what it met behind them (c), whose
 # floor under the grass is the shade at the blades' feet.
-def over(+c: U32, +v: U32, +f: F32, +sun: F32, +tint: Sky.Tint, +tone: F32, +wet: F32, +dry: F32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32,
+def over(+c: U32, +v: U32, +f: F32, +sun: F32, +tint: Sky.Tint, +tone: F32, +wet: F32, +base: U32, +dx: F32, +dy: F32, +dz: F32, +lx: F32, +ly: F32, +lz: F32,
          lw: Meadow) -> U32:
   Meadow{+tr, +n, +lit, +s, +head, +heart, +t, +hue, +low} = lw
   +m = (1.0 / F32.max(n, 0.0001) : F32)
@@ -520,7 +512,6 @@ def over(+c: U32, +v: U32, +f: F32, +sun: F32, +tint: Sky.Tint, +tone: F32, +wet
   +dl = (dx * lx + dy * ly + dz * lz : F32)
   +toward = F32.clamp(dl, 0.0, 1.0)
   +glow = (toward * toward * toward * toward * F32.clamp((ly * 5.0 : F32), 0.0, 1.0) * F32.clamp(((sun - 0.6) * 2.5 : F32), 0.0, 1.0) : F32)
-  +base = green(dry)
   +blades = Util.dim(Util.mix(Util.dim(Util.mix(base, Util.rgb(168, 206, 92), (0.25 * tip * tip : F32)), (tone * (0.6 + (sun - 0.6) * (0.85 - 0.25 * dl)) * lit * m : F32)),
     Util.dim(Util.rgb(200, 220, 100), tone), (0.5 * glow * tip : F32)), (1.0 - 0.3 * wet : F32))
   Util.mix(Util.mix(c, Util.mix(Sky.tinted(Util.dim(base, (0.3 * tone * (0.6 + (sun - 0.6) * 0.85) * (1.0 - 0.3 * wet) : F32)), tint), v, f), low),

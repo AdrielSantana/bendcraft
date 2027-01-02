@@ -3,6 +3,6 @@ build/
 *.gpu
 site/*.wasm
 site/*.wasm.js
-bendcraft.save
+*.save
 .DS_Store
 __pycache__/

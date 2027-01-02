@@ -34,7 +34,7 @@ check:
 	done
 	$(BEND) PROOF.bend
 
-TESTS = physics save day inventory water flow ripples mirror terrain readout far meadow leaves torch light screen sections
+TESTS = physics save day inventory water flow ripples mirror terrain readout far meadow leaves torch light dark cave screen sections
 
 # the game without a window: events through feed and step
 test:
@@ -61,63 +61,29 @@ bench: test/bench.bend src/*.bend
 	$(BEND) test/bench.bend -o build/bench
 	./build/bench
 
-# the profile: a view rendered with each look off in turn, the rays alone,
-# and the rays' hits and steps, per size; what costs what
-profile: test/profile.bend src/*.bend
+# the world's places (test/tour.py), drawn to build/SHEET/sheet.png or timed:
+# any sheet by its name, and what each look costs, off in turn
+build/tour: test/tour.bend test/profile.bend src/*.bend
 	@mkdir -p build
-	$(BEND) test/profile.bend -o build/profile
-	./build/profile
+	$(BEND) test/tour.bend -o build/tour
 
-# eight views, the camera turning and the last image given back, as the game
-# gives it, in microseconds a frame: what docs/perf.md's numbers are the mean of
-limit: test/limit.bend src/*.bend
-	@mkdir -p build
-	$(BEND) test/limit.bend -o build/limit
-	./build/limit +RTS --gpu 2GB -RTS time 735 462 6 16
-	./build/limit +RTS --gpu 2GB -RTS time 1470 924 3 6
+SHEETS = sky clouds water lands caves
+$(SHEETS): build/tour
+	$(PYTHON) test/tour.py $@
 
-# Inspect dawn, morning, noon, dusk, night and the default frame (Pillow).
-sky: test/sky.bend src/*.bend
-	@mkdir -p build
-	$(BEND) test/sky.bend -o build/sky
-	./build/sky
-	$(PYTHON) test/sky.py
+limit: build/tour
+	$(PYTHON) test/tour.py time
+	$(PYTHON) test/tour.py time 1470 924
 
-# the clouds by day, at sunset, overhead and at night, and the ground under
-# their shadows, each look off beside it (Pillow)
-clouds: test/clouds_view.bend test/sky.bend src/*.bend
-	@mkdir -p build
-	$(BEND) test/clouds_view.bend -o build/clouds-view
-	./build/clouds-view
-	$(PYTHON) test/clouds.py
+profile: build/tour
+	$(PYTHON) test/tour.py profile
+	$(PYTHON) test/tour.py profile 1470 924
 
-# the water's mirror on and off, four views, as a sheet of PNGs (Pillow)
-mirror: test/mirror_view.bend test/profile.bend test/sky.bend src/*.bend
+# the host's: the world's birth, a step of the window, an edit
+host: test/host.bend src/*.bend
 	@mkdir -p build
-	$(BEND) test/mirror_view.bend -o build/mirror-view
-	./build/mirror-view
-	$(PYTHON) test/mirror.py
-
-# Inspect the lake, surface flags, submerged views and reflected sky (Pillow).
-water: test/water_view.bend test/profile.bend test/sky.bend src/*.bend
-	@mkdir -p build
-	$(BEND) test/water_view.bend -o build/water-view
-	./build/water-view
-	$(PYTHON) test/water.py
-
-# the flow: the lake breached into a pit, filling and settled, and a
-# partial cell from the side (Pillow)
-flow: test/flow_view.bend test/sky.bend src/*.bend
-	@mkdir -p build
-	$(BEND) test/flow_view.bend -o build/flow-view
-	./build/flow-view
-	$(PYTHON) test/flow.py
-
-# the flow's cost on the host: a lake draining through shafts, ms a tick
-flow-bench: test/flow_bench.bend src/*.bend
-	@mkdir -p build
-	$(BEND) test/flow_bench.bend -o build/flow_bench
-	./build/flow_bench
+	$(BEND) test/host.bend -o build/host
+	./build/host +RTS --gpu off --threads 1 -RTS
 
 # the page, site/: the game as WebAssembly, a worker a core (Emscripten), its
 # frame in WGSL for the browser's GPU, under a page of its own. Straight-line
@@ -137,4 +103,4 @@ page-test:
 	@mkdir -p build
 	node test/page.mjs site build/page-
 
-.PHONY: mirror run full check test test-native bench limit profile sky clouds water page publish page-test
+.PHONY: host run full check test test-native bench limit profile page publish page-test $(SHEETS)
