@@ -320,10 +320,10 @@ queue of marked slots (`World.mark`; marks are on slots, so a mark on a
 column that left the window is spent harmlessly on the one at its slot).
 - The far map (`World.far_at`): 256x256
 columns, world column (x, z) at (x mod 256, z mod 256), one word each
-(bits 0..4 the ground's height, 5..9 the top of the solid run from the
-floor: the ground, the trunk's wood over it or the sea's plane over a
-bed; 10..14 and 15..19 the canopy's bottom and top, none when equal,
-`World.far_fin`; 20..24 the highest top of the column's 4x4 cell, from a
+(`far_ground` the ground's height; `far_run` the top of the solid run from
+the floor: the ground, the trunk's wood over it or the sea's plane over a
+bed; `far_low` and `far_high` the canopy's bottom and top, none when equal,
+`World.far_fin`; `far_cell` the highest top of the column's 4x4 cell, from a
 multiple of four, `World.load_cell`), types from `World.far_type`, from
 the noise alone: an edit does not reach it, so past the near walk the
 far walk shows the noise's ground. Its corner is the window's less 64

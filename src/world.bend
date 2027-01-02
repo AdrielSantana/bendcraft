@@ -548,12 +548,12 @@ def load(w: World, +x: U32, +z: U32) -> World:
 # ---------- the far map: the terrain beyond the window, a word a column ----------
 # Past the window a ray goes on over a map of 256 x 256 columns around
 # it, at the array's word 2^18 and on (Walk.run_far): a column's shape,
-# as Distant Horizons keeps its nearest level, not its blocks. A word:
-# bits 0..4 the ground's height h, the types under it as tnib gives them;
-# bits 5..9 the top of the solid run from the floor, h, or the trunk's
-# wood over it, or the sea's plane over a bed under it; bits 10..14 and
-# 15..19 the bottom and the top of the leaves over that run, none when
-# equal; bits 20..24 the highest top of the column's cell, the 4 x 4
+# as Distant Horizons keeps its nearest level, not its blocks. A word
+# holds five heights: far_ground, the types under it as tnib gives them;
+# far_run, the top of the solid run from the floor, the ground's, or the
+# trunk's wood over it, or the sea's plane over a bed under it; far_low and
+# far_high, the bottom and the top of the leaves over that run, none when
+# equal; far_cell, the highest top of the column's cell, the 4 x 4
 # columns from a multiple of four, so a ray over it skips the cell. World
 # column (x, z) sits at 2^18 + (x mod 256) * 256 + z mod 256: the map's
 # corner is the window's less 64 on each axis, and the render finds a
@@ -568,30 +568,39 @@ def far_at(+x: U32, +z: U32) -> U32:
 def far_word(+h: U32, +run: U32, +lb: U32, +lt: U32) -> U32:
   (h + 32 * run + 1024 * lb + 32768 * lt : U32)
 
-# a height of a far column's word, from its bit k on
-def field(+word: U32, +k: Nat) -> U32:
+def far_height(+word: U32, +k: Nat) -> U32:
   (U32.shrn(word, k) .&. 31 : U32)
+
+def far_ground(+word: U32) -> U32: far_height(word, 0n)
+def far_run(+word: U32) -> U32: far_height(word, 5n)
+def far_low(+word: U32) -> U32: far_height(word, 10n)
+def far_high(+word: U32) -> U32: far_height(word, 15n)
+def far_cell(+word: U32) -> U32: far_height(word, 20n)
+
+# a column's word without its cell's top, and with it
+def far_own(+word: U32) -> U32: (word % 1048576 : U32)
+def far_under(+word: U32, +top: U32) -> U32: (far_own(word) + 1048576 * top : U32)
 
 # the highest solid top of a column: its run's or its canopy's
 def far_top(+word: U32) -> U32:
-  U32.max(field(word, 5n), field(word, 15n))
+  U32.max(far_run(word), far_high(word))
 
 # a far column the sea is over: its run is the sea's plane over its
 # ground, so a map of zeros, never loaded, holds no sea
 def far_sea(+word: U32) -> Bool:
-  +h = (word .&. 31 : U32)
-  (h < Heights.sea() : U32) && (h < field(word, 5n) : U32)
+  +h = far_ground(word)
+  (h < Heights.sea() : U32) && (h < far_run(word) : U32)
 
 # the top of a far column's solid run: its ground under the sea, whose
 # water is not solid, its run elsewhere
 def far_solid_top(+word: U32) -> U32:
-  Bool.pick(U32, far_sea(word), (word .&. 31 : U32), field(word, 5n))
+  Bool.pick(U32, far_sea(word), far_ground(word), far_run(word))
 
 # the type at height y of a far column: leaves in the canopy, the sea or
 # the trunk above the ground, the ground's own under it
 def far_type(+word: U32, +y: U32) -> U32:
-  +h = (word .&. 31 : U32)
-  Bool.pick(U32, (y >= field(word, 10n) : U32) && (y < field(word, 15n) : U32), 5,
+  +h = far_ground(word)
+  Bool.pick(U32, (y >= far_low(word) : U32) && (y < far_high(word) : U32), 5,
     Bool.pick(U32, (y >= h : U32), Bool.pick(U32, far_sea(word), 8, 4), tnib(y, h)))
 
 # the type at height y of a block whose types' word is word: a far column's
@@ -616,7 +625,7 @@ def load_far(ring: Array<U32>, +x: U32, +z: U32) -> Array<U32>:
   Array.set(U32, ring, far_at(x, z), far_col(x, z))
 
 # a cell: the highest top of its sixteen columns, from (x, z) a multiple
-# of four, then that top into each column's bits 20..24. A cell at the
+# of four, then that top into each column's word. A cell at the
 # map's edge shares its slots with the one 256 columns across, whose
 # columns fill the ones it lacks: its top is the highest of both, never
 # under a column's
@@ -631,7 +640,7 @@ def cell_top(n: Nat, +x: U32, +z: U32, +i: U32, +best: U32, r: Array<U32> & U32)
 
 def cell_set(+slot: U32, +top: U32, r: Array<U32> & U32) -> Array<U32>:
   (w, +word) = r
-  Array.set(U32, w, slot, (word % 1048576 + 1048576 * top : U32))
+  Array.set(U32, w, slot, far_under(word, top))
 
 def cell_put(n: Nat, ring: Array<U32>, +x: U32, +z: U32, +i: U32, +top: U32) -> Array<U32>:
   match n:

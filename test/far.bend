@@ -58,7 +58,7 @@ def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
 def met_wet(r: Array<U32> & Walk.Met, +hit: U32, +word: U32, t: F32, +entry: F32, +depth: F32) -> Bool:
   (w, fr) = r
   Walk.Met{distant, at_word, h, at, tr} = fr
-  U32.is_eq(h, hit) && ((hit < 1 : U32) || (U32.is_eq((at_word % 1048576 : U32), word) && Lib.near(at, t, 0.001))) && crossed(tr, entry, depth)
+  U32.is_eq(h, hit) && ((hit < 1 : U32) || (U32.is_eq(World.far_own(at_word), word) && Lib.near(at, t, 0.001))) && crossed(tr, entry, depth)
 
 def met(r: Array<U32> & Walk.Met, +hit: U32, +word: U32, t: F32) -> Bool:
   met_wet(r, hit, word, t, 0.0, 0.0)

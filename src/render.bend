@@ -86,7 +86,7 @@ def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<
 # its canopy.
 def far_solid(+y: F32, +word: U32) -> Bool:
   (y < U32.to_f32(World.far_solid_top(word)) : F32)
-    || ((y >= U32.to_f32(World.field(word, 10n)) : F32) && (y < U32.to_f32(World.field(word, 15n)) : F32))
+    || ((y >= U32.to_f32(World.far_low(word)) : F32) && (y < U32.to_f32(World.far_high(word)) : F32))
 
 def solid_word(+far: Bool, +y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +word) = r

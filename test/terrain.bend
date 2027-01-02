@@ -101,13 +101,13 @@ def cell_of(n: Nat, +x: U32, +z: U32, +i: U32, +best: U32) -> U32:
 # the map's word for (x, z) is the column's, with its cell's top
 def far_is(w: World.World, +x: U32, +z: U32) -> Bool:
   +word = far_of(w, x, z)
-  U32.is_eq((word % 1048576 : U32), World.far_col(x, z)) && U32.is_eq((word / 1048576 : U32), cell_of(16n, x, z, 0, 0))
+  U32.is_eq(World.far_own(word), World.far_col(x, z)) && U32.is_eq(World.far_cell(word), cell_of(16n, x, z, 0, 0))
 
 # at the map's edge a cell's slots also hold columns from across the
 # map: the column is exact, and its cell's top covers it
 def far_covers(w: World.World, +x: U32, +z: U32) -> Bool:
   +word = far_of(w, x, z)
-  U32.is_eq((word % 1048576 : U32), World.far_col(x, z)) && ((word / 1048576 : U32) >= World.far_top(World.far_col(x, z)) : U32)
+  U32.is_eq(World.far_own(word), World.far_col(x, z)) && (World.far_cell(word) >= World.far_top(World.far_col(x, z)) : U32)
 
 # the far word against the window's own column, block by block: the
 # window's block is 32 for air, 8 for water, its type else; the far
@@ -120,7 +120,7 @@ def agree_col(n: Nat, +y: U32, +m: U32, +a: U32, +b: U32, +cc: U32, +d: U32, +wa
       +bit = U32.shln(1, U32.to_nat(y))
       +tw = Bool.pick(U32, (y < 16 : U32), Bool.pick(U32, (y < 8 : U32), a, b), Bool.pick(U32, (y < 24 : U32), cc, d))
       +near = Bool.pick(U32, Util.on(water, bit), 8, Bool.pick(U32, Util.on(m, bit), World.nib_get(tw, y), 32))
-      +solid = (y < far / 32 % 32 : U32) || ((y >= far / 1024 % 32 : U32) && (y < far / 32768 % 32 : U32))
+      +solid = (y < World.far_run(far) : U32) || ((y >= World.far_low(far) : U32) && (y < World.far_high(far) : U32))
       agree_col(k, (y + 1 : U32), m, a, b, cc, d, water, far, ok && U32.is_eq(near, Bool.pick(U32, solid, World.far_type(far, y), 32)))
 
 def agree(+far: U32, c: World.Col) -> U32:
