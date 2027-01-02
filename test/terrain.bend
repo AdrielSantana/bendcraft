@@ -56,7 +56,7 @@ def scan(n: Nat, +i: U32, ok: Bool) -> Bool:
       +x = (1048512 + i / 128 : U32)
       +z = (1048512 + i % 128 : U32)
       +h = World.terrain(x, z)
-      +c = World.column(x, z)
+      +c = World.section(0, x, z)
       scan(k, (i + 1 : U32), ok && dry_roots(h, c) && lake_floor(h, c))
 
 def no_tree(m: World.Masks) -> Bool:
@@ -77,11 +77,11 @@ def old_tree(r: Array<U32> & World.Col) -> Bool:
 # would reject their submerged tree. Loading must not erase old builds.
 def saved_tree(w: World.World) -> Bool:
   World.W{ring, meta} = w
-  old_tree(World.get_col(ring, World.col_at(0, 1048543, 1048592)))
+  old_tree(World.get_col(ring, World.sec_at(0, 1048543, 0, 1048592)))
 
 # the far map: the start's columns and the line a move brings into view
 def start() -> World.World:
-  World.load_world(World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512)
+  World.load_world(World.bare(Layout.depth(), 1048512, 1048512), 1048512, 1048512)
 
 def far_read(r: Array<U32> & U32) -> U32:
   (ring, word) = r
@@ -121,7 +121,7 @@ def agree_col(n: Nat, +y: U32, +m: U32, +a: U32, +b: U32, +cc: U32, +d: U32, +wa
       +bit = U32.shln(1, U32.to_nat(y))
       +tw = Bool.pick(U32, (y < 16 : U32), Bool.pick(U32, (y < 8 : U32), a, b), Bool.pick(U32, (y < 24 : U32), cc, d))
       +near = Bool.pick(U32, Util.on(water, bit), 8, Bool.pick(U32, Util.on(m, bit), World.nib_get(tw, y), 32))
-      +solid = (y < World.far_run(far) : U32) || ((y >= World.far_low(far) : U32) && (y < World.far_high(far) : U32))
+      +solid = (y < World.far_run(far) : U32) || ((y >= World.far_low(far) : U32) && (y < World.far_top(far) : U32))
       agree_col(k, (y + 1 : U32), m, a, b, cc, d, water, far, ok && U32.is_eq(near, Bool.pick(U32, solid, World.far_type(far, y), 32)))
 
 def agree(+far: U32, c: World.Col) -> U32:
@@ -136,7 +136,7 @@ def disagree(n: Nat, +x: U32, +z: U32, +i: U32, +acc: U32) -> U32:
     case 1n+k:
       +cx = (x + i / 128 : U32)
       +cz = (z + i % 128 : U32)
-      disagree(k, x, z, (i + 1 : U32), (acc + agree(World.far_col(cx, cz), World.column(cx, cz)) : U32))
+      disagree(k, x, z, (i + 1 : U32), (acc + agree(World.far_col(cx, cz), World.section(0, cx, cz)) : U32))
 
 # the far look against the window's: rays from the start's eye, each
 # shaded by the window's walk and look, then by the far walk's from the
@@ -196,10 +196,10 @@ def main() -> IO(Unit):
     IO.print("trees in the start window: " ++ U32.show(trees(128n, 1048512, 1048512, 0)))
     Lib.expect(scan(16384n, 0, True{}), "generated start window has no submerged trees or grass, and fills gaps with water")
     Lib.expect(World.tree_at(1048543, 1048592) && U32.is_eq(World.terrain(1048543, 1048592), 8)
-      && no_tree(World.tree_here(1048543, 1048592, 0, False{}, World.Masks{0, 0}))
-      && no_tree(World.tree_here(1048543, 1048592, 1, False{}, World.Masks{0, 0}))
-      && no_tree(World.tree_here(1048543, 1048592, 2, False{}, World.Masks{0, 0})), "submerged tree contributes neither trunk nor canopy in neighbouring columns")
-    Lib.expect(U32.is_eq(World.terrain(1048512, 1048515), 12) && shore_tree(World.column(1048512, 1048515)), "tree at the dry shoreline keeps its trunk and leaves")
+      && no_tree(World.tree_here(0, 1048543, 1048592, 0, False{}, World.Masks{0, 0}))
+      && no_tree(World.tree_here(0, 1048543, 1048592, 1, False{}, World.Masks{0, 0}))
+      && no_tree(World.tree_here(0, 1048543, 1048592, 2, False{}, World.Masks{0, 0})), "submerged tree contributes neither trunk nor canopy in neighbouring columns")
+    Lib.expect(U32.is_eq(World.terrain(1048512, 1048515), 12) && shore_tree(World.section(0, 1048512, 1048515)), "tree at the dry shoreline keeps its trunk and leaves")
     Lib.expect(far_is(start(), 1048448, 1048448) && far_is(start(), 1048703, 1048703) && far_is(start(), 1048576, 1048576),
       "the far map holds the start's columns, 64 around the window on each side, each with its cell's highest top")
     Lib.expect(far_covers(World.follow(1n, True{}, True{}, start()), 1048704, 1048500)
@@ -216,6 +216,6 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(parted_in(start()), 0),
       "the far look is the window's: 192 rays from the start's eye are the same colour within 4 a channel over the far map, a lake's bed under its water too")
     Lib.expect(saved_tree(World.load(World.W{[0 : U32^Layout.depth()],
-      World.Meta{Map.set(&2, World.Col, Map.new(&2, World.Col), "1048543,1048592", World.col6(511, 0, 4, 0, 0, 3584)),
+      World.Meta{Map.set(&2, World.Col, Map.new(&2, World.Col), "1048543,1048592,0", World.col6(511, 0, 4, 0, 0, 3584)),
       1048512, 1048512, Nil{}, 0, 0}}, 1048543, 1048592)), "saved submerged wood survives generation changes")
     IO.pure(Unit, Unit{})

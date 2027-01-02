@@ -16,7 +16,7 @@ import ../src/util.bend as Util
 import ../src/sky.bend as Sky
 
 def empty() -> World.World:
-  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.bare(Layout.depth(), 0, 0)
 
 def ray_ok(+axis: U32, top: Bool, +entry: F32, +depth: F32, +distance: F32, r: Array<U32> & Walk.Ray) -> Bool:
   (w, hit) = r
@@ -90,7 +90,7 @@ def same_levels(a: World.Levels, b: World.Levels) -> Bool:
 
 def saved_col(g: Player.Game) -> World.Col:
   Player.G{World.W{ring, meta}, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  col(World.get_col(ring, World.col_at(0, 64, 64)))
+  col(World.get_col(ring, World.sec_at(0, 64, 0, 64)))
 
 def restored(r: Player.Game & String) -> World.Col:
   (g, text) = r
@@ -102,7 +102,7 @@ def fixture(w: World.World) -> Player.Game:
 def placed(r: World.World & List<&2, Nat>) -> Bool:
   (w, bag) = r
   World.W{ring, meta} = w
-  (Nat.is_eq(Inventory.count(bag, 6n), 0n)) && same_masks(col(World.get_col(ring, World.col_at(0, 64, 64))), 1024, 2048)
+  (Nat.is_eq(Inventory.count(bag, 6n), 0n)) && same_masks(col(World.get_col(ring, World.sec_at(0, 64, 0, 64))), 1024, 2048)
 
 def picked(r: World.World & (U32 & U32)) -> Bool:
   (w, pair) = r
@@ -189,7 +189,7 @@ def emerged_ray_w(+fl: U32, +sun_y: F32, w: World.World) -> U32:
 def emerged_wall(fl: U32, sun_y: F32, wall: U32, w: World.World) -> U32:
   World.W{ring, +meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
-  emerged_ray_w(fl, sun_y, World.put_fin(meta, World.put_col(ring, World.col_at(0, wall, 64),
+  emerged_ray_w(fl, sun_y, World.put_fin(meta, World.put_col(ring, World.sec_at(0, wall, 0, 64),
     World.col6(4294967295, 572662306, 572662306, 572662306, 572662306, 0), np)))
 
 def emerged_ray(fl: U32, sun_y: F32, wall: U32) -> U32:
@@ -312,7 +312,7 @@ def main() -> IO(Unit):
       && U32.is_eq(Water.fog(False{}, 123, 456, 456, 0.0, 80.0), 123), "wet fog bounds and disable")
     Lib.expect(picked(Player.aim(World.edit(World.edit(empty(), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8),
       Util.Line{64.5, 12.5, 64.5, 0.0, (0.0 - 1.0 : F32), 0.0})), "picking traverses water and finds the bottom")
-    Lib.expect(Bool.not(shadow(Walk.shadow_fin(False{}, 0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, Walk.run_glance(23.0, ring_of(World.put_col([0 : U32^Layout.depth()], World.col_at(0, 64, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
+    Lib.expect(Bool.not(shadow(Walk.shadow_fin(False{}, 0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, Walk.run_glance(23.0, ring_of(World.put_col([0 : U32^Layout.depth()], World.sec_at(0, 64, 0, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
       0, Util.Line{64.5, 8.5, 64.5, 0.0, 1.0, 0.0}, 0, 0)))), "water casts no solid shadow")
     Lib.expect(U32.is_eq(material(World.voxel(World.shift_x(False{}, World.shift_x(True{}, World.edit(empty(), 0, 64, 10, True{}, 8))), 0, 10, 64)), 8), "ring reload keeps edited water")
     Lib.expect(Bool.not(solid(World.wsolid(World.edit(empty(), 64, 64, 10, True{}, 8), 64.0, 10.0, 64.0))), "water is not a collision")
@@ -321,6 +321,6 @@ def main() -> IO(Unit):
       (World.edit(empty(), 64, 64, 10, True{}, 8), [0n, 0n, 0n, 0n, 0n, 0n, 1n, 0n, 0n]))), "placing spends one brick and shoves the water up onto it")
     Lib.expect(same_masks(restored(Save.text(fixture(World.edit(empty(), 64, 64, 10, True{}, 8)))), 0, 1024), "save restores the water mask")
     Lib.expect(same_masks(restored(Save.text(fixture(World.edit(World.edit(empty(), 64, 64, 10, True{}, 8), 64, 64, 10, True{}, 6)))), 1024, 2048), "save preserves displacement, the water above the brick")
-    Lib.expect(same_masks(col(World.get_col(ring_of(World.put_col([0 : U32^Layout.depth()], World.col_at(0, 64, 64), World.col6(256, 1, 2, 3, 4, 3584), 0)), World.col_at(0, 64, 64))), 256, 3584), "column storage keeps both masks")
+    Lib.expect(same_masks(col(World.get_col(ring_of(World.put_col([0 : U32^Layout.depth()], World.sec_at(0, 64, 0, 64), World.col6(256, 1, 2, 3, 4, 3584), 0)), World.sec_at(0, 64, 0, 64))), 256, 3584), "column storage keeps both masks")
     Lib.expect(same_levels(World.levels(restored(Save.text(fixture(World.pour(surface_pool(), 64, 10, 64, 5))))), World.Levels{0, 0, 327680, 0, 0, 0, 0, 0}),
       "a poured amount survives a save and a load")

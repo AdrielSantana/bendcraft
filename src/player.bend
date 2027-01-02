@@ -123,7 +123,7 @@ def feed(evs: List<Event>, g: Game) -> Game:
 # ---------- picking the block under the crosshair ----------
 # The eye's walk, 40 steps (Walk.walk_from), which meets a torch's stick
 # and no leaf's hole: the block hit and the air cell before it
-# (Render.face), as words, 1 + World.pk_u, 0 for none; a
+# (Render.face), as words, one over World.pk_u's, 0 for none; a
 # cell past the window is none, so nothing is placed there, and neither
 # is anything against a torch, met inside its cell.
 
@@ -402,13 +402,13 @@ def moved(me: Me, at: Spot) -> Me:
   Spot{x, y, z} = at
   Me{x, y, z, yaw, pit, vy, held, edge, sel, res, clock, bag}
 
-# the world's array, its words past the light's plane enough for a render's pixels
-def ring_for(+res: U32) -> Array<U32>:
-  [0 : U32^Screen.room((res / 65536 : U32), (res % 65536 : U32))]
+# the world's array, its words past the maps enough for a render's pixels
+def room_for(+res: U32) -> Nat:
+  Screen.room((res / 65536 : U32), (res % 65536 : U32))
 
 # the world's corner starts far from zero, so walking west never wraps it
 def start_at(+res: U32) -> Game:
-  G{World.load_world(World.W{ring_for(res), World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512),
+  G{World.load_world(World.bare(room_for(res), 1048512, 1048512), 1048512, 1048512),
     Me{64.5, (Heights.level() + 18.0 : F32), 64.5, 0.0, (0.0 - 0.55 : F32), 0.0, 0, 0, 0, res, Day.morning(), Inventory.empty()}}
 
 def start() -> Game:

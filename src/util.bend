@@ -10,9 +10,9 @@ def on(+mask: U32, +bit: U32) -> Bool:
 def apart(+a: U32, +b: U32) -> U32:
   (U32.max(a, b) - U32.min(a, b) : U32)
 
-# the bit of a height in a column's mask
+# the bit of a height in its section's masks
 def bit(+y: U32) -> U32:
-  U32.shln(1, U32.to_nat(y))
+  U32.shln(1, U32.to_nat((y .&. 31 : U32)))
 
 def fracf(+x: F32) -> F32:
   (x - F32.floor(x) : F32)
@@ -106,7 +106,7 @@ def fine(+x: F32) -> U32: word(1073741824.0, x)
 
 def unfine(+x: U32) -> F32: unword(1073741824.0, x)
 
-# four words of the array: at p and the word after it, at q and the one after
+# four words of the array, each at its own place
 type Four is Data:
   Four{a: U32, b: U32, c: U32, d: U32}
 
@@ -114,20 +114,24 @@ def four_d(+a: U32, +b: U32, +c: U32, r: Array<U32> & U32) -> Array<U32> & Four:
   (w, d) = r
   (w, Four{a, b, c, d})
 
-def four_c(+q: U32, +a: U32, +b: U32, r: Array<U32> & U32) -> Array<U32> & Four:
+def four_c(+s: U32, +a: U32, +b: U32, r: Array<U32> & U32) -> Array<U32> & Four:
   (w, c) = r
-  four_d(a, b, c, Array.get(U32, w, (q + 1 : U32)))
+  four_d(a, b, c, Array.get(U32, w, s))
 
-def four_b(+q: U32, +a: U32, r: Array<U32> & U32) -> Array<U32> & Four:
-  (w, b) = r
-  four_c(q, a, b, Array.get(U32, w, q))
+def four_b(+r: U32, +s: U32, +a: U32, got: Array<U32> & U32) -> Array<U32> & Four:
+  (w, b) = got
+  four_c(s, a, b, Array.get(U32, w, r))
 
-def four_a(+p: U32, +q: U32, r: Array<U32> & U32) -> Array<U32> & Four:
-  (w, a) = r
-  four_b(q, a, Array.get(U32, w, (p + 1 : U32)))
+def four_a(+q: U32, +r: U32, +s: U32, got: Array<U32> & U32) -> Array<U32> & Four:
+  (w, a) = got
+  four_b(r, s, a, Array.get(U32, w, q))
 
+def fours(w: Array<U32>, +p: U32, +q: U32, +r: U32, +s: U32) -> Array<U32> & Four:
+  four_a(q, r, s, Array.get(U32, w, p))
+
+# at p and the word after it, at q and the one after
 def four(w: Array<U32>, +p: U32, +q: U32) -> Array<U32> & Four:
-  four_a(p, q, Array.get(U32, w, p))
+  fours(w, p, (p + 1 : U32), q, (q + 1 : U32))
 
 def put_four(w: Array<U32>, +p: U32, f: Four) -> Array<U32>:
   Four{a, b, c, d} = f

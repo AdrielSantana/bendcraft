@@ -62,8 +62,8 @@ def fresh(+rw: U32, +rh: U32, w: Array<U32>) -> Array<U32>:
   +g = pixels(rw, rh)
   untaken(32n, (place(g, 0, 0) - 32 : U32), untaken(32n, (place(corners(g), 0, 0) - 32 : U32), w))
 
-# the depth of the world's array that holds a render's grids too: 2^21
-# words to 735x462, 2^22 to 1470x924
+# the depth of the world's array that holds a render's grids too: 2^22
+# words to 735x462, 2^23 to 1470x924
 def room(+rw: U32, +rh: U32) -> Nat:
   Nat.add(Layout.depth(), Util.levels(U32.shln(1, Layout.depth()), past(corners(pixels(rw, rh)))))
 

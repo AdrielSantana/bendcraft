@@ -118,7 +118,7 @@ make profile    # what each look costs, at four sizes
 - **The picture's digest.** `make bench | grep -o 'checksum=[0-9]*' | cut -d= -f2 | md5` is `675bc543a702e2622e157ac86448d669` today. A change that should not alter
 the game's default picture must leave it as it is. A change that alters
 the picture on purpose says so, and its commit message carries the new
-digest. `bend test/physics.bend | md5` is `28c9c5a2c51e...`; same rule.
+digest. `bend test/physics.bend | md5` is `5b7042502cdd...`; same rule.
 - **The frame's time.** Compare two builds by alternated runs and their
 fastest frames, swapping the order every round (the build that runs
 second reads slower on a busy machine), never by one run: the small sizes read twice as slow on a
@@ -306,17 +306,24 @@ switches (`Run.on`: the readout, full screen); C turns the weather on its press
 many blocks from `Heights.level()`, and a law's or a walk's bound is
 `Heights.top()`, never a number.
 - The world's one `Array<U32>` is laid out in `src/layout.bend`, which alone
-knows where a part starts and what a column's sixteen words hold, none
-spare; it is 2^20 words, more with the screen's (`Screen.room`). First in it
-is a ring of 128x128 columns; a local cell as one word is
-`World.pk_u`, the pick's and the light's rounds'; the water mask's bit is set
-exactly when the amount is over zero (`World.pour` keeps both), the
-partial mask's exactly when it is 1..254 (`put_col` derives it and
-keeps the window's count); edits in a `Map`; terrain from a seeded
-noise; a save line has fourteen words, and nothing else loads. `World.W` is the ring and a
+knows where a part starts and what a section's thirty-two words hold; it is
+2^22 words, more with a large screen's (`Screen.room`). First in it is a ring
+of 128x128 columns, each in four sections of 32 heights; a `World.Col` is a
+section, and its place is `World.sec_at(base, x, y, z)`, y any height in it.
+A height is a bit only within its section: `Util.bit`, `Layout.type_at`,
+`amount_at` and `light_at` take the world's height and keep what is theirs.
+What looks over a section's edge reads a word that `put_col` keeps for it
+(`told`: the air over a block, `floor_at`; the section over it, `over_at`),
+or the column's roof (`roof_at`, in the lowest section, for the rain and the
+wet); nothing may tell where a section ends (test/sections.bend). A local
+cell as one word is `World.pk_u`, the pick's and the light's rounds'; the
+water mask's bit is set exactly when the amount is over zero (`World.pour`
+keeps both), the partial mask's exactly when it is 1..254 (`put_col` derives
+it and keeps the window's count); edits in a `Map`, a section each; terrain
+from a seeded noise; a save line has a section's fourteen words. `World.W` is the ring and a
 `World.Meta` (Data, shared: the edits, the corner, and the rest below; `World.base` is the
 corner's word); the meta also carries the flow's
-queue of marked slots (`World.mark`; marks are on slots, so a mark on a
+queue of marked sections (`World.mark`; marks are on slots, so a mark on a
 column that left the window is spent harmlessly on the one at its slot).
 - The far map (`World.far_at`): 256x256
 columns, world column (x, z) at (x mod 256, z mod 256), one word each
@@ -387,7 +394,7 @@ Bool; both take the clock as `wind` (0 for still leaves), and
 column keeps whatever the window. The leaf plane
 (`World.plane`), leaves and torches, is written by `put_col`, and every
 walk of the window reads it with the solid mask. The
-light plane (`World.light_at`) holds the torches' levels 0..14, which the host spreads in
+light's words (`Layout.light_at`) hold the torches' levels 0..14, which the host spreads in
 rounds (`World.relight`: an edit relights the 27x27 columns it can
 reach, a shift the row that came in, the birth the window); the render
 reads the cell before a face and the eight around it only where that

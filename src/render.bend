@@ -76,7 +76,7 @@ def facing(+da: F32, +ax: Bool, +ay: Bool, +lx: F32, +ly: F32, +lz: F32) -> F32:
 
 # the word holding the type of the block h: one read through the handle
 def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<U32> & U32:
-  Array.get(U32, w, Layout.type_at(World.col_at(base, F32.to_u32(hx), F32.to_u32(hz)), F32.to_u32(hy)))
+  Array.get(U32, w, Layout.type_at(World.sec_at(base, F32.to_u32(hx), F32.to_u32(hy), F32.to_u32(hz)), F32.to_u32(hy)))
 
 # A block of the far map (distant) is shaded as the window's are: its
 # type from its column's word (World.far_type), its occlusion's cells
@@ -86,7 +86,7 @@ def type_word(w: Array<U32>, +base: U32, +hx: F32, +hy: F32, +hz: F32) -> Array<
 # its canopy.
 def far_solid(+y: F32, +word: U32) -> Bool:
   (y < U32.to_f32(World.far_solid_top(word)) : F32)
-    || ((y >= U32.to_f32(World.far_low(word)) : F32) && (y < U32.to_f32(World.far_high(word)) : F32))
+    || ((y >= U32.to_f32(World.far_low(word)) : F32) && (y < U32.to_f32(World.far_top(word)) : F32))
 
 def solid_word(+far: Bool, +y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +word) = r
@@ -97,7 +97,7 @@ def solid_in(distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F3
   +far = distant || Bool.not(Walk.inside(128.0, x, z))
   solid_word(far, y, Array.get(U32, w, Bool.pick(U32, far,
     World.far_at(F32.to_u32((x + 320.0 + U32.to_f32((fm / 256 : U32)) : F32)), F32.to_u32((z + 320.0 + U32.to_f32((fm % 256 : U32)) : F32))),
-    World.col_at(base, F32.to_u32(x), F32.to_u32(z)))))
+    World.sec_at(base, F32.to_u32(x), F32.to_u32(y), F32.to_u32(z)))))
 
 # the word that holds the block's type: the window's, or the far column's own
 def type_fin(+distant: Bool, +word: U32, r: Array<U32> & U32) -> Array<U32> & U32:
@@ -158,8 +158,8 @@ def level_fin(+in: Bool, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, Bool.pick(U32, in, World.nib_get(word, y), 0))
 
 def level_at(w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & U32:
-  +yi = U32.min(F32.to_u32(y), (Heights.top() - 1 : U32))
-  level_fin(World.inside(x, y, z), yi, Array.get(U32, w, (World.light_at(World.col_at(base, F32.to_u32(x), F32.to_u32(z))) + yi / 8 : U32)))
+  +yi = F32.to_u32(y)
+  level_fin(World.inside(x, y, z), yi, Array.get(U32, w, Layout.light_at(World.sec_at(base, F32.to_u32(x), yi, F32.to_u32(z)), yi)))
 
 def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32,
            r: Array<U32> & U32) -> Array<U32> & U32:
@@ -411,7 +411,7 @@ def glance_face(+distant: Bool, +word: U32, +sky: U32, +sc: Camera.Scene, +dx: F
 # colour v; its flame flickers at a phase of its column's slot, which the
 # window's moves keep
 def torch_seen(+base: U32, +ck: Clouds.Now, +v: U32, +f: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  Util.mix(Torch.look((Clouds.clock(ck) + World.col_at(base, F32.to_u32(px), F32.to_u32(pz)) * 61 : U32), px, py, pz, dx, dy, dz), v, f)
+  Util.mix(Torch.look((Clouds.clock(ck) + World.sec_at(base, F32.to_u32(px), 0, F32.to_u32(pz)) * 61 : U32), px, py, pz, dx, dy, dz), v, f)
 
 def torch_or(torch: Bool, +base: U32, +ck: Clouds.Now, +v: U32, +f: F32, +ln: Util.Line, +t: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   match torch:
@@ -503,13 +503,13 @@ def behind(world: Bool, +distant: Bool, +sc: Camera.Scene, +px: F32, +py: F32, +
     Clouds.mirrored(w, fl, fm, ck, Util.Line{px, py, pz, rx, ry, rz}, lx, ly, lz))
 
 # the water's top at p under the rain, whose rings reach it only where no
-# block of its column (mask) is over its cell, as the wet reaches a face
+# block is over its cell, under its column's roof, as the wet reaches a face
 def sheltered(+distant: Bool, +sc: Camera.Scene, +rain: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32, +entry: F32, +oy: F32,
               +bottom: U32, r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
   Camera.Scene{fl, base, fm, ck, lx, ly, lz} = sc
-  (w, mask) = r
+  (w, roof) = r
   behind(Water.mirror_on(base), distant, sc, px, py, pz, entry, oy,
-    Water.reflected(Water.ripples_on(fl), base, Clouds.clock(ck), Wet.reached(distant, rain, F32.floor((py - 0.01 : F32)), mask), px, pz, entry, dx, dy, dz),
+    Water.reflected(Water.ripples_on(fl), base, Clouds.clock(ck), Wet.reached(distant, rain, F32.floor((py - 0.01 : F32)), roof), px, pz, entry, dx, dy, dz),
     (w, bottom))
 
 def mirrored(go: Bool, +distant: Bool, +sc: Camera.Scene, +rain: F32, +ln: Util.Line, +entry: F32, r: Array<U32> & U32) -> Array<U32> & Water.Mirror:
@@ -525,7 +525,7 @@ def mirrored(go: Bool, +distant: Bool, +sc: Camera.Scene, +rain: F32, +ln: Util.
       +px = (ox + dx * entry : F32)
       +pz = (oz + dz * entry : F32)
       sheltered(distant, sc, rain, px, (oy + dy * entry : F32), pz, dx, dy, dz, entry, oy, bottom,
-        Array.get(U32, w, World.col_at(base, F32.to_u32(px), F32.to_u32(pz))))
+        World.roof_of(w, base, F32.to_u32(px), F32.to_u32(pz)))
 
 # ---------- the wet: what the rain leaves on a face (src/wet.bend) ----------
 # The air cell's column tells whether the rain reaches the face; a
@@ -544,8 +544,8 @@ def sheened(+v: U32, +f: F32, +soak: F32, +pud: F32, r: Array<U32> & Water.Mirro
 def soaked(+distant: Bool, +wet: F32, +sc: Camera.Scene, +cx: F32, +cy: F32, +cz: F32, +puddly: Bool, +x: F32, +z: F32, +t: F32, +oy: F32,
            m: Water.Reflection, +v: U32, +f: F32, +c: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   Camera.Scene{fl, base, fm, ck, lx, ly, lz} = sc
-  (w, mask) = r
-  +soak = Wet.reached(distant, wet, cy, mask)
+  (w, roof) = r
+  +soak = Wet.reached(distant, wet, cy, roof)
   +pud = Bool.pick(F32, puddly, Wet.puddle(fm, x, z, soak), 0.0)
   sheened(v, f, soak, pud,
     behind((pud > 0.0 : F32) && Water.mirror_on(base), distant, sc,
@@ -564,7 +564,7 @@ def soak(on: Bool, +distant: Bool, +wet: F32, +sc: Camera.Scene, +cx: F32, +cy: 
       Camera.Scene{fl, base, fm, ck, lx, ly, lz} = sc
       (w, c) = r
       soaked(distant, wet, sc, cx, cy, cz, puddly, x, z, t, oy, m, v, f, c,
-        Array.get(U32, w, World.col_at(base, F32.to_u32(cx), F32.to_u32(cz))))
+        World.roof_of(w, base, F32.to_u32(cx), F32.to_u32(cz)))
 
 def facing_up(m: Water.Reflection) -> Bool:
   Water.Reflection{x, y, z, cosine} = m
@@ -701,13 +701,13 @@ def looked_out(+sc: Camera.Scene, +rain: F32, +px: F32, +py: F32, +pz: F32, u: W
   window((ct > 0.0 : F32), sc, rain, px, py, pz, tx, ty, tz, ct,
     underside(sc, px, py, pz, rx, ry, rz, Walk.walk_from(~False{}, ~False{}, 24n, w, base, 0, 0, Util.Line{px, (py - 0.01 : F32), pz, rx, ry, rz}, 0.0)))
 
-# the rain's rings reach the surface where no block of its column (mask)
-# is over it, as over the lake
+# the rain's rings reach the surface where no block is over it, as over the
+# lake
 def surfaced(+sc: Camera.Scene, +rain: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32, +depth: F32, r: Array<U32> & U32) -> Array<U32> & U32:
   Camera.Scene{fl, base, fm, ck, lx, ly, lz} = sc
-  (w, mask) = r
+  (w, roof) = r
   looked_out(sc, rain, px, py, pz,
-    Water.refracted(Water.ripples_on(fl), base, Clouds.clock(ck), Wet.reached(False{}, rain, F32.floor((py - 0.01 : F32)), mask), px, pz, depth, dx, dy, dz), w)
+    Water.refracted(Water.ripples_on(fl), base, Clouds.clock(ck), Wet.reached(False{}, rain, F32.floor((py - 0.01 : F32)), roof), px, pz, depth, dx, dy, dz), w)
 
 # what the ray showed past its water: the surface over a submerged eye,
 # the profile's pixels (the steps to the hit, flag 32, or 1 on a hit, 64),
@@ -721,7 +721,7 @@ def beyond(out: Bool, steps: Bool, hits: Bool, sky: Bool, +rain: F32, +sc: Camer
       +px = (ox + dx * depth : F32)
       +pz = (oz + dz * depth : F32)
       surfaced(sc, rain, px, (oy + dy * depth : F32), pz, dx, dy, dz, depth,
-        Array.get(U32, w, World.col_at(base, F32.to_u32(px), F32.to_u32(pz))))
+        World.roof_of(w, base, F32.to_u32(px), F32.to_u32(pz)))
     case False{}:
       match steps:
         case True{}:

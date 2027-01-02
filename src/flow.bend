@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./world.bend as World
+import ./layout.bend as Layout
 
 # THE FLOW OF WATER: finite volume, in units of 1/255 of a cell.
 #
@@ -32,7 +33,7 @@ def side_take(+a: U32, +n: U32) -> U32:
 # k units from the cell, holding a, to a neighbour holding b
 def move(w: World.World, +lx: U32, +y: U32, +lz: U32, +a: U32, +nx: U32, +ny: U32, +nz: U32, +b: U32, +k: U32) -> World.World:
   World.mark(World.mark_around(World.pour(World.pour(w, lx, y, lz, (a - k : U32)), nx, ny, nz, (b + k : U32)), lx, y, lz),
-    nx, nz, Util.bit(ny))
+    nx, ny, nz, Util.bit(ny))
 
 def move_if(some: Bool, w: World.World, +lx: U32, +y: U32, +lz: U32, +a: U32, +nx: U32, +ny: U32, +nz: U32, +b: U32, +k: U32) -> World.World:
   match some:
@@ -123,9 +124,9 @@ def settle(+lx: U32, +y: U32, +lz: U32, r: World.World & U32) -> World.World:
 def step(w: World.World, +lx: U32, +y: U32, +lz: U32, +odd: Bool) -> World.World:
   settle(lx, y, lz, World.amount_at(cell_fin(lx, y, lz, odd, World.amount_at(w, lx, y, lz)), lx, y, lz))
 
-# ---------- one column ----------
+# ---------- one section ----------
 
-# the marked cells of a column, from the bottom up: a cell that drains
+# the marked cells of a section, from the bottom up: a cell that drains
 # makes room for the one above it in the same tick, so a column falls
 # whole rather than opening a gap a tick
 def step_if(some: Bool, w: World.World, +lx: U32, +y: U32, +lz: U32, +odd: Bool) -> World.World:
@@ -147,25 +148,25 @@ def column(n: Nat, done: Bool, +y: U32, +bits: U32, +lx: U32, +lz: U32, +odd: Bo
         case False{}:
           column(m, U32.is_eq((bits / 2 : U32), 0), (y + 1 : U32), (bits / 2 : U32), lx, lz, odd, step_if(Util.on(bits, 1), w, lx, y, lz, odd))
 
-# the local column of a queued slot: the slot is ((X * 128 + Z) * 16)
-# mod 2^18 for the world column (X, Z) = (ox + lx, oz + lz), and the
-# carry of Z into the slot's high part is what the extra term undoes
+# the local column of a queued slot (World.sec_at): the world column (X, Z)
+# = (ox + lx, oz + lz) is the (X * 128 + Z) th of the ring, and the carry of
+# Z into X's part is what the extra term undoes
 def lz_of(+slot: U32, +oz: U32) -> U32:
-  ((slot / 16 - oz) % 128 : U32)
+  ((slot / 32 - oz) % 128 : U32)
 
 def lx_of(+slot: U32, +ox: U32, +oz: U32, +lz: U32) -> U32:
-  ((slot / 2048 - (oz + lz) / 128 - ox) % 128 : U32)
+  ((slot / 4096 - (oz + lz) / 128 - ox) % 128 : U32)
 
-# the column at the slot: its marks read and cleared, its cells stepped
+# the section at the slot: its marks read and cleared, its cells stepped
 def slot_fin(+meta: World.Meta, +slot: U32, +odd: Bool, r: Array<U32> & U32) -> World.World:
   World.Meta{m, +ox, +oz, q, np, gone} = meta
   (ring, +bits) = r
   +lz = lz_of(slot, oz)
-  column(32n, U32.is_eq(bits, 0), 0, bits, lx_of(slot, ox, oz, lz), lz, odd, World.W{Array.set(U32, ring, World.mark_at(slot), 0), meta})
+  column(32n, U32.is_eq(bits, 0), World.low_of(slot), bits, lx_of(slot, ox, oz, lz), lz, odd, World.W{Array.set(U32, ring, Layout.marks_at(slot), 0), meta})
 
 def step_slot(w: World.World, +slot: U32, +odd: Bool) -> World.World:
   World.W{ring, meta} = w
-  slot_fin(meta, slot, odd, Array.get(U32, ring, World.mark_at(slot)))
+  slot_fin(meta, slot, odd, Array.get(U32, ring, Layout.marks_at(slot)))
 
 # ---------- one tick ----------
 

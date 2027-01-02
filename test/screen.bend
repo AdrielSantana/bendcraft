@@ -15,7 +15,7 @@ def named(+cam: Camera.Cam, +g: Screen.Grid, +x: U32, +y: U32, w: Array<U32>) ->
 
 # a frame of them over the image old, with neither haze nor rain
 def framed(+rw: U32, +rh: U32, old: Image) -> Array<U32> & Image:
-  Frame.cast(~named, Camera.camera(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, rw, rh, 0), old, Player.ring_for(Player.res_of(rw, rh)))
+  Frame.cast(~named, Camera.camera(0.0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, rw, rh, 0), old, [0 : U32^Screen.room(rw, rh)])
 
 # the names of the image's square of side 2h at (x, y) that lie elsewhere,
 # of the pixels inside the render

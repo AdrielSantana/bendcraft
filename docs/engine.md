@@ -44,15 +44,17 @@ corners, and the frame took 1.7 times as long. [perf.md](perf.md), 20 and 21,
 has the parts.
 
 A ray's walk stops at its hit, over the world's top, under its floor or at the window's side.
-Its state is small, since the loop carries it at every step: the column's
+Its state is small, since the loop carries it at every step: the section's
 slot and what is left to the window's sides in one word a step adds to
-(`Walk.place`), the height as the one bit of a mask, and the distances to
-the next sides.
+(`Walk.place`), the height as the one bit of its mask, which goes round into
+the next section, and the distances to the next sides.
 
 The glance toward the sun, or the moon, steps a column and not a cell
 (`Walk.glance`): the light never goes down, so the heights a ray passes
 in a column are a run of bits, and a block stands in its way where the
-column's mask meets that run. Every ray of a frame climbs at one rate, so
+column's mask meets that run. It is under 32 cells long, so a column is to it
+the 32 heights from the one it starts at, spliced of two sections' masks
+(`Walk.spliced`). Every ray of a frame climbs at one rate, so
 all take one count of steps, whatever they meet.
 
 ## The world
@@ -60,17 +62,20 @@ all take one count of steps, whatever they meet.
 **One array, shared by every pixel.** `Array` in Bend has one owner. Since
 2.0.22 an `@unsafe` def may hand one array to both sides of a fork anyway,
 two handles to one block that `Array.join` gives back, so the world is one
-`Array<U32>` of 2^20 words, 2^21 with room for a render of 735×462
+`Array<U32>` of 2^22 words, with room for a render of 735×462
 (`Screen.room`; `src/frame.bend` holds all that relies on it).
-Its low 2^18 words are the columns around the player, sixteen words a
-column: the first a mask whose bit `y` says "there is a block at height
-`y`", the next four the types of its 32 blocks, four bits each, then the
-water's mask, eight words of its amounts, a byte a cell, the leaves and
-torches and the mask of partial cells. Thirty-two heights in one word is what
-makes it cheap: the ray sees a column as a machine word, and break or
-place is one bit. Above the columns lie the far map, the clouds', the
-meadow's, the flow's marks, the light's, the frame's camera and its pixels
-(`src/layout.bend`). An edit is a few `Array.set` on the host; a built world
+Its low 2^21 words are the columns around the player, 128 heights each, in
+four sections of 32, one over another, thirty-two words a section: a mask
+whose bit `y` says "there is a block at my height `y`", four words of the
+types of its blocks, four bits each, the water's mask, eight words of its
+amounts, a byte a cell, and what follows from them for a ray to read: the
+leaves and torches, the mask of partial cells, the air that stands on a
+block, and the solid mask and the leaves of the section over it. Thirty-two
+heights in one word is what makes it cheap: the ray sees a section as a
+machine word, and break or place is one bit. The lowest section also holds
+its column's roof, one over its highest block, which the rain and the wet
+ask for. Above the columns lie the far map, the clouds', the meadow's, the
+frame's camera and its pixels (`src/layout.bend`). An edit is a few `Array.set` on the host; a built world
 costs what an untouched one does.
 
 **It is endless.** The terrain is seeded value noise, three octaves, a pure
@@ -82,14 +87,15 @@ of leaves over the columns around it; a column takes its wood and leaf
 bits from the trees of the 25 columns around it, so a canopy crosses
 columns without anyone writing across. The array holds a ring of 128×128
 columns around the player, and a `Map` holds the columns the player
-edited. World column `(x, z)` sits at slot `(x·128 + z)·16`; the array
-reads its index modulo its size, so any 128×128 window falls one-to-one on
-the 16384 column slots, and a reader carries one word,
+edited, a section at a time. World column `(x, z)` is the `(x·128 + z) mod
+2^14` th of the ring, its sections 2^19 words apart (`World.sec_at`), so any
+128×128 window falls one-to-one on the 16384 places, and a reader carries
+one word,
 `base = ox·128 + oz`, to find local column `(lx, lz)`. The render and the
 physics only see local coordinates in `[0, 128)`. The corner follows the
 player one column at a time, loading the row that came into view, from
 the map if it was edited and from the noise if not; an edit is a bit and
-a nibble in the ring and the whole column in the map, so it is there when
+a nibble in the ring and the whole section in the map, so it is there when
 you come back.
 
 **The far horizon.** A ray that met nothing goes on over the far map from
@@ -459,7 +465,7 @@ so the crosshair finds a torch and a click on the ground behind it passes
 it by; nothing is placed against a torch.
 
 **Its light** is Minecraft's block light: a level a cell, 0 to 14, a nibble
-a height in four words a column (`World.light_at`). A torch's cell holds
+a height in four words of a section (`Layout.light_at`). A torch's cell holds
 14, and the light spreads through the cells that are not solid, one less a
 step, a cell holding the most any path brings it: it goes around a block
 and not through a wall. The host spreads it in rounds from 14 down
@@ -643,7 +649,7 @@ src/walk.bend       what a ray meets: the eye's DDA, the glance towards the sun,
 src/block.bend      a block's colour and the texture over it
 src/render.bend     a pixel's look: the face met, its light and occlusion, the wet, the mirror, under the water
 src/screen.bend     how the lanes take the pixels, their words in the world's array, the image's tile read from them, the rain over it
-src/layout.bend     where each part of the world's array starts, and what a column's words hold
+src/layout.bend     where each part of the world's array starts, and what a section's words hold
 src/heights.bend    how many heights a column has, the sea's height and its surface
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
 src/hud.bend        the HUD's image: the hotbar, the crosshair, the readout, the torch in the hand
@@ -666,7 +672,7 @@ src/util.bend       bit tests, a line of sight, the start of a walk, smoothstep,
 LAWS.bend           the rules the checker proves; PROOF.bend closes them
 test/lib.bend       what every windowless test needs: expect, ticks, one event, say; the benches' hash
 test/*.bend         the windowless tests, one file a part: physics, save, inventory, day, water,
-                    ripples, mirror, flow, terrain, far, meadow, leaves, torch, light, readout, screen
+                    ripples, mirror, flow, terrain, far, meadow, leaves, torch, light, readout, screen, sections
 test/bench.bend     five frames on the GPU with checksums, untouched and built
 test/limit.bend     eight views, the camera turning, the last image given back as the game does
 test/profile.bend   what costs what: each look off in turn, the rays' hits and steps

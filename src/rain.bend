@@ -28,7 +28,7 @@ def falling(on: Bool, +ck: Clouds.Now) -> F32:
 # A drop as a word, 0 for none, else bit 0, its place i among its column's
 # three (bits 1..2), the column in the window (3..9 its z, 10..16 its x)
 # and the height of the column's highest block, which keeps dry what is
-# under it (17..21, 0 in a column with none).
+# under it (17..23, 0 in a column with none).
 def word(+i: U32, +cx: U32, +cz: U32, +top: U32) -> U32:
   (1 + i * 2 + cz * 8 + cx * 1024 + top * 131072 : U32)
 
@@ -81,8 +81,8 @@ def close(+h: U32, +cx: U32, +cz: U32, +ln: Util.Line, +inv: F32, +fall: F32, +m
     && (top < (y + tall + 1.0 : F32) : F32) && (U32.to_f32((h / 16777216 : U32)) * 0.00390625 < much : F32)
 
 # the column's three drops, those close to the ray kept
-def column(+key: U32, +cx: U32, +cz: U32, +ln: Util.Line, +inv: F32, +fall: F32, +much: F32, +spread: F32, d: Drops, +mask: U32) -> Drops:
-  +high = U32.from_nat(U32.log2(mask))
+def column(+key: U32, +cx: U32, +cz: U32, +ln: Util.Line, +inv: F32, +fall: F32, +much: F32, +spread: F32, d: Drops, +roof: U32) -> Drops:
+  +high = (U32.max(roof, 1) - 1 : U32)
   +top = U32.to_f32(high)
   push(close(Sky.star_hash(key, 103), cx, cz, ln, inv, fall, much, top, spread),
     push(close(Sky.star_hash(key, 102), cx, cz, ln, inv, fall, much, top, spread),
@@ -91,21 +91,21 @@ def column(+key: U32, +cx: U32, +cz: U32, +ln: Util.Line, +inv: F32, +fall: F32,
 # the columns the ray crosses from the eye's, as the render's walk does in
 # three: tx and tz the ray's distance to the next side along x and along
 # z, ux and uz the distance between sides, stx and stz the step (1, or -1
-# as a word); each column's mask is read for its drops' roof
+# as a word); each column's roof is read for its drops
 def walk(fuel: Nat, +cx: U32, +cz: U32, +tx: F32, +tz: F32, +ux: F32, +uz: F32, +stx: U32, +stz: U32, +base: U32, +ln: Util.Line, +inv: F32,
          +fall: F32, +much: F32, +spread: F32, d: Drops, r: Array<U32> & U32) -> Array<U32> & Drops:
   match fuel:
     case 0n:
-      (w, mask) = r
-      (w, column(Water.lattice(base, cx, cz), cx, cz, ln, inv, fall, much, spread, d, mask))
+      (w, top) = r
+      (w, column(Water.lattice(base, cx, cz), cx, cz, ln, inv, fall, much, spread, d, top))
     case 1n+f:
-      (w, mask) = r
-      nd = column(Water.lattice(base, cx, cz), cx, cz, ln, inv, fall, much, spread, d, mask)
+      (w, top) = r
+      nd = column(Water.lattice(base, cx, cz), cx, cz, ln, inv, fall, much, spread, d, top)
       +xs = (tx < tz : F32)
       +nx = Bool.pick(U32, xs, (cx + stx : U32), cx)
       +nz = Bool.pick(U32, xs, cz, (cz + stz : U32))
       walk(f, nx, nz, Bool.pick(F32, xs, (tx + ux : F32), tx), Bool.pick(F32, xs, tz, (tz + uz : F32)), ux, uz, stx, stz, base,
-        ln, inv, fall, much, spread, nd, Array.get(U32, w, World.col_at(base, nx, nz)))
+        ln, inv, fall, much, spread, nd, World.roof_of(w, base, nx, nz))
 
 # how far the drops have fallen by the clock ck
 def fell(+ck: U32) -> F32:
@@ -128,7 +128,7 @@ def about_fin(+rain: F32, +ck: U32, +base: U32, +ln: Util.Line, +spread: F32, r:
     (Util.to_side(dz, oz, fz) * uz : F32),
     ux, uz, Bool.pick(U32, (dx > 0.0 : F32), 1, 4294967295), Bool.pick(U32, (dz > 0.0 : F32), 1, 4294967295), base,
     ln, level(dx, dz), fell(ck), (rain * F32.clamp((cloud * 2.5 : F32), 0.0, 1.0) : F32), spread, none(),
-    Array.get(U32, w, World.col_at(base, cx, cz)))
+    World.roof_of(w, base, cx, cz))
 
 # the drops about a ray, in the 11 columns it crosses first, as many as
 # the cloud over where it starts holds of how hard it rains

@@ -13,7 +13,7 @@ import ../src/util.bend as Util
 # the answers as a list. `bend test/flow.bend`.
 
 def empty() -> World.World:
-  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.bare(Layout.depth(), 0, 0)
 
 # ---------- building ----------
 
@@ -159,8 +159,7 @@ def gone(w: World.World) -> World.World & U32:
   (World.W{ring, meta}, gone)
 
 def marks(w: World.World, +lx: U32, +lz: U32) -> World.World & U32:
-  World.W{ring, +meta} = w
-  World.whole(U32, meta, Array.get(U32, ring, World.mark_at(World.col_at(World.base(meta), lx, lz))))
+  World.word_at(w, lx, 0, lz, Layout.marks_at(0))
 
 def measure(w: World.World, q: Ask) -> World.World & U32:
   match q:
@@ -257,7 +256,7 @@ def due_ok() -> Bool:
 
 # the slot of a local column decodes at the game's origin and after shifts
 def decode_ok(+ox: U32, +oz: U32, +lx: U32, +lz: U32) -> Bool:
-  +slot = World.col_at((ox * 128 + oz : U32), lx, lz)
+  +slot = World.sec_at((ox * 128 + oz : U32), lx, 96, lz)
   +lz2 = Flow.lz_of(slot, oz)
   U32.is_eq(lz2, lz) && U32.is_eq(Flow.lx_of(slot, ox, oz, lz2), lx)
 
@@ -327,10 +326,10 @@ def main() -> IO(Unit):
     Lib.expect(same(query(ticks(200n, 0, 2n, pool()), over(60, 10, 60) <> Gone{} <> Queued{} <> Nil{}), 249 <> 6 <> 0 <> Nil{}),
       "two columns a tick, the same pool settles the same, nothing lost or made but the six that dried")
     # the load marks
-    Lib.expect(same(query(World.load(World.W{[0 : U32^Layout.depth()], World.Meta{Map.set(&2, World.Col, Map.new(&2, World.Col), "50,50",
+    Lib.expect(same(query(World.load(World.W{[0 : U32^Layout.depth()], World.Meta{Map.set(&2, World.Col, Map.new(&2, World.Col), "50,50,0",
           World.col6(1023, 0, 0, 0, 0, 3072)), 0, 0, Nil{}, 0, 0}}, 50, 50),
-        Marks{50, 50} <> Marks{51, 50} <> Marks{50, 49} <> Queued{} <> Nil{}), 3072 <> 4294967295 <> 4294967295 <> 5 <> Nil{}),
-      "a saved column loads marked where it is wet, its sides marked whole")
+        Marks{50, 50} <> Marks{51, 50} <> Marks{50, 49} <> Queued{} <> Nil{}), 3072 <> 4294967295 <> 4294967295 <> 6 <> Nil{}),
+      "a saved section loads marked where it is wet, its sides and the one over it marked whole")
     Lib.expect(same(query(water(basin(60, 60, 5, 5n), 62, 10, 62), Partials{} <> Nil{}), 0 <> Nil{})
       && same(query(ticks(1n, 0, Flow.budget(), pool()), Partials{} <> Nil{}), 5 <> Nil{})
       && same(query(ticks(40n, 0, Flow.budget(), pool()), Partials{} <> Nil{}), 25 <> Nil{})

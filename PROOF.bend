@@ -22,6 +22,8 @@ import bend-collections-laws-containers@1.0.0.0/spec/lib/common.bend as SC
 
 def Laws.ring_window_spans_the_slots(): {==}
 def Laws.ring_rows_are_consecutive(): {==}
+def Laws.a_column_s_sections_stand_one_over_another(): {==}
+def Laws.a_section_knows_its_first_height(): {==}
 def Laws.place_sets_the_bit(): {==}
 def Laws.break_clears_the_bit(): {==}
 def Laws.break_of_air_is_nothing(): {==}
@@ -259,15 +261,13 @@ def Laws.a_queued_slot_decodes_to_its_column(): {==}
 def Laws.a_queued_slot_decodes_to_its_column_x(): {==}
 def Laws.the_meadows_map_wraps_in_its_words(): {==}
 def Laws.a_meadow_word_reads_back(): {==}
-def Laws.the_flow_s_marks_follow_the_meadows_map(): {==}
 def Laws.a_walk_s_place_is_its_column_s_slot_to_the_window_s_side(): {==}
 def Laws.a_leaf_mask_marks_the_solid_leaves(): {==}
 def Laws.a_torch_is_not_solid(): {==}
 def Laws.a_torch_rides_the_leaf_plane(): {==}
-def Laws.the_break_under_a_torch_takes_it(): {==}
+def Laws.a_torch_s_break_leaves_nothing(): {==}
 def Laws.water_puts_a_torch_out(): {==}
-def Laws.the_light_follows_the_flow_s_marks(): {==}
-def Laws.the_screen_follows_the_light(): {==}
+def Laws.the_screen_follows_the_maps(): {==}
 def Laws.the_array_holds_the_screen(): {==}
 def Laws.a_torch_lights_its_cell_fourteen(): {==}
 def Laws.a_word_of_torches_is_all_fourteen(): {==}
@@ -360,7 +360,7 @@ def shift_lt(+q: Nat, +r: Nat, +a: Nat, +b: Nat, +d: Nat, hd: {SC.pow2(b) == d :
 
 # the cell's word, (x * top + y) * 128 + z: its column part x * top + y,
 # the top being 2^top_log
-def top_log() -> Nat: 5n
+def top_log() -> Nat: 7n
 
 def col_bound(+x: U32, +y: U32, hx: Under(x, 128n), hy: Under(y, U32.to_nat(Heights.top()))) -> {Nat.is_lt(Nat.add(Nat.mul(U32.to_nat(x), U32.to_nat(Heights.top())), U32.to_nat(y)), SC.pow2(Nat.add(7n, top_log()))) == True{} : Bool}:
   shift_lt(U32.to_nat(x), U32.to_nat(y), 7n, top_log(), U32.to_nat(Heights.top()), {==}, hx, hy)

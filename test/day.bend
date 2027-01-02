@@ -29,7 +29,7 @@ def blocked(r: Array<U32> & Bool) -> Bool:
 # of the glance, which never goes down: the light never does. Reversing
 # the ray must leave it behind.
 def probe(+x: U32, +y: U32, +z: U32, +dx: F32, +dy: F32, +dz: F32) -> Bool:
-  w = Array.set(U32, [0 : U32^Layout.depth()], World.col_at(0, x, z), U32.shln(1, U32.to_nat(y)))
+  w = Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, x, 0, z), U32.shln(1, U32.to_nat(y)))
   blocked(Walk.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Walk.run_glance(23.0, w, 0, Util.Line{64.5, 10.5, 64.5, dx, dy, dz}, 0, 0)))
 
 def white(t: Sky.Tint) -> Bool:
@@ -76,7 +76,7 @@ def restored(r: Player.Game & String) -> U32:
   clock(Save.parse(String.lines(text), Player.res512()))
 
 def fixture(t: U32) -> Player.Game:
-  Player.G{World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}},
+  Player.G{World.bare(Layout.depth(), 1048512, 1048512),
     Player.Me{64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), t, Inventory.empty()}}
 
 # the game after n frames of `ms` each from the clock's `t`, as main.bend
@@ -286,8 +286,8 @@ def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
 def by_pillar(+more: U32, +x: F32) -> U32:
   shown(Render.soak(True{}, False{}, Wet.left(1203323), Camera.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0,
-    (Array.set(U32, Array.set(U32, [0 : U32^Layout.depth()], World.col_at(0, (F32.to_u32(x) + 1 : U32), 64), 4294967295),
-      World.col_at(0, (F32.to_u32(x) + 1 : U32), 65), 4294967295), 6789)))
+    (Array.set(U32, Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, (F32.to_u32(x) + 1 : U32), 0, 64), 4294967295),
+      World.sec_at(0, (F32.to_u32(x) + 1 : U32), 0, 65), 4294967295), 6789)))
 
 def bent(r: Array<U32> & Water.Mirror) -> F32:
   (w, m) = r
@@ -472,10 +472,10 @@ def main() -> IO(Unit):
       && U32.is_eq(haloed(True{}, (0.0 - 0.6 : F32), (0.0 - 0.8 : F32)), 123456)
       && U32.is_eq(haloed(False{}, 0.6, 0.8), 123456), "the sun's halo brightens the sky at the sun and leaves it opposite as it was")
     Lib.expect(Lib.near(eye_sun([0 : U32^Layout.depth()], 0), 1.0, 0.001)
-      && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^Layout.depth()], World.col_at(0, 67, 66), U32.shln(1, 15n)), 0), 0.0),
+      && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, 67, 0, 66), U32.shln(1, 15n)), 0), 0.0),
       "the eye sees the whole sun in an open sky, and none of it behind a block on its line")
     Lib.expect(Lib.near(eye_sun([0 : U32^Layout.depth()], (33554432 + 1073741824 : U32)), 0.35, 0.001)
-      && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^Layout.depth()], World.col_at(0, 67, 66), U32.shln(1, 15n)), (33554432 + 1073741824 : U32)), 0.0)
+      && F32.is_eq(eye_sun(Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, 67, 0, 66), U32.shln(1, 15n)), (33554432 + 1073741824 : U32)), 0.0)
       && F32.is_eq(eye_sun([0 : U32^Layout.depth()], 33554432), 0.0),
       "at night the lens sees the moon, a third as bright as the sun, none of it behind a block on its line, and none with the moon off")
     Lib.expect(F32.is_eq(eye_sun([0 : U32^Layout.depth()], (0 - 524288 : U32)), 0.0)

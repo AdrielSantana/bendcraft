@@ -40,17 +40,25 @@ law cell_reads_back:
   {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (x, (y, z)) : U32 & (U32 & U32)}
 
 # --- the ring: a 128x128 window falls one-to-one on the 16384 columns ------
-# world column (x, z) at slot (x * 128 + z) * 16 mod 2^18 (the ring is the
-# low 2^18 words; the far map is above it); the far corner of a window is
-# 16383 columns after the near one, and the column after the end of a row
-# is the next one, so the window's 16384 columns are the 16384 column
-# slots, each once
+# world column (x, z) is the (x * 128 + z) mod 2^14 th of the ring, 32 words
+# a section and its four sections 2^19 words apart; the far corner of a
+# window is 16383 columns after the near one, and the column after the end
+# of a row is the next one, so the window's 16384 columns are the 16384
+# slots of a height, each once
 
 law ring_window_spans_the_slots:
-  {((World.col_at((1048512 * 128 + 1048512 : U32), 127, 127) - World.col_at((1048512 * 128 + 1048512 : U32), 0, 0)) .&. 262143 : U32) == (16383 * 16 : U32) : U32}
+  {((World.sec_at((1048512 * 128 + 1048512 : U32), 127, 0, 127) - World.sec_at((1048512 * 128 + 1048512 : U32), 0, 0, 0)) .&. 524287 : U32) == (16383 * 32 : U32) : U32}
 
 law ring_rows_are_consecutive:
-  {(World.col_at((1048512 * 128 + 1048512 : U32), 1, 0) - World.col_at((1048512 * 128 + 1048512 : U32), 0, 127) : U32) == 16 : U32}
+  {(World.sec_at((1048512 * 128 + 1048512 : U32), 1, 0, 0) - World.sec_at((1048512 * 128 + 1048512 : U32), 0, 0, 127) : U32) == 32 : U32}
+
+law a_column_s_sections_stand_one_over_another:
+  {List.map(~U32, ~U32, ~(+y => (World.sec_at(7, 5, y, 9) - World.sec_at(7, 5, 0, 9) : U32)), [0, 31, 32, 63, 64, 95, 96, 127])
+    == [0, 0, 524288, 524288, 1048576, 1048576, 1572864, 1572864] : List<U32>}
+
+law a_section_knows_its_first_height:
+  {List.map(~U32, ~U32, ~(+y => World.low_of(World.sec_at(7, 127, y, 127))), [0, 31, 32, 63, 64, 95, 96, 127])
+    == [0, 0, 32, 32, 64, 64, 96, 96] : List<U32>}
 
 # --- an edit is one bit ----------------------------------------------------
 
@@ -248,13 +256,13 @@ law save_and_quit_survive_the_step:
 # The still-water mask never turns water into a solid. These integer laws
 # cover generation and displacement.
 law water_fills_above_ground:
-  {World.flood(10, 0) == 3072 : U32}
+  {World.flood(0, 10, 0) == 3072 : U32}
 
 law water_stops_at_sea:
-  {World.flood(12, 0) == 0 : U32}
+  {World.flood(0, 12, 0) == 0 : U32}
 
 law water_generation_skips_solids:
-  {World.flood(10, 1024) == 2048 : U32}
+  {World.flood(0, 10, 1024) == 2048 : U32}
 
 law water_place_is_not_solid:
   {World.masks(World.edit_col(World.col6(0, 0, 0, 0, 0, 0), 31, True{}, 8)) == (0, 2147483648) : U32 & U32}
@@ -367,10 +375,10 @@ law the_bucket_shows_its_full_cells:
 # bed, the canopy's leaves.
 
 law the_window_wraps_under_the_far_map:
-  {(World.col_at(16383, 127, 127), World.col_at(16383, 0, 0)) == (262112, 262128) : U32 & U32}
+  {((World.sec_at(16383, 127, 127, 127) + 31 : U32) < World.far_at(0, 0) : U32) && ((World.sec_at(16383, 0, 127, 0) + 32 : U32) <= World.far_at(0, 0) : U32) == True{} : Bool}
 
 law far_columns_live_above_the_window:
-  {(World.far_at(0, 0), World.far_at(255, 255), World.far_at(259, 511)) == (262144, 327679, 263167) : U32 & (U32 & U32)}
+  {(World.far_at(0, 0), World.far_at(255, 255), World.far_at(259, 511)) == (2097152, 2162687, 2098175) : U32 & (U32 & U32)}
 
 law the_render_reads_what_the_host_wrote:
   {World.far_at((World.far_cam(World.Meta{Map.new(&2, World.Col), 1048513, 1048514, Nil{}, 0, 0}) / 256 + 256 + 5 + 64 : U32),
@@ -378,31 +386,31 @@ law the_render_reads_what_the_host_wrote:
      == World.far_at((1048513 + 5 : U32), (1048514 + 127 : U32)) : U32}
 
 law a_far_column_is_its_run_and_its_canopy:
-  {(World.far_fin(12, World.Masks{0, 0}), World.far_fin(14, World.Masks{245760, 786432}), World.far_fin(8, World.Masks{0, 0})) == (World.far_word(12, 12, 0, 0), World.far_word(14, 18, 18, 20), World.far_word(8, 12, 0, 0)) : U32 & (U32 & U32)}
+  {(World.far_fin(12, World.Masks{0, 0}), World.far_fin(14, World.Masks{15, 48}), World.far_fin(8, World.Masks{0, 0})) == (World.far_word(12, 12, 12, 12), World.far_word(14, 18, 18, 20), World.far_word(8, 12, 12, 12)) : U32 & (U32 & U32)}
 
 law a_column_s_top_is_its_run_s_or_its_canopy_s:
-  {(World.far_top(World.far_word(12, 16, 16, 18)), World.far_top(World.far_word(20, 20, 0, 0)), World.far_top(World.far_word(12, 12, 14, 17))) == (18, 20, 17) : U32 & (U32 & U32)}
+  {(World.far_top(World.far_word(12, 16, 16, 18)), World.far_top(World.far_word(20, 20, 20, 20)), World.far_top(World.far_word(12, 12, 14, 17))) == (18, 20, 17) : U32 & (U32 & U32)}
 
 law leaves_inside_the_run_are_the_run_s:
-  {(World.far_fin(16, World.Masks{0, 245760}), World.far_fin(18, World.Masks{0, 114688})) == (World.far_word(16, 16, 16, 18), World.far_word(18, 18, 0, 0)) : U32 & U32}
+  {(World.far_fin(16, World.Masks{0, 3}), World.far_fin(18, World.Masks{0, 0})) == (World.far_word(16, 16, 16, 18), World.far_word(18, 18, 18, 18)) : U32 & U32}
 
 law a_far_ground_is_grass_dirt_and_stone:
-  {(World.far_type(World.far_word(20, 20, 0, 0), 19), World.far_type(World.far_word(20, 20, 0, 0), 16), World.far_type(World.far_word(20, 20, 0, 0), 15)) == (0, 1, 2) : U32 & (U32 & U32)}
+  {(World.far_type(World.far_word(20, 20, 20, 20), 19), World.far_type(World.far_word(20, 20, 20, 20), 16), World.far_type(World.far_word(20, 20, 20, 20), 15)) == (0, 1, 2) : U32 & (U32 & U32)}
 
 law a_far_trunk_is_wood_under_its_leaves:
   {(World.far_type(World.far_word(20, 24, 24, 26), 21), World.far_type(World.far_word(20, 24, 24, 26), 25), World.far_type(World.far_word(12, 12, 14, 17), 14)) == (4, 5, 5) : U32 & (U32 & U32)}
 
 law the_far_sea_is_water_over_its_bed:
-  {(World.far_type(World.far_word(9, 12, 0, 0), 11), World.far_type(World.far_word(9, 12, 0, 0), 8)) == (8, 1) : U32 & U32}
+  {(World.far_type(World.far_word(9, 12, 12, 12), 11), World.far_type(World.far_word(9, 12, 12, 12), 8)) == (8, 1) : U32 & U32}
 
 # the far walk goes through the sea to its bed: a sea column is solid to
 # its ground, a trunk's to its wood's top, a hill's to its own
 law the_far_sea_is_not_solid:
-  {(World.far_solid_top(World.far_word(9, 12, 0, 0)), World.far_solid_top(World.far_word(20, 24, 24, 26)), World.far_solid_top(World.far_word(12, 12, 0, 0))) == (9, 24, 12) : U32 & (U32 & U32)}
+  {(World.far_solid_top(World.far_word(9, 12, 12, 12)), World.far_solid_top(World.far_word(20, 24, 24, 26)), World.far_solid_top(World.far_word(12, 12, 12, 12))) == (9, 24, 12) : U32 & (U32 & U32)}
 
 # the sea is its plane over a lower ground, so a map never loaded holds none
 law the_far_sea_is_a_plane_over_its_bed:
-  {(World.far_sea(World.far_word(9, 12, 0, 0)), World.far_sea(World.far_word(20, 24, 24, 26)), World.far_sea(0)) == (True{}, False{}, False{}) : Bool & (Bool & Bool)}
+  {(World.far_sea(World.far_word(9, 12, 12, 12)), World.far_sea(World.far_word(20, 24, 24, 26)), World.far_sea(0)) == (True{}, False{}, False{}) : Bool & (Bool & Bool)}
 
 # --- a solid placed in water shoves the water up ------------------------------
 # What a cell holding b takes of a is what fits, and the shove's probe says
@@ -485,7 +493,7 @@ law mirror_look_is_off_unasked:
   {Water.mirror_on(Looks.in_base(4294967295, 0)) == False{} : Bool}
 
 law mirror_look_keeps_the_ring:
-  {(World.col_at(Looks.in_base(4294967295, 4294967295), 127, 127) % 262144 : U32) == (World.col_at(4294967295, 127, 127) % 262144 : U32) : U32}
+  {World.sec_at(Looks.in_base(4294967295, 4294967295), 127, 127, 127) == World.sec_at(4294967295, 127, 127, 127) : U32}
 
 law caustic_look_reads_back:
   {Water.caustic_on(Looks.in_base(16383, Looks.all_base())) == True{} : Bool}
@@ -524,10 +532,10 @@ law the_tick_grid_survives_the_wrap:
   {Flow.due(1048575, 1) == 1 : U32}
 
 law a_queued_slot_decodes_to_its_column:
-  {Flow.lz_of(World.col_at(135258048, 5, 100), 1048512) == 100 : U32}
+  {Flow.lz_of(World.sec_at(135258048, 5, 70, 100), 1048512) == 100 : U32}
 
 law a_queued_slot_decodes_to_its_column_x:
-  {Flow.lx_of(World.col_at(135258048, 5, 100), 1048512, 1048512, 100) == 5 : U32}
+  {Flow.lx_of(World.sec_at(135258048, 5, 70, 100), 1048512, 1048512, 100) == 5 : U32}
 
 # --- the meadow's map: a word a column, 2^16 past the clouds' map --------
 # The grass's patch reads a column's word at its coordinates mod 256,
@@ -536,44 +544,42 @@ law a_queued_slot_decodes_to_its_column_x:
 # phase above.
 
 law the_meadows_map_wraps_in_its_words:
-  {(Meadow.map_at(0, 0), Meadow.map_at(255, 255), Meadow.map_at(259, 511)) == (458752, 524287, 459775) : U32 & (U32 & U32)}
+  {(Meadow.map_at(0, 0), Meadow.map_at(255, 255), Meadow.map_at(259, 511)) == (2293760, 2359295, 2294783) : U32 & (U32 & U32)}
 
 law a_meadow_word_reads_back:
   {((Meadow.pack(255, 4, 255) % 256 : U32), Meadow.flower(Meadow.pack(255, 4, 255)), Meadow.phase(Meadow.pack(255, 4, 255))) == (255, 4, 255) : U32 & (U32 & U32)}
 
-# --- the leaf plane: a column's leaves and torches -------------------------
-# The walks read one of a column's sixteen words for them: bit y
-# where the column's block y is leaves and solid, or a torch in a cell
-# neither solid nor wet.
-
-law the_flow_s_marks_follow_the_meadows_map:
-  {(World.mark_at(0), World.mark_at(262128)) == ((Meadow.map_at(255, 255) + 1 : U32), 540671) : U32 & U32}
+# --- the leaf plane: a section's leaves and torches ------------------------
+# The walks read one of a section's words for them: bit y where its block y
+# is leaves and solid, or a torch in a cell neither solid nor wet.
 
 # A walk's place, moved by one sum a step, against the column (x, z) that
-# the steps (sx, sz) reach: its slot, and whether it is in the window.
-def place_checks(n: Nat, +q: U32, +go: U32, +base: U32, +x: U32, +z: U32, +sx: U32, +sz: U32) -> Bool:
+# the steps (sx, sz) reach: the slot of its section over y, and whether it
+# is in the window.
+def place_checks(n: Nat, +q: U32, +go: U32, +base: U32, +y: U32, +x: U32, +z: U32, +sx: U32, +sz: U32) -> Bool:
   match n:
     case 0n: True{}
     case 1n+k:
       +in = (x < 128 : U32) && (z < 128 : U32)
-      Bool.not(Bool.xor(Walk.within(q), in)) && (Bool.not(in) || U32.is_eq(Walk.slot_of(q), World.col_at(base, x, z)))
-        && place_checks(k, (q + go : U32), go, base, (x + sx : U32), (z + sz : U32), sx, sz)
+      Bool.not(Bool.xor(Walk.within(q), in)) && (Bool.not(in) || U32.is_eq(Walk.slot_of(q), World.sec_at(base, x, y, z)) && U32.is_eq(Walk.low_of(q), (y .&. 96 : U32)))
+        && place_checks(k, (q + go : U32), go, base, y, (x + sx : U32), (z + sz : U32), sx, sz)
 
-def place_check(+up: Bool, +along_x: Bool, +base: U32, +x: U32, +z: U32) -> Bool:
+def place_check(+up: Bool, +along_x: Bool, +base: U32, +x: U32, +y: U32, +z: U32) -> Bool:
   +s = Bool.pick(U32, up, 1, (0 - 1 : U32))
-  place_checks(60n, Walk.place(True{}, up, up, base, x, z), Bool.pick(U32, along_x, Walk.go_x(up), Walk.go_z(up)), base, x, z,
+  place_checks(60n, Walk.place(True{}, up, up, base, x, y, z), Bool.pick(U32, along_x, Walk.go_x(up), Walk.go_z(up)), base, y, x, z,
     Bool.pick(U32, along_x, s, 0), Bool.pick(U32, along_x, 0, s))
 
 law a_walk_s_place_is_its_column_s_slot_to_the_window_s_side:
-  {(place_check(True{}, True{}, 16300, 97, 3), place_check(False{}, True{}, 5, 40, 127), place_check(True{}, False{}, 16300, 97, 90), place_check(False{}, False{}, 5, 0, 31))
+  {(place_check(True{}, True{}, 16300, 97, 0, 3), place_check(False{}, True{}, 5, 40, 40, 127), place_check(True{}, False{}, 16300, 97, 95, 90), place_check(False{}, False{}, 5, 0, 127, 31))
     == (True{}, True{}, True{}, True{}) : Bool & Bool & Bool & Bool}
 
 law a_leaf_mask_marks_the_solid_leaves:
   {World.plane(World.col6(270, 349264, 5, 0, 0, 0)) == 266 : U32}
 
 # --- the torch: type 9, standing in a cell it leaves open ------------------
-# It is in neither mask and rides the leaf plane; the break of the block
-# under it takes it, and water that comes into its cell puts it out.
+# It is in neither mask and rides the leaf plane; its break leaves nothing,
+# the block's under it breaks it too (World.edit, test/torch.bend), and
+# water that comes into its cell puts it out.
 
 law a_torch_is_not_solid:
   {World.masks(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9)) == (1, 0) : U32 & U32}
@@ -581,31 +587,24 @@ law a_torch_is_not_solid:
 law a_torch_rides_the_leaf_plane:
   {World.plane(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9)) == 2 : U32}
 
-law the_break_under_a_torch_takes_it:
-  {World.edit_col(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9), 0, False{}, 0) == World.col6(0, 0, 0, 0, 0, 0) : World.Col}
+law a_torch_s_break_leaves_nothing:
+  {World.edit_col(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9), 1, False{}, 0) == World.col6(1, 0, 0, 0, 0, 0) : World.Col}
 
 law water_puts_a_torch_out:
   {World.plane(World.pour_col(World.edit_col(World.col6(1, 0, 0, 0, 0, 0), 1, True{}, 9), 1, 255)) == 0 : U32}
 
-# --- the blocks' light: a nibble a cell, past the leaf plane ---------------
-# A column's own light holds 14 in a torch's cell and none elsewhere; the
-# rounds spread it one less a step from there, which test/light.bend
-# checks on worlds the checker cannot hold.
-
-law the_light_follows_the_flow_s_marks:
-  {(World.light_at(0), (World.light_at(262128) + 3 : U32)) == ((World.mark_at(262128) + 1 : U32), 606207) : U32 & U32}
-
-# The frame's camera lies past the light's plane, 32 words, its pixels past
+# --- the frame's words ------------------------------------------------------
+# The frame's camera lies past the meadow's map, 32 words, its pixels past
 # it and the 32 that count their blocks, their air past them and a row of
 # blocks more, the corners of their tiles past as many again and 32 of their
-# own, and the array has room for all: 2^21 words at the player's 735x462,
-# 2^22 with a ray for every point of the same screen.
-law the_screen_follows_the_light:
+# own, and the array has room for all: 2^22 words at the player's 735x462,
+# 2^23 with a ray for every point of the same screen.
+law the_screen_follows_the_maps:
   {(Camera.cam_word(), Screen.place(Screen.pixels(735, 462), 0, 0), Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 0), Screen.place(Screen.corners(Screen.pixels(735, 462)), 0, 0))
-    == ((World.light_at(262128) + 4 : U32), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
+    == ((Meadow.map_at(255, 255) + 1 : U32), (Camera.cam_word() + 64 : U32), Screen.place(Screen.pixels(735, 462), 0, 468), (Screen.place(Screen.airs(Screen.pixels(735, 462)), 0, 468) + 32 : U32)) : U32 & U32 & U32 & U32}
 
 law the_array_holds_the_screen:
-  {(Screen.room(735, 462), Screen.room(1470, 924)) == (21n, 22n) : Nat & Nat}
+  {(Screen.room(735, 462), Screen.room(1470, 924)) == (22n, 23n) : Nat & Nat}
 
 law a_torch_lights_its_cell_fourteen:
   {(World.lit_byte(8n, 1, 0, 0), World.lit_byte(8n, 128, 0, 0)) == (14, 3758096384) : U32 & U32}

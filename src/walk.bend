@@ -22,22 +22,26 @@ import ./heights.bend as Heights
 def inside(+n: F32, +cx: F32, +cz: F32) -> Bool:
   (cx >= 0.0 : F32) && (cx < n : F32) && (cz >= 0.0 : F32) && (cz < n : F32)
 
-# A column of the window and how far the walk is from the window's sides,
+# A section of the window and how far the walk is from the window's sides,
 # in one word that a step moves by one sum: bits 0..13 the column's place
 # in the ring, 14 and 15 its carry, 16..22 and 23..29 the columns left
-# along x and along z, over 64 while the walk is inside.
+# along x and along z, over 64 while the walk is inside, and 30 and 31 the
+# section, from the floor up.
 def left(in: Bool, up: Bool, +x: U32) -> U32:
   Bool.pick(U32, in, (64 + U32.min(Bool.pick(U32, up, (127 - x : U32), x), 63) : U32), 63)
 
-def place(+in: Bool, ux: Bool, uz: Bool, +base: U32, +x: U32, +z: U32) -> U32:
-  ((((base + x * 128 + z) .&. 16383) + 16384) + (left(in, ux, x) + left(in, uz, z) * 128) * 65536 : U32)
+def place(+in: Bool, ux: Bool, uz: Bool, +base: U32, +x: U32, +y: U32, +z: U32) -> U32:
+  ((((base + x * 128 + z) .&. 16383) + 16384) + (left(in, ux, x) + left(in, uz, z) * 128) * 65536 + (y / 32) * 1073741824 : U32)
 
 def go_x(up: Bool) -> U32: Bool.pick(U32, up, (128 - 65536 : U32), (0 - 128 - 65536 : U32))
 def go_z(up: Bool) -> U32: Bool.pick(U32, up, (1 - 8388608 : U32), (0 - 1 - 8388608 : U32))
 
 def within(+q: U32) -> Bool: U32.is_eq((q .&. 541065216 : U32), 541065216)
 
-def slot_of(+q: U32) -> U32: ((q .&. 16383) * 16 : U32)
+def slot_of(+q: U32) -> U32: ((q .&. 16383) * 32 + q / 1073741824 * 524288 : U32)
+
+# the first height of its section
+def low_of(+q: U32) -> U32: (q / 1073741824 * 32 : U32)
 
 # The leaves' holes: a leaf block's face is an 8x8 tile of texels, as its
 # texture is, and `open` in a hundred of them are open; a walk that enters
@@ -85,9 +89,9 @@ def swayed(moving: Bool, +wind: U32, +open: U32, +s: U32, +vy: F32, +axis: F32, 
 def open_texel(+open: U32, +wind: U32, +s: U32, +y: F32, +axis: F32, +fx: F32, +fy: F32, +fz: F32) -> Bool:
   swayed((wind > 0 : U32), wind, open, s, y, axis, Bool.pick(F32, (axis < 0.5 : F32), fy, fx), Bool.pick(F32, (axis > 1.5 : F32), fy, fz))
 
-# the height whose bit is m
-def height(+m: U32) -> F32:
-  F32.from_nat(U32.log2(m))
+# the height whose bit is m in the section at q
+def height(+q: U32, +m: U32) -> F32:
+  U32.to_f32((low_of(q) + U32.from_nat(U32.log2(m)) : U32))
 
 # A cell of the leaf plane the eye's walk comes into: a leaf block, open
 # where its texel is with the leaves' look on, or a torch's cell (not
@@ -104,13 +108,13 @@ def through(some: Bool, solid: Bool, +leaf: Bool, +wind: U32, +q: U32, +m: U32, 
     case True{}:
       match solid:
         case True{}:
-          Bool.pick(F32, leaf && open_texel(gaps(), wind, (q .&. 16383 : U32), height(m), U32.to_f32((axis - 1 : U32)), along(dx, mx, t), along(dy, my, t), along(dz, mz, t)), (0.0 - 1.0 : F32), 0.0)
+          Bool.pick(F32, leaf && open_texel(gaps(), wind, (q .&. 16383 : U32), height(q, m), U32.to_f32((axis - 1 : U32)), along(dx, mx, t), along(dy, my, t), along(dz, mz, t)), (0.0 - 1.0 : F32), 0.0)
         case False{}:
           Torch.stick(dx, dy, dz, along(dx, mx, t), along(dy, my, t), along(dz, mz, t), ex, ey, ez)
 
-# The column a ray is in: its solid cells, its water, its leaves and
-# torches (Layout.leaf_at), all of one line of memory, read as the ray
-# enters each cell. The dry specialization keeps the water's load out of
+# The section a ray is in: its solid cells, its water, its leaves and
+# torches (Layout.leaf_at), its air over a solid block (Layout.floor_at),
+# all of one line of memory, read as the ray enters each cell. The dry specialization keeps the water's load out of
 # the profile's off row. With partial water in the window (~partial,
 # Looks.partial) it reads the partial mask too: bit y says the cell holds less than 255 units, so it is water only under its plane, and
 # the loop clips the wet segment to it. Only such a cell, rare, reads its
@@ -118,13 +122,13 @@ def through(some: Bool, solid: Bool, +leaf: Bool, +wind: U32, +q: U32, +m: U32, 
 # being [max(t, lo), min(next, hi)). Without partial water the loop is the
 # full-cell one, its segment [t, next).
 type Column is Data:
-  Column{solid: U32, water: U32, leaf: U32, lo: F32, hi: F32}
+  Column{solid: U32, water: U32, leaf: U32, floor: U32, lo: F32, hi: F32}
 
 def inf() -> F32: 1000000000.0
 
 # a column whose cell here is water whole, or not at all
-def whole(solid: U32, water: U32, leaf: U32) -> Column:
-  Column{solid, water, leaf, (0.0 - inf() : F32), inf()}
+def whole(solid: U32, water: U32, leaf: U32, floor: U32) -> Column:
+  Column{solid, water, leaf, floor, (0.0 - inf() : F32), inf()}
 
 # The plane of a partial cell is `frac` above the cell's floor, which a
 # descending ray meets at my, and 1 - frac under its top, which a rising
@@ -134,47 +138,51 @@ def whole(solid: U32, water: U32, leaf: U32) -> Column:
 # is wet from the plane on (lo), a rising one up to it (hi). The plane
 # entry of a descending ray is a top entry, as a top face's is
 # (Water.crossed_top).
-def plane_fin(solid: U32, water: U32, leaf: U32, +y: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
+def plane_fin(solid: U32, water: U32, leaf: U32, floor: U32, +y: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, word) = r
   +frac = (U32.to_f32(World.byte_get(word, y)) / 255.0 : F32)
   +sp = (my - Bool.pick(F32, up, (1.0 - frac : F32), frac) * ey : F32)
-  (w, Column{solid, water, leaf, Bool.pick(F32, up, (0.0 - inf() : F32), sp), Bool.pick(F32, up, sp, inf())})
+  (w, Column{solid, water, leaf, floor, Bool.pick(F32, up, (0.0 - inf() : F32), sp), Bool.pick(F32, up, sp, inf())})
 
-def plane_if(part: Bool, w: Array<U32>, solid: U32, water: U32, leaf: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32) -> Array<U32> & Column:
+def plane_if(part: Bool, w: Array<U32>, solid: U32, water: U32, leaf: U32, floor: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32) -> Array<U32> & Column:
   match part:
     case False{}:
-      (w, whole(solid, water, leaf))
+      (w, whole(solid, water, leaf, floor))
     case True{}:
       +y = U32.from_nat(U32.log2(m))
-      plane_fin(solid, water, leaf, y, up, my, ey, Array.get(U32, w, Layout.amount_at(slot, y)))
+      plane_fin(solid, water, leaf, floor, y, up, my, ey, Array.get(U32, w, Layout.amount_at(slot, y)))
 
-def partial_fin(solid: U32, +water: U32, leaf: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
+def partial_fin(solid: U32, +water: U32, leaf: U32, floor: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, partial) = r
-  plane_if(Util.on((partial .&. water : U32), m), w, solid, water, leaf, slot, m, up, my, ey)
+  plane_if(Util.on((partial .&. water : U32), m), w, solid, water, leaf, floor, slot, m, up, my, ey)
 
-def water_fin(partial: Bool, solid: U32, leaf: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
+def water_fin(partial: Bool, solid: U32, leaf: U32, floor: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   match partial:
     case False{}:
       (w, water) = r
-      (w, whole(solid, water, leaf))
+      (w, whole(solid, water, leaf, floor))
     case True{}:
       (w, water) = r
-      partial_fin(solid, water, leaf, slot, m, up, my, ey, Array.get(U32, w, Layout.partial_at(slot)))
+      partial_fin(solid, water, leaf, floor, slot, m, up, my, ey, Array.get(U32, w, Layout.partial_at(slot)))
 
-def leaf_fin(water: Bool, partial: Bool, solid: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
+def floor_fin(water: Bool, partial: Bool, solid: U32, leaf: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   match water:
     case False{}:
-      (w, leaf) = r
-      (w, whole(solid, 0, leaf))
+      (w, floor) = r
+      (w, whole(solid, 0, leaf, floor))
     case True{}:
-      (w, leaf) = r
-      water_fin(partial, solid, leaf, slot, m, up, my, ey, Array.get(U32, w, Layout.water_at(slot)))
+      (w, floor) = r
+      water_fin(partial, solid, leaf, floor, slot, m, up, my, ey, Array.get(U32, w, Layout.water_at(slot)))
+
+def leaf_fin(water: Bool, partial: Bool, solid: U32, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
+  (w, leaf) = r
+  floor_fin(water, partial, solid, leaf, slot, m, up, my, ey, Array.get(U32, w, Layout.floor_at(slot)))
 
 def solid_fin(water: Bool, partial: Bool, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32, r: Array<U32> & U32) -> Array<U32> & Column:
   (w, solid) = r
   leaf_fin(water, partial, solid, slot, m, up, my, ey, Array.get(U32, w, Layout.leaf_at(slot)))
 
-# the column at a slot as the ray enters the cell of it whose bit is m
+# the section at a slot as the ray enters the cell of it whose bit is m
 def column_words(~water: Bool, ~partial: Bool, w: Array<U32>, +slot: U32, +m: U32, +up: Bool, +my: F32, +ey: F32) -> Array<U32> & Column:
   solid_fin(water, partial, slot, m, up, my, ey, Array.get(U32, w, slot))
 
@@ -223,9 +231,10 @@ def dda_end(c: U32, t: F32, rim: F32, rim_end: F32, tr: Water.Trace, r: Array<U3
 # A step a cell, 60 at most: the loop ends where the walk does, at its hit
 # or out of the window. The 32 lanes of a SIMD group draw one block of 8x4
 # pixels (Screen.lane) and leave it close together. Its state, which every
-# step carries, is the column's place (place), the distances to the next
+# step carries, is the section's place (place), the distances to the next
 # sides and the bit of the height the ray is at, m, which moves one bit a
-# step up or down and is 0 once the walk is over.
+# step up or down, round into the next section, and is 0 once the walk is
+# over.
 def dda(~water: Bool, ~partial: Bool, fuel: Nat, go: Bool, +qx: U32, +qz: U32, +dx: F32, +dy: F32, +dz: F32, +ex: F32, +ey: F32, +ez: F32, +leafy: Bool, +wind: U32,
         +q: U32, +mx: F32, +my: F32, +mz: F32, +m: U32, +axis: U32, +c: U32, +t: F32, +rim: F32, +rim_end: F32, +tr: Water.Trace, r: Array<U32> & Column) -> Array<U32> & Ray:
   match fuel:
@@ -237,21 +246,24 @@ def dda(~water: Bool, ~partial: Bool, fuel: Nat, go: Bool, +qx: U32, +qz: U32, +
           dda_end(c, t, rim, rim_end, tr, r)
         case True{}:
           (w, words) = r
-          Column{+solid, +wets, +leaf, +lo, +hi} = words
+          Column{+solid, +wets, +leaf, +floor, +lo, +hi} = words
           +up = (dy > 0.0 : F32)
           +block = Util.on(solid, m)
           +stop = through(Util.on((solid .|. leaf : U32), m), block, leafy && Util.on(leaf, m), wind, q, m, axis, t, mx, my, mz, dx, dy, dz, ex, ey, ez)
           +here = (stop >= 0.0 : F32)
           +ux = (mx < my : F32) && (mx < mz : F32)
           +uy = Bool.not(ux) && (my < mz : F32)
-          +nq = (q + Bool.pick(U32, ux, qx, Bool.pick(U32, uy, 0, qz)) : U32)
+          +rm = Bool.pick(U32, up, (m * 2 + m / 2147483648 : U32), (m / 2 + m * 2147483648 : U32))
+          +past = uy && Util.on(rm, Bool.pick(U32, up, 1, 2147483648))
+          +nq = (q + Bool.pick(U32, ux, qx, Bool.pick(U32, uy, Bool.pick(U32, past, Bool.pick(U32, up, 1073741824, 3221225472), 0), qz)) : U32)
           +nmy = Bool.pick(F32, uy, (my + ey : F32), my)
-          +nm = Bool.pick(U32, here || Bool.not(within(nq)), 0, Bool.pick(U32, uy, Bool.pick(U32, up, U32.shl(m), U32.shr(m)), m))
+          +out = past && Bool.not(Bool.xor(up, (nq < q : U32)))
+          +nm = Bool.pick(U32, here || out || Bool.not(within(nq)), 0, Bool.pick(U32, uy, rm, m))
           +nt = Bool.pick(F32, here, (t + stop : F32), F32.min(mx, F32.min(my, mz)))
           +ws = seg_start(partial, t, lo)
           +we = seg_end(partial, nt, hi)
           +wet = Util.on(wets, m) && (ws < we : F32)
-          +over = Util.on(((solid * 2) .&. U32.not(solid) : U32), m)
+          +over = Util.on(floor, m)
             && Bool.pick(Bool, up, ((my - t : F32) > ((1.0 - Grass.top()) * ey : F32) : F32), ((my - nt : F32) < (Grass.top() * ey : F32) : F32))
           dda(~water, ~partial, f, (nm > 0 : U32), qx, qz, dx, dy, dz, ex, ey, ez, leafy, wind, nq,
               Bool.pick(F32, ux, (mx + ex : F32), mx), nmy, Bool.pick(F32, ux || uy, mz, (mz + ez : F32)), nm, Bool.pick(U32, ux, 1, Bool.pick(U32, uy, 2, 3)),
@@ -275,7 +287,7 @@ def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32
   +my = (t0 + Util.to_side(dy, py, vy) / ay : F32)
   +in = inside(128.0, vx, vz)
   +m = Bool.pick(U32, in, Util.bit(F32.to_u32(vy)), 0)
-  +q = place(in, (dx > 0.0 : F32), (dz > 0.0 : F32), base, F32.to_u32(vx), F32.to_u32(vz))
+  +q = place(in, (dx > 0.0 : F32), (dz > 0.0 : F32), base, F32.to_u32(vx), F32.to_u32(vy), F32.to_u32(vz))
   dda(~water, ~partial, fuel, True{}, go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), dx, dy, dz, (1.0 / ax : F32), (1.0 / ay : F32), (1.0 / az : F32), Util.on(fl, Looks.holes()), wind, q,
     (t0 + Util.to_side(dx, px, vx) / ax : F32), my,
     (t0 + Util.to_side(dz, pz, vz) / az : F32), m, 2, 0, t0, (0.0 - 1.0 : F32), 0.0, Water.no_water(),
@@ -283,14 +295,15 @@ def walk_from(~water: Bool, ~partial: Bool, fuel: Nat, w: Array<U32>, +base: U32
 
 # ---------- the glance: the sun's walk over the solid bits ----------
 # The walk towards the sun, or the moon once it has set, for a shadow and
-# the shafts. It always climbs, so a step crosses a column: the heights
-# the ray passes in it are a run of bits, and the way is closed if a block
-# stands in that run, but for the leaves' open texels (open in a hundred;
+# the shafts. It always climbs, and under 32 cells, so a step crosses a
+# column, seen as the 32 heights from the one the ray starts at (low): the
+# heights the ray passes in it are a run of bits, and the way is closed if
+# a block stands in that run, but for the leaves' open texels (open in a hundred;
 # 0 opens none). Every ray of the frame climbs at one rate, so the walk
 # takes the steps the cells of its reach need (columns), the same in every
 # lane, whatever it meets. It ends n cells on, a side or a floor crossed
-# into each: end is the height of the last in the column, one less a column
-# on. It says whether the way is closed.
+# into each: end is the last's place over low in the column, one less a
+# column on. It says whether the way is closed.
 type Glance is Data:
   Glance{bits: U32, leaf: U32}
 
@@ -299,21 +312,23 @@ def columns(+n: F32, +dx: F32, +dy: F32, +dz: F32) -> Nat:
   +h = (F32.abs(dx) + F32.abs(dz) : F32)
   U32.to_nat(F32.to_u32((1.0 + F32.min((1.0 + n * h / (h + dy) : F32), n) : F32)))
 
-def looked_fin(+in: Bool, +open: U32, bits: U32, r: Array<U32> & U32) -> Array<U32> & Glance:
-  (w, leaf) = r
-  (w, Glance{Bool.pick(U32, in, bits, 0), Bool.pick(U32, in && (open > 0 : U32), leaf, 0)})
+# 32 heights from the kth of a section on, out of its mask and of the next's
+def spliced(+mask: U32, +over: U32, +k: U32) -> U32:
+  (U32.shrn(mask, U32.to_nat(k)) .|. U32.shln(over, U32.to_nat((32 - k : U32))) : U32)
 
-def looked_leaf(+in: Bool, +slot: U32, +open: U32, r: Array<U32> & U32) -> Array<U32> & Glance:
-  (w, bits) = r
-  looked_fin(in, open, bits, Array.get(U32, w, Layout.leaf_at(slot)))
+def looked_fin(+in: Bool, +k: U32, +open: U32, r: Array<U32> & Util.Four) -> Array<U32> & Glance:
+  (w, f) = r
+  Util.Four{bits, leaf, over, over_leaf} = f
+  (w, Glance{Bool.pick(U32, in, spliced(bits, over, k), 0), Bool.pick(U32, in && (open > 0 : U32), spliced(leaf, over_leaf, k), 0)})
 
-# the next column's blocks and leaves, none past the window's sides
-def looked(+q: U32, +open: U32, w: Array<U32>) -> Array<U32> & Glance:
-  looked_leaf(within(q), slot_of(q), open, Array.get(U32, w, slot_of(q)))
+# the next column's blocks and leaves from the kth height of the section on,
+# none past the window's sides
+def looked(+q: U32, +k: U32, +open: U32, w: Array<U32>) -> Array<U32> & Glance:
+  looked_fin(within(q), k, open, Util.fours(w, slot_of(q), Layout.leaf_at(slot_of(q)), Layout.over_at(slot_of(q)), (Layout.over_at(slot_of(q)) + 1 : U32)))
 
 # whether a leaf cell of the run (cells) closes the way: the ray comes into
 # the lowest by its floor, or by the side the walk came into the column by
-def leaves_shut(n: Nat, more: Bool, +shut: Bool, +cells: U32, +t0: F32, +side: F32, +s: U32, +mx: F32, +mz: F32,
+def leaves_shut(n: Nat, more: Bool, +shut: Bool, +low: U32, +cells: U32, +t0: F32, +side: F32, +s: U32, +mx: F32, +mz: F32,
                 +oy: F32, +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32) -> Bool:
   match n:
     case 0n:
@@ -323,29 +338,29 @@ def leaves_shut(n: Nat, more: Bool, +shut: Bool, +cells: U32, +t0: F32, +side: F
         case False{}:
           shut
         case True{}:
-          +y = F32.from_nat(U32.log2((cells .&. (0 - cells) : U32)))
+          +y = U32.to_f32((low + U32.from_nat(U32.log2((cells .&. (0 - cells) : U32))) : U32))
           +tp = ((y - oy) / dy : F32)
           +t = F32.max(tp, t0)
           +rest = (cells .&. (cells - 1) : U32)
           +closed = Bool.not(open_texel(open, wind, s, y, Bool.pick(F32, (tp >= t0 : F32) || (t0 <= 0.0 : F32), 1.0, side),
             along(dx, mx, t), F32.clamp((oy + dy * t - y : F32), 0.0, 1.0), along(dz, mz, t)))
-          leaves_shut(k, (rest > 0 : U32) && Bool.not(closed), closed, rest, t0, side, s, mx, mz, oy, dx, dy, dz, open, wind)
+          leaves_shut(k, (rest > 0 : U32) && Bool.not(closed), closed, low, rest, t0, side, s, mx, mz, oy, dx, dy, dz, open, wind)
 
-def shut_by(some: Bool, +cells: U32, +q: U32, +mx: F32, +mz: F32, +ex: F32, +ez: F32,
+def shut_by(some: Bool, +low: U32, +cells: U32, +q: U32, +mx: F32, +mz: F32, +ex: F32, +ez: F32,
             +oy: F32, +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32) -> Bool:
   match some:
     case False{}:
       False{}
     case True{}:
-      leaves_shut(32n, True{}, False{}, cells, F32.max(F32.max((mx - ex : F32), (mz - ez : F32)), 0.0), Bool.pick(F32, (mx - ex > mz - ez : F32), 0.0, 2.0),
+      leaves_shut(32n, True{}, False{}, low, cells, F32.max(F32.max((mx - ex : F32), (mz - ez : F32)), 0.0), Bool.pick(F32, (mx - ex > mz - ez : F32), 0.0, 2.0),
         (q .&. 16383 : U32), mx, mz, oy, dx, dy, dz, open, wind)
 
 def glance_end(shut: Bool, r: Array<U32> & Glance) -> Array<U32> & Bool:
   (w, l) = r
   (w, shut)
 
-def glance(fuel: Nat, +qx: U32, +qz: U32, +ex: F32, +ez: F32, +oy: F32, +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32,
-           +q: U32, +mx: F32, +mz: F32, +low: U32, +end: U32, +shut: Bool, r: Array<U32> & Glance) -> Array<U32> & Bool:
+def glance(fuel: Nat, +qx: U32, +qz: U32, +ex: F32, +ez: F32, +low: U32, +oy: F32, +dx: F32, +dy: F32, +dz: F32, +open: U32, +wind: U32,
+           +q: U32, +mx: F32, +mz: F32, +from: U32, +end: U32, +shut: Bool, r: Array<U32> & Glance) -> Array<U32> & Bool:
   match fuel:
     case 0n:
       glance_end(shut, r)
@@ -353,13 +368,13 @@ def glance(fuel: Nat, +qx: U32, +qz: U32, +ex: F32, +ez: F32, +oy: F32, +dx: F32
       (w, l) = r
       Glance{+bits, +leaf} = l
       +ux = (mx < mz : F32)
-      +top = Util.bit(U32.min(F32.to_u32((oy + dy * F32.min(mx, mz) : F32)), end))
-      +run = (bits .&. (top * 2 - low) : U32)
+      +top = Util.bit(U32.min((F32.to_u32((oy + dy * F32.min(mx, mz) : F32)) - low : U32), end))
+      +run = (bits .&. (top * 2 - from) : U32)
       +hard = ((run .&. U32.not(leaf)) > 0 : U32)
-      +closed = shut || hard || shut_by((run > 0 : U32) && Bool.not(hard || shut), run, q, mx, mz, ex, ez, oy, dx, dy, dz, open, wind)
+      +closed = shut || hard || shut_by((run > 0 : U32) && Bool.not(hard || shut), low, run, q, mx, mz, ex, ez, oy, dx, dy, dz, open, wind)
       +nq = (q + Bool.pick(U32, ux, qx, qz) : U32)
-      glance(f, qx, qz, ex, ez, oy, dx, dy, dz, open, wind, nq, Bool.pick(F32, ux, (mx + ex : F32), mx), Bool.pick(F32, ux, mz, (mz + ez : F32)), top, (end - 1 : U32), closed,
-        looked(nq, open, w))
+      glance(f, qx, qz, ex, ez, low, oy, dx, dy, dz, open, wind, nq, Bool.pick(F32, ux, (mx + ex : F32), mx), Bool.pick(F32, ux, mz, (mz + ez : F32)), top, (end - 1 : U32), closed,
+        looked(nq, (low % 32 : U32), open, w))
 
 # the glance over n cells from o
 def run_glance(+n: F32, w: Array<U32>, +base: U32, +ln: Util.Line, +open: U32, +wind: U32) -> Array<U32> & Bool:
@@ -368,11 +383,12 @@ def run_glance(+n: F32, w: Array<U32>, +base: U32, +ln: Util.Line, +open: U32, +
   +vz = F32.floor(oz)
   +ex = (1.0 / Util.pace(dx) : F32)
   +ez = (1.0 / Util.pace(dz) : F32)
-  +q = place(inside(128.0, vx, vz), (dx > 0.0 : F32), (dz > 0.0 : F32), base, F32.to_u32(vx), F32.to_u32(vz))
-  glance(columns(n, dx, dy, dz), go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), ex, ez, oy, dx, dy, dz, open, wind, q,
+  +low = F32.to_u32(oy)
+  +q = place(inside(128.0, vx, vz), (dx > 0.0 : F32), (dz > 0.0 : F32), base, F32.to_u32(vx), low, F32.to_u32(vz))
+  glance(columns(n, dx, dy, dz), go_x((dx > 0.0 : F32)), go_z((dz > 0.0 : F32)), ex, ez, low, oy, dx, dy, dz, open, wind, q,
          (Util.to_side(dx, ox, vx) * ex : F32),
-         (Util.to_side(dz, oz, vz) * ez : F32), Util.bit(F32.to_u32(oy)), F32.to_u32((oy + n : F32)), False{},
-         looked(q, open, w))
+         (Util.to_side(dz, oz, vz) * ez : F32), 1, (F32.to_u32((oy + n : F32)) - low : U32), False{},
+         looked(q, (low % 32 : U32), open, w))
 
 # ---------- the far walk: the columns beyond the window ----------
 # A ray the window let go on continues over the far map (World.far_at),
@@ -434,7 +450,7 @@ def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32,
           +sea = World.far_sea(word)
           +run = U32.to_f32(World.far_solid_top(word))
           +lb = U32.to_f32(World.far_low(word))
-          +lt = U32.to_f32(World.far_high(word))
+          +lt = U32.to_f32(World.far_top(word))
           +kx = (F32.floor((cx * 0.25 : F32)) * 4.0 : F32)
           +kz = (F32.floor((cz * 0.25 : F32)) * 4.0 : F32)
           +tcx = ((cx + px1 - fox) * ix : F32)

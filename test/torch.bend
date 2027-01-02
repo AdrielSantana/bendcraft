@@ -10,7 +10,7 @@ import ../src/torch.bend as Torch
 import ../src/util.bend as Util
 
 def empty() -> World.World:
-  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.bare(Layout.depth(), 0, 0)
 
 # stone at (64, 9, 65) with a torch on it, and stone two cells behind
 def lit() -> World.World:
@@ -30,7 +30,7 @@ def plane_fin(r: Array<U32> & U32) -> U32:
 
 def plane(w: World.World) -> U32:
   World.W{ring, meta} = w
-  plane_fin(Array.get(U32, ring, Layout.leaf_at(World.col_at(0, 64, 65))))
+  plane_fin(Array.get(U32, ring, Layout.leaf_at(World.sec_at(0, 64, 0, 65))))
 
 # what a walk from (x, 10.3, 63.5) along z meets: its code and distance
 def walked_fin(r: Array<U32> & Walk.Ray) -> U32 & F32:

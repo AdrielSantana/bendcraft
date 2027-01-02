@@ -231,10 +231,6 @@ def cell(+fm: U32, +per: F32, +seed: U32, +i: F32, +j: F32) -> U32:
   +m = F32.to_u32((256.0 * per - 1.0 : F32))
   Sky.star_hash(((F32.to_u32((Clouds.corner_x(fm) * per + i : F32)) .&. m) + seed : U32), (F32.to_u32((Clouds.corner_z(fm) * per + j : F32)) .&. m : U32))
 
-# whether a column's block at y - 1 is solid and its cell at y air
-def floor_top(+mask: U32, +y: F32) -> Bool:
-  U32.is_eq((U32.shrn(mask, U32.to_nat(F32.to_u32((y - 1.0 : F32)))) .&. 3 : U32), 1)
-
 def daisy() -> U32: Util.rgb(236, 236, 226)
 
 # the flowers: dandelion, daisy, poppy, cornflower, clover
@@ -265,28 +261,44 @@ def patch_word(+y: F32, +xw: F32, +ck: U32, +soak: F32, +ifp: F32, r: Array<U32>
   (w, Patch{y, tall, (1.0 / tall : F32), F32.clamp((0.6 + wild : F32), 0.0, 1.0), (gusting(xw, ck, ((byte(Meadow.phase(word)) - 0.5) * 3.4 : F32)) * 0.07 : F32),
     (F32.clamp(((0.45 - wild) * 3.0 : F32), 0.0, 1.0) * 0.04 : F32), bloom(Meadow.flower(word)), soak, ifp})
 
-def patch_grass(grass: Bool, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +soak: F32, +ifp: F32, w: Array<U32>) -> Array<U32> & Patch:
+def patch_soak(+bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +ifp: F32, r: Array<U32> & F32) -> Array<U32> & Patch:
+  (w, soak) = r
+  +xw = (bx + Clouds.corner_x(fm) : F32)
+  patch_word(y, (xw + 0.5 : F32), ck, soak, ifp,
+    Array.get(U32, w, Meadow.map_at(F32.to_u32(xw), F32.to_u32((bz + Clouds.corner_z(fm) : F32)))))
+
+def soaked_fin(+wet: F32, +y: F32, r: Array<U32> & U32) -> Array<U32> & F32:
+  (w, roof) = r
+  (w, Wet.reached(False{}, wet, y, roof))
+
+# what of the wet reaches the floor at y: a dry world reads no roof
+def soaked(rainy: Bool, w: Array<U32>, +base: U32, +bx: F32, +bz: F32, +y: F32, +wet: F32) -> Array<U32> & F32:
+  match rainy:
+    case False{}:
+      (w, 0.0)
+    case True{}:
+      soaked_fin(wet, y, World.roof_of(w, base, F32.to_u32(bx), F32.to_u32(bz)))
+
+def patch_grass(grass: Bool, +base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, w: Array<U32>) -> Array<U32> & Patch:
   match grass:
     case False{}:
       (w, Patch{(0.0 - 1.0 : F32), 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, ifp})
     case True{}:
-      +xw = (bx + Clouds.corner_x(fm) : F32)
-      patch_word(y, (xw + 0.5 : F32), ck, soak, ifp,
-        Array.get(U32, w, Meadow.map_at(F32.to_u32(xw), F32.to_u32((bz + Clouds.corner_z(fm) : F32)))))
+      patch_soak(bx, bz, y, fm, ck, ifp, soaked((wet > 0.0 : F32), w, base, bx, bz, y, wet))
 
-def patch_type(+mask: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
+def patch_type(+floor: U32, +base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
   (w, +word) = r
-  patch_grass(floor_top(mask, y) && U32.is_eq(World.nib_get(word, F32.to_u32((y - 1.0 : F32))), 0), bx, bz, y, fm, ck, Wet.reached(False{}, wet, y, mask), ifp, w)
+  patch_grass(Util.on(floor, Util.bit(F32.to_u32(y))) && U32.is_eq(World.nib_get(word, F32.to_u32((y - 1.0 : F32))), 0), base, bx, bz, y, fm, ck, wet, ifp, w)
 
-def patch_mask(+base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
-  (w, +mask) = r
-  patch_type(mask, bx, bz, y, fm, ck, wet, ifp,
-    Array.get(U32, w, Layout.type_at(World.col_at(base, F32.to_u32(bx), F32.to_u32(bz)), F32.to_u32((y - 1.0 : F32)))))
+def patch_floor(+base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +ifp: F32, r: Array<U32> & U32) -> Array<U32> & Patch:
+  (w, floor) = r
+  patch_type(floor, base, bx, bz, y, fm, ck, wet, ifp,
+    Array.get(U32, w, Layout.type_at(World.sec_at(base, F32.to_u32(bx), F32.to_u32((y - 1.0 : F32)), F32.to_u32(bz)), F32.to_u32((y - 1.0 : F32)))))
 
 # the patch of the block column (bx, bz) over its floor at y, where the
 # ray comes over it t from the eye, in a world as wet as wet
 def patch(w: Array<U32>, +base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +t: F32) -> Array<U32> & Patch:
-  patch_mask(base, bx, bz, y, fm, ck, wet, (1.0 / ((t + 0.3) * pixel()) : F32), Array.get(U32, w, World.col_at(base, F32.to_u32(bx), F32.to_u32(bz))))
+  patch_floor(base, bx, bz, y, fm, ck, wet, (1.0 / ((t + 0.3) * pixel()) : F32), Array.get(U32, w, Layout.floor_at(World.sec_at(base, F32.to_u32(bx), F32.to_u32(y), F32.to_u32(bz)))))
 
 def refetch(moved: Bool, w: Array<U32>, +base: U32, +bx: F32, +bz: F32, +y: F32, +fm: U32, +ck: U32, +wet: F32, +t: F32, +p: Patch) -> Array<U32> & Patch:
   match moved:

@@ -140,8 +140,8 @@ turning (`make bench`, 2026-12-30):
   voxel grid and the first block it meets is what the pixel shows.
   Shadows, reflections, clouds, rain and grass are more walks and more
   arithmetic along the ray.
-- **The world is one array** every ray reads. A column's 32 blocks are one
-  32-bit word, so breaking or placing a block flips a bit.
+- **The world is one array** every ray reads. Thirty-two blocks of a column
+  are one 32-bit word, so breaking or placing a block flips a bit.
 - **State is threaded, effects sit at the edge.** The step, the physics,
   the picking and the render are pure functions, so the whole game runs
   in tests with no window.

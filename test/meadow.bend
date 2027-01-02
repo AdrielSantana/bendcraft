@@ -7,6 +7,14 @@ import ../src/grass.bend as Grass
 import ../src/meadow.bend as Meadow
 import ../src/wet.bend as Wet
 
+def ring_of(r: Array<U32> & U32) -> Array<U32>:
+  (w, np) = r
+  w
+
+# the lowest section of a column set to these blocks, of a type a height
+def column(w: Array<U32>, +x: U32, +z: U32, +solid: U32, +types: U32) -> Array<U32>:
+  ring_of(World.put_col(w, World.sec_at(0, x, 0, z), World.col6(solid, 0, types, 0, 0, 0), 0))
+
 # A plateau of 51 by 51 columns whose top block is at 9, grass or stone,
 # with the meadow's map loaded.
 def plateau(n: Nat, w: Array<U32>, +i: U32, +stone: U32) -> Array<U32>:
@@ -14,8 +22,7 @@ def plateau(n: Nat, w: Array<U32>, +i: U32, +stone: U32) -> Array<U32>:
     case 0n:
       w
     case 1n+k:
-      +col = World.col_at(0, (40 + i / 51 : U32), (40 + i % 51 : U32))
-      plateau(k, Array.set(U32, Array.set(U32, w, col, 512), Layout.type_at(col, 8), stone), (i + 1 : U32), stone)
+      plateau(k, column(w, (40 + i / 51 : U32), (40 + i % 51 : U32), 512, stone), (i + 1 : U32), stone)
 
 def meadow(+stone: U32) -> Array<U32>:
   Meadow.load(plateau(2601n, [0 : U32^Layout.depth()], 0, stone))
@@ -57,7 +64,7 @@ def down(+x: F32, +z: F32, +wet: F32, w: Array<U32>) -> Bool:
 
 # the plateau of grass with a block at 15 over the column (55, 87)
 def roofed() -> Array<U32>:
-  Array.set(U32, meadow(0), World.col_at(0, 55, 87), 33280)
+  column(meadow(0), 55, 87, 33280, 0)
 
 def main() -> IO(Unit):
   do IO<Unit>:

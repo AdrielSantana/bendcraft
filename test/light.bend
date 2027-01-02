@@ -8,7 +8,7 @@ import ../src/inventory.bend as Inventory
 import ../src/torch.bend as Torch
 
 def empty() -> World.World:
-  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.bare(Layout.depth(), 0, 0)
 
 def put(w: World.World, +x: U32, +y: U32, +z: U32, +what: U32) -> World.World:
   World.edit(w, x, z, y, True{}, what)

@@ -26,7 +26,7 @@ def wcol_fin(meta: World.Meta, r: Array<U32> & U32) -> World.World & U32:
 
 def wcol(w: World.World, +lx: U32, +lz: U32) -> World.World & U32:
   World.W{ring, +meta} = w
-  wcol_fin(meta, Array.get(U32, ring, World.col_at(World.base(meta), lx, lz)))
+  wcol_fin(meta, Array.get(U32, ring, World.sec_at(World.base(meta), lx, 0, lz)))
 
 def target_typ(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, vy: F32, held: U32, edge: U32, sel: U32, res: U32, clock: U32, bag: List<&2, Nat>,
                +prev: U32, +got: U32, +h: U32, +c: U32, r: World.World & U32) -> Player.Game & String:

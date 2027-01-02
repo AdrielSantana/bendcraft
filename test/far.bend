@@ -17,13 +17,13 @@ import ../src/wet.bend as Wet
 # flat grass twelve high; the far base 0, so the window's local block x
 # lies at far-local block x + 64
 def flat() -> U32:
-  World.far_word(12, 12, 0, 0)
+  World.far_word(12, 12, 12, 12)
 
 def tall() -> U32:
-  World.far_word(24, 24, 0, 0)
+  World.far_word(24, 24, 24, 24)
 
 def sea() -> U32:
-  World.far_word(8, 12, 0, 0)
+  World.far_word(8, 12, 12, 12)
 
 def trunk() -> U32:
   World.far_word(12, 16, 16, 18)
