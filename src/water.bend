@@ -1,6 +1,7 @@
 import Base
 import ./sky.bend as Sky
 import ./util.bend as Util
+import ./heights.bend as Heights
 import ./clouds.bend as Clouds
 import ./looks.bend as Looks
 
@@ -67,8 +68,7 @@ def colour(sun_y: F32) -> U32:
 # eye under the water keeps the clear one, or a diver would see two blocks.
 # A point's depth under the surface is the sea's level less its height:
 # the lakes lie at the sea level, and a poured pool is shallow.
-def level() -> F32: 12.0
-def drop(y: F32) -> F32: F32.max((level() - y : F32), 0.0)
+def drop(y: F32) -> F32: F32.max((Heights.level() - y : F32), 0.0)
 
 # What lies deep is lit by what little light got down to it. The light
 # left at a depth dims whatever a wet ray meets there, from the air or

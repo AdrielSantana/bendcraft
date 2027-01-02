@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./layout.bend as Layout
+import ./heights.bend as Heights
 import ./clouds.bend as Clouds
 import ./meadow.bend as Meadow
 
@@ -87,18 +88,15 @@ def terrain(+x: U32, +z: U32) -> U32:
         + 0.15 * tnoise((fx * 0.23 + 3.0 : F32), (fz * 0.23 + 11.0 : F32)) : F32)
   F32.to_u32(F32.clamp((3.0 + 24.0 * n : F32), 2.0, 27.0))
 
-# Water's surface also sets where grass and trees can grow.
-def sea() -> U32: 12
-
-# The top is sand when low, dirt under water, grass on dry ground and
+# The top is sand when low, dirt under the sea, grass on dry ground and
 # snow when high; three of dirt under it, stone below.
 def tnib(+y: U32, +h: U32) -> U32:
   +cap = Bool.pick(U32, (h <= 6 : U32), 3,
-    Bool.pick(U32, (h < sea() : U32), 1, Bool.pick(U32, (h >= 25 : U32), 7, 0)))
+    Bool.pick(U32, (h < Heights.sea() : U32), 1, Bool.pick(U32, (h >= 25 : U32), 7, 0)))
   Bool.pick(U32, U32.is_eq((y + 1 : U32), h), cap, Bool.pick(U32, ((y + 4 : U32) >= h : U32), 1, 2))
 
 def tree_ground(+h: U32) -> Bool:
-  (h >= sea() : U32) && (h >= 7 : U32) && (h <= 24 : U32)
+  (h >= Heights.sea() : U32) && (h >= 7 : U32) && (h <= 24 : U32)
 
 # Trees. A dry column of grass grows one when its hash
 # says so, about one in eighty: a trunk of four wood on the top, two of
@@ -160,10 +158,10 @@ def tword(n: Nat, +y: U32, +ybit: U32, +h: U32, +wood: U32, +leaf: U32, +acc: U3
 def types_word(+k: U32, +h: U32, +wood: U32, +leaf: U32) -> U32:
   tword(8n, (k * 8 + 7 : U32), U32.shln(128, U32.to_nat((k * 8 : U32))), h, wood, leaf, 0)
 
-# Water fills low terrain to y=12. Keeping its mask separate lets physics,
+# Water fills low terrain to the sea. Keeping its mask separate lets physics,
 # picking, shadows and occlusion read the solid word alone.
 def flood(+h: U32, +solid: U32) -> U32:
-  ((Util.bit(sea()) - 1) .&. U32.not(((Util.bit(h) - 1) .|. solid : U32)) : U32)
+  ((Util.bit(Heights.sea()) - 1) .&. U32.not(((Util.bit(h) - 1) .|. solid : U32)) : U32)
 
 # The amount of water in each cell, 0 to 255 units in a byte, eight words
 # a column, four cells a word: the water mask's bit y is set exactly when
@@ -577,7 +575,7 @@ def far_top(+word: U32) -> U32:
 # ground, so a map of zeros, never loaded, holds no sea
 def far_sea(+word: U32) -> Bool:
   +h = (word .&. 31 : U32)
-  (h < sea() : U32) && (h < field(word, 5n) : U32)
+  (h < Heights.sea() : U32) && (h < field(word, 5n) : U32)
 
 # the top of a far column's solid run: its ground under the sea, whose
 # water is not solid, its run elsewhere
@@ -600,7 +598,7 @@ def type_in(+distant: Bool, +word: U32, +y: U32) -> U32:
 # wood, four over the ground; leaves inside the run are the run's
 def far_fin(+h: U32, m: Masks) -> U32:
   Masks{+wood, +leaf} = m
-  +run = Bool.pick(U32, (h < sea() : U32), sea(), Bool.pick(U32, (wood > 0 : U32), (h + 4 : U32), h))
+  +run = Bool.pick(U32, (h < Heights.sea() : U32), Heights.sea(), Bool.pick(U32, (wood > 0 : U32), (h + 4 : U32), h))
   +lb = U32.max(U32.from_nat(U32.ctz(leaf)), run)
   +lt = (U32.from_nat(U32.log2(leaf)) + 1 : U32)
   +slab = (lt > lb : U32)

@@ -8,6 +8,7 @@ import ./grass.bend as Grass
 import ./torch.bend as Torch
 import ./looks.bend as Looks
 import ./layout.bend as Layout
+import ./heights.bend as Heights
 
 # THE WALKS: what a ray meets. The eye's goes cell by cell through the
 # window (dda), the glance towards the sun column by column (glance), and
@@ -451,9 +452,9 @@ def far(fuel: Nat, go: Bool, +fox: F32, +foz: F32, +dx: F32, +dz: F32, +ix: F32,
           +under = free && (y0 < lb : F32) && (y1 >= lb : F32) && (lt > lb : F32)
           +flat = roof || under || (free && (y1 < run : F32))
           +nt = Bool.pick(F32, skip, tk, Bool.pick(F32, side, t, Bool.pick(F32, flat, ((Bool.pick(F32, roof, lt, Bool.pick(F32, under, lb, run)) - oy) * iy : F32), tc)))
-          +t12 = ((12.0 - oy) * iy : F32)
-          +ws = Bool.pick(F32, (y0 < 12.0 : F32), t, t12)
-          +wn = Bool.pick(F32, ((oy + dy * nt : F32) < 12.0 : F32), nt, t12)
+          +ts = ((Heights.level() - oy) * iy : F32)
+          +ws = Bool.pick(F32, (y0 < Heights.level() : F32), t, ts)
+          +wn = Bool.pick(F32, ((oy + dy * nt : F32) < Heights.level() : F32), nt, ts)
           +ntr = Water.crossed(on, sea && (ws < wn : F32), ws, wn, tr)
           +ux = Bool.pick(Bool, skip, (tkx < tkz : F32), (tcx < tcz : F32))
           +ncx = Bool.pick(F32, ux, Bool.pick(F32, skip, (kx - 1.0 + 5.0 * px1 : F32), (cx - 1.0 + 2.0 * px1 : F32)), Bool.pick(F32, skip, clamp4(kx, (fox + dx * tk : F32)), cx))

@@ -644,6 +644,7 @@ src/block.bend      a block's colour and the texture over it
 src/render.bend     a pixel's look: the face met, its light and occlusion, the wet, the mirror, under the water
 src/screen.bend     how the lanes take the pixels, their words in the world's array, the image's tile read from them, the rain over it
 src/layout.bend     where each part of the world's array starts, and what a column's words hold
+src/heights.bend    the sea's height, and its surface
 src/world.bend      noise, terrain, the ring, the map, loads, shifts, edits, the far map, the torches' light
 src/hud.bend        the HUD's image: the hotbar, the crosshair, the readout, the torch in the hand
 src/player.bend     Game and Me, events, picking, physics, the step, where a frame sees the player
