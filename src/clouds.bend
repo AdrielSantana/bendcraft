@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./heights.bend as Heights
 import ./looks.bend as Looks
 import ./layout.bend as Layout
 import ./sky.bend as Sky
@@ -17,14 +18,14 @@ import ./sky.bend as Sky
 # overcast, from the clock's days, sets how much of the sky they cover and
 # how heavy they are, and greys the sky; the wind moves them along x.
 
-def bottom() -> F32: 62.0
+def bottom() -> F32: (Heights.level() + 50.0 : F32)
 
-def top() -> F32: 78.0
+def top() -> F32: (bottom() + 16.0 : F32)
 
 # the slab's height's inverse, and its middle
 def per() -> F32: 0.0625
 
-def middle() -> F32: 70.0
+def middle() -> F32: (bottom() + 8.0 : F32)
 
 # how grey a heavy sky is, and how much of the sun, the moon and the
 # stars it veils

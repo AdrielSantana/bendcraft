@@ -1,5 +1,6 @@
 import Base
 import ./util.bend as Util
+import ./heights.bend as Heights
 import ./looks.bend as Looks
 
 # Colours are functions of world ray direction and sun height, so turning
@@ -188,7 +189,12 @@ def bodies(+fl: U32, +c: U32, +dx: F32, +dy: F32, +dz: F32, +sx: F32, +sy: F32, 
   +sunlit = sun(Util.on(fl, Looks.sun()), field, dot, dy, sy)
   moon(moon_on(fl) && (sy < 0.0 : F32), sunlit, dot, dx, dy, dz, sy)
 
-# The average endpoint density approximates a low mist layer. Its amount
+# how thick the low mist is at a height: whole from 8 blocks under the sea,
+# none from 12 over it
+def mist(y: F32) -> F32:
+  F32.clamp(((Heights.level() + 12.0 - y) / 20.0 : F32), 0.0, 1.0)
+
+# The average endpoint density approximates the mist. Its amount
 # and distance haze compose as transmittances, staying in [0,1]. A 120-block
 # fade hides the far walk's end: the walk stops there (Walk.far).
 def height_fog(on: Bool, +t: F32, +oy: F32, +hy: F32) -> F32:
@@ -196,8 +202,7 @@ def height_fog(on: Bool, +t: F32, +oy: F32, +hy: F32) -> F32:
     case False{}:
       0.0
     case True{}:
-      +low = (F32.clamp(((24.0 - oy) / 20.0 : F32), 0.0, 1.0) + F32.clamp(((24.0 - hy) / 20.0 : F32), 0.0, 1.0) : F32)
-      F32.clamp((t * low / 90.0 : F32), 0.0, 1.0)
+      F32.clamp((t * (mist(oy) + mist(hy)) / 90.0 : F32), 0.0, 1.0)
 
 # the distance at which the fog is whole: a far walk ends there
 def reach() -> F32: 120.0
