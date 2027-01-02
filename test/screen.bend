@@ -4,6 +4,7 @@ import ./lib.bend as Lib
 import ../src/screen.bend as Screen
 import ../src/frame.bend as Frame
 import ../src/player.bend as Player
+import ../src/layout.bend as Layout
 
 # The screen, windowless: whatever the render's size, the image shows every
 # pixel its lane drew at the pixel's own place. `bend test/screen.bend`.
@@ -73,7 +74,7 @@ def all_once(n: Nat, +at: U32, ok: Bool, r: Array<U32> & U32) -> Bool:
 def drawn_once(+cam: Camera.Cam) -> Bool:
   +g = Screen.pixels(99, 26)
   +at = Screen.place(g, 0, 0)
-  all_once(2912n, at, True{}, Array.get(U32, draw_lanes(64n, cam, g, 5, Screen.fresh(99, 26, [7 : U32^20n])), at))
+  all_once(2912n, at, True{}, Array.get(U32, draw_lanes(64n, cam, g, 5, Screen.fresh(99, 26, [7 : U32^Layout.depth()])), at))
 
 def main() -> IO(Unit):
   do IO<Unit>:

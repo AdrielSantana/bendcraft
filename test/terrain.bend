@@ -2,6 +2,7 @@ import Base
 import ../src/camera.bend as Camera
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/looks.bend as Looks
 import ../src/util.bend as Util
 import ../src/render.bend as Render
@@ -80,7 +81,7 @@ def saved_tree(w: World.World) -> Bool:
 
 # the far map: the start's columns and the line a move brings into view
 def start() -> World.World:
-  World.load_world(World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512)
+  World.load_world(World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}, 1048512, 1048512)
 
 def far_read(r: Array<U32> & U32) -> U32:
   (ring, word) = r
@@ -214,7 +215,7 @@ def main() -> IO(Unit):
       "the far map agrees with the window's own columns, block by block, in all but 14 of the start window's 16384: a canopy's leaves inside a slope are the slope's, and two canopies at two heights fill the gap between them")
     Lib.expect(U32.is_eq(parted_in(start()), 0),
       "the far look is the window's: 192 rays from the start's eye are the same colour within 4 a channel over the far map, a lake's bed under its water too")
-    Lib.expect(saved_tree(World.load(World.W{[0 : U32^20n],
+    Lib.expect(saved_tree(World.load(World.W{[0 : U32^Layout.depth()],
       World.Meta{Map.set(&2, World.Col, Map.new(&2, World.Col), "1048543,1048592", World.col6(511, 0, 4, 0, 0, 3584)),
       1048512, 1048512, Nil{}, 0, 0}}, 1048543, 1048592)), "saved submerged wood survives generation changes")
     IO.pure(Unit, Unit{})

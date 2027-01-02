@@ -10,7 +10,7 @@ import ../src/torch.bend as Torch
 import ../src/util.bend as Util
 
 def empty() -> World.World:
-  World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
 
 # stone at (64, 9, 65) with a torch on it, and stone two cells behind
 def lit() -> World.World:

@@ -4,6 +4,7 @@ import ../src/block.bend as Block
 import ../src/walk.bend as Walk
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/render.bend as Render
 import ../src/util.bend as Util
 import ../src/sky.bend as Sky
@@ -35,7 +36,7 @@ def fill(n: Nat, ring: Array<U32>, +i: U32) -> Array<U32>:
     case 0n:
       ring
     case 1n+k:
-      fill(k, Array.set(U32, ring, (262144 + i : U32), flat()), (i + 1 : U32))
+      fill(k, Array.set(U32, ring, (Layout.far() + i : U32), flat()), (i + 1 : U32))
 
 def put(ring: Array<U32>, +x: U32, +z: U32, +word: U32) -> Array<U32>:
   Array.set(U32, ring, World.far_at(x, z), word)
@@ -47,7 +48,7 @@ def put(ring: Array<U32>, +x: U32, +z: U32, +word: U32) -> Array<U32>:
 # tops over them; the corner's remainders are 0, and the window's own
 # columns are empty
 def map() -> Array<U32>:
-  World.load_grid(put(put(put(put(put(put(put(fill(65536n, [0 : U32^20n], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves()))
+  World.load_grid(put(put(put(put(put(put(put(fill(65536n, [0 : U32^Layout.depth()], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves()))
 
 def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
   Water.Trace{e, d} = tr

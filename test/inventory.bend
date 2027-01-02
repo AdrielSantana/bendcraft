@@ -3,6 +3,7 @@ import ./lib.bend as Lib
 import ../src/inventory.bend as Inventory
 import ../src/player.bend as Player
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/save.bend as Save
 import ../src/hud.bend as Hud
 
@@ -22,7 +23,7 @@ def bag(g: Player.Game) -> List<&2, Nat>:
   xs
 
 def empty_world() -> World.World:
-  World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}
+  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 1048512, 1048512, Nil{}, 0, 0}}
 
 # A sand cell, followed by a brick, is straight ahead. The selected type
 # need not agree with either; a break must read the cell before clearing it.

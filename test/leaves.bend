@@ -11,7 +11,7 @@ def ring_of(w: World.World) -> Array<U32>:
 
 # a leaf block at (64, 10, 64), and one with stone two blocks over it
 def leaf() -> World.World:
-  World.edit(World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}, 64, 64, 10, True{}, 5)
+  World.edit(World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}, 64, 64, 10, True{}, 5)
 
 def ring() -> Array<U32>:
   ring_of(World.edit(leaf(), 64, 64, 12, True{}, 2))

@@ -2,7 +2,9 @@ import Base
 
 # THE ARRAY: what each word of the world's one array holds, the parts one
 # after another. A part's first word is the one before its end, so a part
-# that grows moves those after it.
+# that grows moves those after it. All of them lie in 2^depth() words; only a
+# render's grids, the last, make the array deeper (Screen.room).
+def depth() -> Nat: 20n
 
 # the columns around the player, sixteen words each (World.col_at)
 def far() -> U32: 262144

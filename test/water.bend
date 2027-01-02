@@ -3,6 +3,7 @@ import ../src/camera.bend as Camera
 import ../src/walk.bend as Walk
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/looks.bend as Looks
 import ../src/water.bend as Water
 import ../src/wet.bend as Wet
@@ -14,7 +15,7 @@ import ../src/util.bend as Util
 import ../src/sky.bend as Sky
 
 def empty() -> World.World:
-  World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
 
 def ray_ok(+axis: U32, top: Bool, +entry: F32, +depth: F32, +distance: F32, r: Array<U32> & Walk.Ray) -> Bool:
   (w, hit) = r
@@ -105,8 +106,8 @@ def placed(r: World.World & List<&2, Nat>) -> Bool:
 def picked(r: World.World & (U32 & U32)) -> Bool:
   (w, pair) = r
   (prev, hit) = pair
-  U32.is_eq(prev, (1 + 64 * 4096 + 10 * 128 + 64 : U32))
-    && U32.is_eq(hit, (1 + 64 * 4096 + 9 * 128 + 64 : U32))
+  U32.is_eq(prev, (1 + World.pk_u(64, 10, 64) : U32))
+    && U32.is_eq(hit, (1 + World.pk_u(64, 9, 64) : U32))
 
 def shadow(r: Array<U32> & Bool) -> Bool:
   (w, hit) = r
@@ -310,15 +311,15 @@ def main() -> IO(Unit):
       && U32.is_eq(Water.fog(False{}, 123, 456, 456, 0.0, 80.0), 123), "wet fog bounds and disable")
     Lib.expect(picked(Player.aim(World.edit(World.edit(empty(), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8),
       Util.Line{64.5, 12.5, 64.5, 0.0, (0.0 - 1.0 : F32), 0.0})), "picking traverses water and finds the bottom")
-    Lib.expect(Bool.not(shadow(Walk.shadow_fin(False{}, 0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, Walk.run_glance(23.0, ring_of(World.put_col([0 : U32^20n], World.col_at(0, 64, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
+    Lib.expect(Bool.not(shadow(Walk.shadow_fin(False{}, 0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, Walk.run_glance(23.0, ring_of(World.put_col([0 : U32^Layout.depth()], World.col_at(0, 64, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
       0, Util.Line{64.5, 8.5, 64.5, 0.0, 1.0, 0.0}, 0, 0)))), "water casts no solid shadow")
     Lib.expect(U32.is_eq(material(World.voxel(World.shift_x(False{}, World.shift_x(True{}, World.edit(empty(), 0, 64, 10, True{}, 8))), 0, 10, 64)), 8), "ring reload keeps edited water")
     Lib.expect(Bool.not(solid(World.wsolid(World.edit(empty(), 64, 64, 10, True{}, 8), 64.0, 10.0, 64.0))), "water is not a collision")
     Lib.expect(U32.is_eq(material(World.voxel(World.edit(empty(), 64, 64, 10, True{}, 8), 64, 10, 64)), 8), "water material reads back")
-    Lib.expect(placed(Player.edit_world(True{}, (64 * 4096 + 10 * 128 + 64 : U32), True{}, 6,
+    Lib.expect(placed(Player.edit_world(True{}, World.pk_u(64, 10, 64), True{}, 6,
       (World.edit(empty(), 64, 64, 10, True{}, 8), [0n, 0n, 0n, 0n, 0n, 0n, 1n, 0n, 0n]))), "placing spends one brick and shoves the water up onto it")
     Lib.expect(same_masks(restored(Save.text(fixture(World.edit(empty(), 64, 64, 10, True{}, 8)))), 0, 1024), "save restores the water mask")
     Lib.expect(same_masks(restored(Save.text(fixture(World.edit(World.edit(empty(), 64, 64, 10, True{}, 8), 64, 64, 10, True{}, 6)))), 1024, 2048), "save preserves displacement, the water above the brick")
-    Lib.expect(same_masks(col(World.get_col(ring_of(World.put_col([0 : U32^20n], World.col_at(0, 64, 64), World.col6(256, 1, 2, 3, 4, 3584), 0)), World.col_at(0, 64, 64))), 256, 3584), "column storage keeps both masks")
+    Lib.expect(same_masks(col(World.get_col(ring_of(World.put_col([0 : U32^Layout.depth()], World.col_at(0, 64, 64), World.col6(256, 1, 2, 3, 4, 3584), 0)), World.col_at(0, 64, 64))), 256, 3584), "column storage keeps both masks")
     Lib.expect(same_levels(World.levels(restored(Save.text(fixture(World.pour(surface_pool(), 64, 10, 64, 5))))), World.Levels{0, 0, 327680, 0, 0, 0, 0, 0}),
       "a poured amount survives a save and a load")

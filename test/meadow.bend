@@ -2,6 +2,7 @@ import Base
 import ../src/util.bend as Util
 import ./lib.bend as Lib
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/grass.bend as Grass
 import ../src/meadow.bend as Meadow
 import ../src/wet.bend as Wet
@@ -14,10 +15,10 @@ def plateau(n: Nat, w: Array<U32>, +i: U32, +stone: U32) -> Array<U32>:
       w
     case 1n+k:
       +col = World.col_at(0, (40 + i / 51 : U32), (40 + i % 51 : U32))
-      plateau(k, Array.set(U32, Array.set(U32, w, col, 512), (col + 2 : U32), stone), (i + 1 : U32), stone)
+      plateau(k, Array.set(U32, Array.set(U32, w, col, 512), Layout.type_at(col, 8), stone), (i + 1 : U32), stone)
 
 def meadow(+stone: U32) -> Array<U32>:
-  Meadow.load(plateau(2601n, [0 : U32^20n], 0, stone))
+  Meadow.load(plateau(2601n, [0 : U32^Layout.depth()], 0, stone))
 
 # the map's words along a diagonal of columns against the words they hold
 def mapped(n: Nat, +x: U32, +ok: Bool, r: Array<U32> & U32) -> Bool:

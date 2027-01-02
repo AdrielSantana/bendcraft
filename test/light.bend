@@ -2,12 +2,13 @@ import Base
 import ./lib.bend as Lib
 import ../src/player.bend as Player
 import ../src/world.bend as World
+import ../src/layout.bend as Layout
 import ../src/save.bend as Save
 import ../src/inventory.bend as Inventory
 import ../src/torch.bend as Torch
 
 def empty() -> World.World:
-  World.W{[0 : U32^20n], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
+  World.W{[0 : U32^Layout.depth()], World.Meta{Map.new(&2, World.Col), 0, 0, Nil{}, 0, 0}}
 
 def put(w: World.World, +x: U32, +y: U32, +z: U32, +what: U32) -> World.World:
   World.edit(w, x, z, y, True{}, what)
