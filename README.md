@@ -19,7 +19,7 @@ every decision with its measurements.
 
 What makes that safe is the other half of Bend. The rules the game
 promises are laws in [`LAWS.bend`](LAWS.bend), and `bend PROOF.bend`
-proves all 140 of them before every commit. Ten hold for every input;
+proves all 144 of them before every commit. Eleven hold for every input;
 the rest are checked on the exact values the game uses. For example:
 
 - every cell of the window reads back from the one word that names it;
@@ -33,7 +33,7 @@ the rest are checked on the exact values the game uses. For example:
 
 The AI writes; the compiler proves. What the checker cannot decide, the
 float physics (a player never inside a block, a jump that lands) and the
-water's volume through the flow, is checked by windowless tests, 296 of
+water's volume through the flow, is checked by windowless tests, 307 of
 them.
 
 ## What is in it
@@ -55,12 +55,17 @@ them.
 - **Light**: shadows, soft corners, a lens flare, the sun's light in the
   haze, and torches whose light spreads cell by cell, around a block and
   not through it.
+- **Blocks of real stuff**: veined stone, cracked bark, crumbling earth and
+  soft snow, each with a relief that the light and the eye go into, and clear
+  ice with its cracks and bubbles hanging in it. No picture is loaded: every
+  texel is a function, and no two places look alike.
 - **A game**: break and place fourteen kinds of block, an inventory that
   counts them, saves that keep your world.
 
 | | |
 |---|---|
 | ![A lagoon in the jungle](docs/shots/jungle.jpg) | ![The badlands at sunset](docs/shots/badlands.jpg) |
+| ![Clear ice on a lake, cracks and bubbles in it](docs/shots/ice.jpg) | ![Snow, sandstone, cactus, ice, red rock, ores, earth, stone, sand, wood, leaves and brick](docs/shots/blocks.jpg) |
 | ![Rain on a stone arch over the savanna](docs/shots/rain.jpg) | ![Out of a cave, onto a lake between cliffs](docs/shots/cave.jpg) |
 | ![Torches in the meadow at night](docs/shots/night.jpg) | ![Under a river: the surface a mirror, the sky in Snell's window](docs/shots/underwater.jpg) |
 
@@ -124,13 +129,13 @@ read, some 6 seconds; if Play comes first the processor draws until it is done,
 at about 13.
 
 How fast, on an Apple M5, the fastest of five frames with the camera
-turning (`make bench`, 2027-01-01):
+turning (`make bench`, 2027-01-02):
 
 | render | a frame |
 |---|---|
 | 735×398, a 14" MacBook at half the rays a side | 4 ms |
 | 960×540, a 1920×1080 window at half the rays a side | 7 ms |
-| 1470×796, a 14" MacBook at a ray every pixel | 13 ms |
+| 1470×796, a 14" MacBook at a ray every pixel | 15 ms |
 
 ## How it works, briefly
 
