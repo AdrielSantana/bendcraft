@@ -40,6 +40,7 @@ def Laws.the_sea_fills_what_the_rock_leaves_under_it(): {==}
 def Laws.a_frozen_sea_wears_ice_and_its_bed_soil(): {==}
 def Laws.a_cave_holds_air(): {==}
 def Laws.a_tree_stands_over_a_section_s_edge(): {==}
+def Laws.no_tree_ends_over_what_a_far_cell_tells(): {==}
 def Laws.unknown_key_is_no_bit(): {==}
 def Laws.wheel_goes_around(): {==}
 def Laws.stat_reads_back(): {==}
@@ -165,8 +166,6 @@ def Laws.inventory_keeps_slot_count(xs, i, put, solid):
 
 def Laws.inventory_hud_slots_read_back(): {==}
 def Laws.inventory_hud_empty_is_zero(): {==}
-def Laws.inventory_hud_99_is_exact(): {==}
-def Laws.inventory_hud_large_is_capped(): {==}
 def Laws.save_and_quit_survive_the_step(): {==}
 
 
@@ -174,7 +173,6 @@ def Laws.water_place_is_not_solid(): {==}
 def Laws.solid_displaces_water(): {==}
 def Laws.water_edit_keeps_neighbors(): {==}
 def Laws.draining_water_keeps_solids(): {==}
-def Laws.water_type_reads_back(): {==}
 def Laws.water_cannot_replace_a_bank(): {==}
 
 def Laws.full_levels_follow_the_mask(): {==}
@@ -253,6 +251,7 @@ def Laws.a_queued_slot_decodes_to_its_column_x(): {==}
 def Laws.the_meadows_map_wraps_in_its_words(): {==}
 def Laws.a_meadow_word_reads_back(): {==}
 def Laws.a_walk_s_place_is_its_column_s_slot_to_the_window_s_side(): {==}
+def Laws.a_hit_word_holds_its_cell(): {==}
 def Laws.a_leaf_mask_marks_the_solid_leaves(): {==}
 def Laws.a_torch_is_not_solid(): {==}
 def Laws.a_torch_rides_the_leaf_plane(): {==}
@@ -394,11 +393,19 @@ def Laws.cell_reads_back(x, y, z, hx, hy, hz):
   %cell_z(x, y, z, nx, ny, nz) : {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), _)) : U32 & (U32 & U32)}
   {==}
 
+def Laws.the_world_s_floor_stands(x, z, hx, hz):
+  %Equal.sym(U32, World.ix_y(World.pk_u(x, 0, z)), 0, cell_y(x, 0, z, under(x, 128, hx), {==}, under(z, 128, hz))) : {U32.is_gt(_, 0) == False{} : Bool}
+  {==}
+
+def Laws.a_block_over_the_floor_breaks(): {==}
+
 def Laws.a_second_is_sixty_steps(): {==}
 
 def Laws.a_long_frame_takes_six_steps(): {==}
 
 def Laws.the_hud_is_solid_or_clear(): {==}
+
+def Laws.the_hud_s_screen_holds_its_bar(): {==}
 
 def Laws.a_pixel_weighs_its_tile_s_corners(): {==}
 

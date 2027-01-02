@@ -61,6 +61,10 @@ def put(ring: Array<U32>, +x: U32, +z: U32, +word: U32) -> Array<U32>:
 def map() -> Array<U32>:
   World.load_grid(put(put(put(put(put(put(put(fill(65536n, [0 : U32^Layout.depth()], 0), 160, 128, tall()), 193, 128, tall()), 40, 20, tall()), 159, 128, sea()), 140, 150, sea()), 128, 100, trunk()), 120, 90, leaves()))
 
+# the same with a tall column four west of the window
+def west() -> Array<U32>:
+  World.load_cell(put(map(), 59, 128, tall()), 56, 128)
+
 def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
   Water.Trace{e, d} = tr
   Lib.near(e, entry, 0.001) && Lib.near(d, depth, 0.001)
@@ -70,7 +74,7 @@ def crossed(tr: Water.Trace, +entry: F32, +depth: F32) -> Bool:
 def met_wet(r: Array<U32> & Walk.Met, +hit: U32, +word: U32, t: F32, +entry: F32, +depth: F32) -> Bool:
   (w, fr) = r
   Walk.Met{distant, at_word, h, at, tr} = fr
-  U32.is_eq(h, hit) && ((hit < 1 : U32) || (U32.is_eq(World.far_own(at_word), word) && Lib.near(at, t, 0.001))) && crossed(tr, entry, depth)
+  U32.is_eq(Walk.side_met(h), hit) && ((hit < 1 : U32) || (U32.is_eq(World.far_own(at_word), word) && Lib.near(at, t, 0.001))) && crossed(tr, entry, depth)
 
 def met(r: Array<U32> & Walk.Met, +hit: U32, +word: U32, t: F32) -> Bool:
   met_wet(r, hit, word, t, 0.0, 0.0)
@@ -84,22 +88,16 @@ def run(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, tr
 def walk(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t0: F32, +hit: U32, +word: U32, t: F32) -> Bool:
   met(run(ox, oy, oz, dx, dy, dz, t0, dry()), hit, word, t)
 
-# what the far walk shows of a hit, fog and all, in the noon sun, the
-# map read for its occlusion, its shadow and its mirror
-def shown(r: Array<U32> & U32) -> U32:
-  (w, c) = r
-  c
-
-def holds(r: Array<U32> & Bool) -> Bool:
-  (w, b) = r
-  b
-
 # the look of what a walk over the map met
 def met_far(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, r: Array<U32> & Walk.Met) -> U32:
-  shown(Render.met_look(True{}, 0, 123456, Camera.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{ox, at(oy), oz, dx, dy, dz}, r))
+  Lib.word(Render.met_look(True{}, 0, 123456, Camera.Scene{fl, base, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{ox, at(oy), oz, dx, dy, dz}, r))
+
+# a hit on an axis at p, a hair into the cell met along d
+def hit_word(+axis: U32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
+  (axis + 1 + Walk.cell_word((F32.to_u32((px + 64.0 + 0.001 * dx : F32)) - 64 : U32), F32.to_u32((py + 0.001 * dy : F32)), (F32.to_u32((pz + 64.0 + 0.001 * dz : F32)) - 64 : U32)) : U32)
 
 def look_on(+base: U32, +fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
-  met_far(base, fl, ox, oy, oz, dx, dy, dz, (map(), Walk.Met{True{}, word, (axis + 1 : U32), t, dry()}))
+  met_far(base, fl, ox, oy, oz, dx, dy, dz, (map(), Walk.Met{True{}, word, hit_word(axis, (ox + dx * t : F32), (at(oy) + dy * t : F32), (oz + dz * t : F32), dx, dy, dz), t, dry()}))
 
 # the far walk's pixel for a ray from the eye, walked over the map from t0
 def far_from(+t0: F32, +base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
@@ -111,7 +109,7 @@ def far_pixel(+base: U32, +fl: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy:
 # the window's water over a bed seen at the given depth, as the far sea
 # should show it
 def water_over(+bed: U32, +fl: U32, +oy: F32, +dy: F32, +t: F32, +entry: F32) -> U32:
-  shown(Water.shade(True{}, fl, 123456, Water.colour(0.8), 1.0, at(oy), dy, 0.8, True{}, t, True{}, Water.Trace{entry, (t - entry : F32)},
+  Lib.word(Water.shade(True{}, fl, 123456, Water.colour(0.8), 1.0, at(oy), dy, 0.8, True{}, t, True{}, Water.Trace{entry, (t - entry : F32)},
     ([0 : U32^1n], Water.Mirror{bed, Water.flat(0.0, dy, 0.0), 0})))
 
 def look_at(+fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
@@ -119,13 +117,6 @@ def look_at(+fl: U32, +word: U32, +axis: U32, +ox: F32, +oy: F32, +oz: F32, +dx:
 
 def look(+fl: U32, +word: U32, +axis: U32, +oy: F32, +dx: F32, +dy: F32, +dz: F32, +t: F32) -> U32:
   look_at(fl, word, axis, 64.5, oy, 64.5, dx, dy, dz, t)
-
-def apart(+a: U32, +b: U32) -> U32:
-  Bool.pick(U32, (a > b : U32), (a - b : U32), (b - a : U32))
-
-# the most two colours part by on a channel
-def part(+a: U32, +b: U32) -> U32:
-  U32.max(U32.max(apart((a / 65536 : U32), (b / 65536 : U32)), apart((a / 256 % 256 : U32), (b / 256 % 256 : U32))), apart((a % 256 : U32), (b % 256 : U32)))
 
 # no channel of a over b's, and not the same colour
 def darker(+a: U32, +b: U32) -> Bool:
@@ -162,10 +153,14 @@ def main() -> IO(Unit):
     Lib.expect(walk(64.5, 16.5, 64.5, 1.0, 0.0, 0.0, 10.0, 1, tall(), 31.5), "the walk picks up at the distance the window's walk stopped at, and the hit's distance is the same")
     Lib.expect(U32.is_eq(far_from(10.0, 0, 0, 124.5, 16.5, 64.5, 1.0, 0.0, 0.0),
         far_pixel(0, 0, 124.5, 16.5, 64.5, 1.0, 0.0, 0.0))
-      && holds(Render.shadow_if(True{}, True{}, False{}, map(), 0, 0, 127.5, at(12.0), 64.5, 0.9578, 0.2873, 0.0, 0, 0))
-      && Bool.not(holds(Render.shadow_if(True{}, True{}, False{}, map(), 0, 0, 127.5, at(12.0), 64.5, (0.0 - 0.9578 : F32), 0.2873, 0.0, 0, 0)))
-      && holds(Render.solid_in(False{}, map(), 0, 0, 129.5, at(13.0), 64.5)) && Bool.not(holds(Render.solid_in(False{}, map(), 0, 0, 127.5, at(13.0), 64.5))),
+      && Lib.yes(Render.shadow_if(True{}, True{}, False{}, map(), 0, 0, Util.Line{127.5, at(12.0), 64.5, 0.9578, 0.2873, 0.0}, 0, 0))
+      && Bool.not(Lib.yes(Render.shadow_if(True{}, True{}, False{}, map(), 0, 0, Util.Line{127.5, at(12.0), 64.5, (0.0 - 0.9578 : F32), 0.2873, 0.0}, 0, 0)))
+      && Lib.yes(Render.solid_in(False{}, map(), 0, 0, 129.5, at(13.0), 64.5)) && Bool.not(Lib.yes(Render.solid_in(False{}, map(), 0, 0, 127.5, at(13.0), 64.5))),
       "past the window's side the far map goes on: a ray the window's walk took ten blocks on meets the column just past it as from the eye, a top by the side is in that column's shadow and lit with the sun behind it, and a cell past the side is the map's")
+    Lib.expect(walk(122.0, 20.0005, 64.5, 0.6, (0.0 - 0.8 : F32), 0.0, 10.0, 2, flat(), 10.0006),
+      "a ray that leaves the window a hair over the ground falls on its top, not on its side")
+    Lib.expect(U32.is_ne(Lib.word(Render.mirror_walk(False{}, 123456, Camera.Scene{0, 0, 0, Wet.now(0), 0.5, 0.8, 0.0}, Util.Line{4.5, at(16.5), 64.5, (0.0 - 1.0 : F32), 0.0, 0.0}, 0.0, at(16.5), west())), 123456),
+      "a mirror's ray that leaves the window by its west side goes on over the far map, and shows what stands there")
     Lib.expect(walk((0.0 - 35.5 : F32), 16.5, 64.5, 1.0, 0.0, 0.0, 100.0, 0, 0, 0.0), "the walk ends where the fog is whole: the tall column 131.5 blocks off is not met")
     Lib.expect(U32.is_eq(look(0, flat(), 1, 16.5, 0.0, (0.0 - 0.1 : F32), 1.0, 45.0), Util.dim(Block.blockcol(0, False{}, 0.0, False{}, Meadow.temperate()), day(1.0)))
       && U32.is_eq(look(0, tall(), 0, 16.5, 1.0, 0.0, 0.0, 31.5), Util.dim(Block.blockcol(2, True{}, 0.5, False{}, Meadow.temperate()), day(0.8)))

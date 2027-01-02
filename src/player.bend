@@ -134,26 +134,18 @@ def pk(+x: F32, +y: F32, +z: F32) -> U32:
 def cell(+x: F32, +y: F32, +z: F32) -> U32:
   Bool.pick(U32, World.inside(x, y, z), (1 + pk(x, y, z) : U32), 0)
 
-def aim_face(got: Bool, w: Array<U32>, fc: Render.Face) -> Array<U32> & (U32 & U32):
+def aim_face(got: Bool, torch: Bool, w: Array<U32>, fc: Render.Face) -> Array<U32> & (U32 & U32):
   match got:
     case False{}:
       (w, (0, 0))
     case True{}:
       Render.Face{px, py, pz, ax, ay, hx, hy, hz, cx, cy, cz, da, u, wf, tone} = fc
-      (w, (cell(cx, cy, cz), cell(hx, hy, hz)))
-
-def aim_hit(torch: Bool, +c: U32, +ln: Util.Line, +t: F32, w: Array<U32>) -> Array<U32> & (U32 & U32):
-  match torch:
-    case True{}:
-      Util.Line{ox, oy, oz, dx, dy, dz} = ln
-      (w, (0, cell((ox + dx * t : F32), (oy + dy * t : F32), (oz + dz * t : F32))))
-    case False{}:
-      aim_face((c > 0 : U32), w, Render.face((c - 1 : U32), ln, t))
+      (w, (Bool.pick(U32, torch, 0, cell(cx, cy, cz)), cell(hx, hy, hz)))
 
 def aim_fin(+ln: Util.Line, r: Array<U32> & Walk.Ray) -> Array<U32> & (U32 & U32):
   (w, ray) = r
   Walk.Ray{+code, t, rim, rim_end, tr} = ray
-  aim_hit(Walk.torch_met(code), Walk.side_met(code), ln, t, w)
+  aim_face((Walk.side_met(code) > 0 : U32), Walk.torch_met(code), w, Render.face(code, ln, t))
 
 def aim(w: World.World, +ln: Util.Line) -> World.World & (U32 & U32):
   World.W{ring, +meta} = w
@@ -189,6 +181,11 @@ def edit_if(act: Bool, +idx: U32, set: Bool, what: U32, r: World.World & List<&2
     case True{}:
       (w, bag) = r
       edit_solid(set, what, idx, bag, World.wsolid(w, U32.to_f32(World.ix_x(idx)), U32.to_f32(World.ix_y(idx)), U32.to_f32(World.ix_z(idx))))
+
+# whether the block of a cell breaks: the world's floor does not, since under
+# it is no ground to stand on, and the sky shows
+def breaks(+idx: U32) -> Bool:
+  (World.ix_y(idx) > 0 : U32)
 
 def edit_world(act: Bool, +idx: U32, set: Bool, what: U32, r: World.World & List<&2, Nat>) -> World.World & List<&2, Nat>:
   edit_if(act && (idx < World.pk_u(128, 0, 0) : U32), idx, set, what, r)
@@ -250,7 +247,7 @@ def pail(act: Bool, put: Bool, +idx: U32, r: World.World & List<&2, Nat>) -> Wor
 
 # ---------- one tick ----------
 # The player is 1.8 blocks tall with the eye at 1.6, so they stand in the
-# block of `py - 1.6` and the one of `py + 0.2`. Walking tests those two
+# block of `py - 1.6` and the one of `py + 0.2`. Walking tests the body
 # per axis and stops at a wall (the feet test sits 0.05 up, so the block
 # under the feet never counts). Gravity pulls `vy`; landing snaps the feet
 # onto the block; space pushes off it. Then the world's corner follows
@@ -260,16 +257,19 @@ def pail(act: Bool, put: Bool, +idx: U32, r: World.World & List<&2, Nat>) -> Wor
 
 def eye() -> F32: 1.6
 
-def blocked_fin(feet: Bool, r: World.World & Bool) -> World.World & Bool:
-  (w, head) = r
-  (w, feet || head)
-
-def blocked_head(+x: F32, +y: F32, +z: F32, r: World.World & Bool) -> World.World & Bool:
-  (w, feet) = r
-  blocked_fin(feet, World.wsolid(w, x, (y + 0.2 : F32), z))
+# the body is asked at its feet, its waist and its head: under a block apart,
+# or one that hangs between two of them would be walked into
+def blocked_at(n: Nat, +x: F32, +y: F32, +z: F32, hit: Bool, r: World.World & Bool) -> World.World & Bool:
+  match n:
+    case 0n:
+      (w, block) = r
+      (w, hit || block)
+    case 1n+k:
+      (w, block) = r
+      blocked_at(k, x, (y + 0.875 : F32), z, hit || block, World.wsolid(w, x, (y + 0.875 : F32), z))
 
 def blocked(w: World.World, +x: F32, +y: F32, +z: F32) -> World.World & Bool:
-  blocked_head(x, y, z, World.wsolid(w, x, (y - 1.55 : F32), z))
+  blocked_at(2n, x, (y - 1.55 : F32), z, False{}, World.wsolid(w, x, (y - 1.55 : F32), z))
 
 def ax2(+held: U32, +negbit: U32, +posbit: U32) -> F32:
   (Bool.pick(F32, Util.on(held, posbit), 1.0, 0.0)
@@ -298,7 +298,7 @@ def step_edit(+me: Me, w: World.World, ph: U32 & U32) -> Game:
   step_done(me,
     edit_world(put && World.is_block(sel), tgt, True{}, sel,
       torch_put(use && U32.is_eq(sel, Torch.slot()), tgt,
-        edit_world(brk && Bool.not(pail_on), (hit - 1 : U32), False{}, 0,
+        edit_world(brk && Bool.not(pail_on) && breaks((hit - 1 : U32)), (hit - 1 : U32), False{}, 0,
           pail(pail_on && (brk || put), put, tgt, (w, bag))))))
 
 def step_aim(me: Me, r: World.World & (U32 & U32)) -> Game:
@@ -311,10 +311,10 @@ def step_bump(me: Me, +npx: F32, +npz: F32, +ty: F32, below: Bool, bank: Bool, r
   +land = (vy < 0.0 : F32) && below
   +bump = (vy > 0.0 : F32) && above
   +feet = (ty - eye() : F32)
-  +npy = F32.clamp(Bool.pick(F32, land, (F32.floor(feet) + 1.0 + eye() : F32),
-                             Bool.pick(F32, bump, py, ty)), eye(), (Heights.roof() - 2.0 + eye() : F32))
-  +nvy = Bool.pick(F32, (land && Util.on(held, 8192)) || bank, 0.2,
-                   Bool.pick(F32, land || bump, 0.0, vy))
+  +npy = F32.min(Bool.pick(F32, land, (F32.floor(feet) + 1.0 + eye() : F32),
+                             Bool.pick(F32, bump, py, ty)), (Heights.roof() - 2.0 + eye() : F32))
+  +nvy = Bool.pick(F32, bank, 0.22, Bool.pick(F32, land && Util.on(held, 8192), 0.2,
+                   Bool.pick(F32, land || bump, 0.0, vy)))
   +cx = F32.to_u32(npx)
   +cz = F32.to_u32(npz)
   +lx = (npx - U32.to_f32(cx) + 64.0 : F32)
@@ -344,9 +344,10 @@ def step_x(+me: Me, +tx: F32, +tz: F32, swim: Bool, r: World.World & Bool) -> Ga
 # In water at the waist the player swims: the water's lift nearly balances
 # gravity, so they sink slowly and the water drags; space swims up, to a
 # bob at the surface with the eye over it; a stroke is half a step; and a
-# wall met swimming is a bank: the player pushes off it as off the ground,
-# a push the water's clamp holds down until the waist is out, where it
-# carries them over the bank. Out of water, the walk and the fall.
+# wall met swimming is a bank: the player pushes off it a little harder than
+# off the ground, a push the water's clamp holds down until the waist is out,
+# where it carries them over a bank a block over the water, as a hole's in
+# the ice is. Out of water, the walk and the fall.
 def step_swim(me: Me, r: World.World & Bool) -> Game:
   Me{+px, +py, +pz, yaw, pit, +vy, +held, edge, sel, res, clock, bag} = me
   (w, +swim) = r

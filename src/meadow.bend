@@ -55,4 +55,4 @@ def green(on: Bool, w: Array<U32>, +fm: U32, +x: F32, +z: F32) -> Array<U32> & U
     case False{}:
       (w, temperate())
     case True{}:
-      Array.get(U32, w, green_at(F32.to_u32((x + 256.0 + Clouds.corner_x(fm) : F32)), F32.to_u32((z + 256.0 + Clouds.corner_z(fm) : F32))))
+      Array.get(U32, w, green_at(Clouds.column_of(Clouds.corner_x(fm), x), Clouds.column_of(Clouds.corner_z(fm), z)))

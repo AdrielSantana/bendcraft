@@ -22,10 +22,10 @@ type Cam is Data:
 def camera(px: F32, py: F32, pz: F32, yaw: F32, pit: F32, base: U32, fm: U32, more: U32, sel: U32,
            +fl: U32, rw: U32, rh: U32, +clock: U32) -> Cam:
   +cycle = Util.on(fl, Looks.day())
-  +wet = Wet.left(clock)
+  +now = Wet.now(clock)
   Cam{px, py, pz, yaw, pit, rw, rh, 0.0,
-      Scene{Bool.pick(U32, (wet > 0.0 : F32), fl, (fl .&. U32.not(Looks.rainy()) : U32)), Torch.in_hand(Looks.in_base(base, more), sel), fm,
-        Clouds.Now{clock, Clouds.weather(clock), wet, 1.0}, Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
+      Scene{Bool.pick(U32, (Wet.wetness(True{}, now) > 0.0 : F32), fl, (fl .&. U32.not(Looks.rainy()) : U32)), Torch.in_hand(Looks.in_base(base, more), sel), fm, now,
+        Bool.pick(F32, cycle, Day.sun_x(clock), 0.48),
         Bool.pick(F32, cycle, Day.sun_y(clock), 0.8), Bool.pick(F32, cycle, Day.sun_z(clock), 0.36)}}
 
 # A frame's camera is words of the world's array, 32 from here, which every

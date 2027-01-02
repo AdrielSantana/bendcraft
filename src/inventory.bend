@@ -1,4 +1,5 @@
 import Base
+import ./util.bend as Util
 
 # Counts stay on the host as naturals. Every accepted edit transfers one
 # item between a cell and its type's count; an occupied placement or an
@@ -87,23 +88,14 @@ def shown(+slot: Nat, bag: List<&2, Nat>) -> U32:
   +n = count(bag, slot)
   Bool.pick(U32, Nat.is_eq(slot, 8n), pail(n), display(n))
 
-type Shown is Data:
-  Shown{a: U32, b: U32, c: U32, d: U32}
-
 def pack4(a: U32, b: U32, c: U32, d: U32) -> U32:
   (a % 128 + 128 * (b % 128 + 128 * (c % 128 + 128 * (d % 128))) : U32)
 
 def shown4(+slot: Nat, +bag: List<&2, Nat>) -> U32:
   pack4(shown(slot, bag), shown((1n + slot : Nat), bag), shown((2n + slot : Nat), bag), shown((3n + slot : Nat), bag))
 
-def hud(+bag: List<&2, Nat>) -> Shown:
-  Shown{shown4(0n, bag), shown4(4n, bag), shown4(8n, bag), shown4(12n, bag)}
+def hud(+bag: List<&2, Nat>) -> Util.Four:
+  Util.Four{shown4(0n, bag), shown4(4n, bag), shown4(8n, bag), shown4(12n, bag)}
 
-def hud_count(s: Shown, +slot: U32) -> U32:
-  Shown{a, b, c, d} = s
-  (U32.shrn(Bool.pick(U32, (slot < 8 : U32), Bool.pick(U32, (slot < 4 : U32), a, b), Bool.pick(U32, (slot < 12 : U32), c, d)), U32.to_nat((slot % 4 * 7 : U32))) % 128 : U32)
-
-def hud_same(s: Shown, t: Shown) -> Bool:
-  Shown{a, b, c, d} = s
-  Shown{e, f, g, h} = t
-  U32.is_eq(a, e) && U32.is_eq(b, f) && U32.is_eq(c, g) && U32.is_eq(d, h)
+def hud_count(s: Util.Four, +slot: U32) -> U32:
+  (U32.shrn(Util.nth(s, (slot / 4 : U32)), U32.to_nat((slot % 4 * 7 : U32))) % 128 : U32)

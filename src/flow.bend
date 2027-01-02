@@ -17,11 +17,11 @@ import ./layout.bend as Layout
 # can duplicate water. The order of the four sides alternates with the
 # tick's parity, so the bias of a fixed order cancels over two ticks. A
 # neighbour outside the ring is solid: the window's edge is closed, and
-# a lake that reaches it holds. A tick steps at most `budget` columns;
-# the rest wait their turn, so the host's work a tick is bounded
-# whatever the lake. A cell that moved nothing drops out; a move marks
-# the cell that lost water, the one above it and its four sides (they
-# may now fill it) and the one that gained (it may pass it on).
+# a lake that reaches it holds until the window moves (World.meet). A tick
+# steps at most `budget` columns; the rest wait their turn, so the host's
+# work a tick is bounded whatever the lake. A cell that moved nothing drops
+# out; a move marks the cell that lost water, the one above it and its four
+# sides (they may now fill it) and the one that gained (it may pass it on).
 
 # ---------- one transfer ----------
 

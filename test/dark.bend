@@ -15,17 +15,13 @@ import ../src/util.bend as Util
 def cx() -> U32: 1048316
 def cz() -> U32: 1048266
 
-# a cell's dark in the sky's plane or the torches', from a world's reads
-def turned(r: World.World & U32) -> World.World & U32:
-  (w, level) = r
-  (w, (15 - level : U32))
+# a cell's dark in the sky's plane, or in the torches', which holds 15 less it
+def turned(sky: Bool, r: World.World & U32) -> World.World & U32:
+  (w, +level) = r
+  (w, Bool.pick(U32, sky, level, (15 - level : U32)))
 
-def dark_in(sky: Bool, w: World.World, +x: U32, +y: U32, +z: U32) -> World.World & U32:
-  match sky:
-    case True{}:
-      World.dark(w, x, y, z)
-    case False{}:
-      turned(World.light(w, x, y, z))
+def dark_in(+sky: Bool, w: World.World, +x: U32, +y: U32, +z: U32) -> World.World & U32:
+  turned(sky, Lib.level(w, Bool.pick(U32, sky, Layout.dark(), Layout.light()), x, y, z))
 
 def ended(v: U32, w: World.World) -> World.World & U32:
   (w, v)
@@ -175,13 +171,9 @@ def said(+what: String, +some: U32, s: Seen) -> IO(World.World):
 def check(+sky: Bool, w: World.World) -> Seen:
   columns(16384n, sky, Seen{w, Tally{0, 0}})
 
-def spent(w: World.World) -> IO(Unit):
-  World.W{ring, meta} = w
-  IO.pure(Unit, Unit{})
-
 def main() -> IO(Unit):
   do IO<Unit>:
     a : World.World <- said("the sky's light keeps the rule at every cell of a new window", 10000, check(True{}, World.load_world(World.bare(Layout.depth(), cx(), cz()))))
     b : World.World <- said("and after 300 edits and 40 moves", 10000, check(True{}, steps(340n, 0, a)))
     c : World.World <- said("the torches' light keeps it too", 1000, check(False{}, b))
-    spent(c)
+    Lib.spent(c)

@@ -14,27 +14,34 @@ import ./torch.bend as Torch
 # the screen it is laid out on, w x h; the choice; the counts; the readout's
 # numbers (stat_of); and the torch in the hand (Torch.flame)
 type Hud is Data:
-  Hud{w: U32, h: U32, sel: U32, items: Inventory.Shown, stat: U32, flame: U32}
+  Hud{w: U32, h: U32, sel: U32, items: Util.Four, stat: U32, flame: U32}
 
-# a screen with nothing shown on it yet, a choice no game makes
-def blank(w: U32, h: U32) -> Hud:
-  Hud{w, h, 16, Inventory.Shown{0, 0, 0, 0}, 0, 0}
+# the hotbar: a slot a type, water's the bucket, in a row along the bottom,
+# 20 px each 4 apart, the chosen one framed in white
+def bar() -> U32: 380
+def bar_x(+rw: U32) -> U32: ((rw - bar()) / 2 : U32)
+
+# how many pixels lie across a window `wide` points wide: one a point of a
+# small window and one every few whole points of a wide one, so that the
+# hotbar keeps its size on the glass, and no fewer than the bar is long
+def across(+wide: U32) -> U32:
+  U32.max((wide / U32.max((wide / 735 : U32), 1) : U32), bar())
+
+# a screen over a render w x h shown `wide` points across, with nothing on it
+# yet, a choice no game makes
+def blank(+w: U32, +h: U32, +wide: U32) -> Hud:
+  Hud{across(wide), (h * across(wide) / w : U32), 16, Util.Four{0, 0, 0, 0}, 0, 0}
 
 def same(a: Hud, b: Hud) -> Bool:
-  Hud{w, h, sel, items, stat, flame} = a
-  Hud{x, y, sel2, items2, stat2, flame2} = b
-  U32.is_eq(sel, sel2) && Inventory.hud_same(items, items2) && U32.is_eq(stat, stat2) && U32.is_eq(flame, flame2)
+  Hud{w, h, sel, Util.Four{i, j, k, l}, stat, flame} = a
+  Hud{x, y, sel2, Util.Four{i2, j2, k2, l2}, stat2, flame2} = b
+  U32.is_eq(sel, sel2) && U32.is_eq(i, i2) && U32.is_eq(j, j2) && U32.is_eq(k, k2) && U32.is_eq(l, l2) && U32.is_eq(stat, stat2) && U32.is_eq(flame, flame2)
 
 # a crosshair straight over the middle
 def cross_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> Bool:
   +dx = Util.apart(pxi, (rw / 2 : U32))
   +dy = Util.apart(pyi, (rh / 2 : U32))
   ((dx < 1 : U32) && (dy < 5 : U32)) || ((dy < 1 : U32) && (dx < 5 : U32))
-
-# the hotbar: a slot a type, water's the bucket, in a row along the bottom,
-# 20 px each 4 apart, the chosen one framed in white
-def bar() -> U32: 380
-def bar_x(+rw: U32) -> U32: ((U32.max(rw, bar()) - bar()) / 2 : U32)
 
 def slot_at(+pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
   +x0 = bar_x(rw)
@@ -122,8 +129,8 @@ def count_col(+n: U32, +lx: U32, +ly: U32) -> U32:
   Bool.pick(U32, lit, Bool.pick(U32, U32.is_eq(n, 0), Util.rgb(144, 144, 152), Util.rgb(255, 255, 255)), Util.rgb(16, 16, 24))
 
 # the bucket's swatch is the water's blue, its count the full cells it
-# holds; the torch's is a torch, with no count
-def slot_col(+sel: U32, items: Inventory.Shown, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
+# holds; the torch's is a torch, with no count; an ore's is its face
+def slot_col(+sel: U32, items: Util.Four, +slot: U32, +pxi: U32, +pyi: U32, +rw: U32, +rh: U32) -> U32:
   +i = (slot - 1 : U32)
   +lx = ((pxi - bar_x(rw)) % 24 : U32)
   +ly = (pyi - (rh - 30) : U32)
@@ -132,7 +139,7 @@ def slot_col(+sel: U32, items: Inventory.Shown, +slot: U32, +pxi: U32, +pyi: U32
   Bool.pick(U32, border, Bool.pick(U32, U32.is_eq(i, sel), Util.rgb(255, 255, 255), Util.rgb(40, 40, 40)),
     Bool.pick(U32, U32.is_eq(i, Torch.slot()), Torch.icon((lx - 2 : U32), (ly - 2 : U32)),
       Bool.pick(U32, label, count_col(Inventory.hud_count(items, i), lx, ly),
-        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Block.blockcol(i, False{}, 1.0, True{}, Meadow.temperate())))))
+        Bool.pick(U32, U32.is_eq(i, 8), Util.rgb(46, 110, 160), Block.blockcol(i, False{}, 1.0, Block.gem((U32.to_f32((lx - 2 : U32)) / 16.0 : F32), (U32.to_f32((ly - 2 : U32)) / 16.0 : F32)), Meadow.temperate())))))
 
 # the game's, on the same screen as the one before
 def of(was: Hud, stat: U32, me: Player.Me) -> Hud:
@@ -141,7 +148,7 @@ def of(was: Hud, stat: U32, me: Player.Me) -> Hud:
   Hud{w, h, sel, Inventory.hud(bag), stat, Torch.flame(sel, clock)}
 
 # the slot at this pixel, or nothing
-def slot_px(inside: Bool, sel: U32, items: Inventory.Shown, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:
+def slot_px(inside: Bool, sel: U32, items: Util.Four, slot: U32, x: U32, y: U32, w: U32, h: U32) -> U32:
   match inside:
     case False{}:
       0

@@ -9,7 +9,7 @@ import ./render.bend as Render
 import ./rain.bend as Rain
 
 # THE SCREEN: the frame's pixels while they are drawn, words of the world's
-# array past the light's plane, so that the lane that draws a pixel and the
+# array past the maps, so that the lane that draws a pixel and the
 # tile of the image that shows it are apart, and what one lane found, a
 # corner's shafts, reaches the pixels of others.
 #

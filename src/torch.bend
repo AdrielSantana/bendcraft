@@ -5,7 +5,7 @@ import ./sky.bend as Sky
 
 # THE TORCH: the hotbar's tenth slot, key 0, infinite for now. In the
 # eye's hand (bit 26 of the camera's base, from the choice, with the
-# torches' look on, bit 31) it lights what lies within reach() of the eye
+# torches' look on, bit 31) it lights what lies within 14 blocks of the eye
 # in a warm light that flickers. The light stands at the eye, so every
 # point the eye sees it reaches, and no shadow is walked. A lit colour
 # takes the brighter of its own light and the torch's, channel by
@@ -14,8 +14,6 @@ import ./sky.bend as Sky
 
 # the hotbar's tenth slot, and the torch block's type
 def slot() -> U32: 9
-
-def reach() -> F32: 14.0
 
 def held(+base: U32) -> Bool: Util.on(base, Looks.held())
 
@@ -35,7 +33,7 @@ def flicker(+ck: U32) -> F32:
   (0.88 + 0.06 * F32.sin(s) + 0.04 * F32.sin((s * 2.5 : F32)) + 0.02 * F32.sin((s * 5.9 : F32)) : F32)
 
 # how a torch's light falls t blocks away: near whole within a few,
-# gone smoothly at reach()
+# gone smoothly at 14
 def fall(+t: F32) -> F32:
   +f = (1.0 - F32.min((t * t * 0.0051020407 : F32), 1.0) : F32)
   (0.8 * f * f : F32)
@@ -44,7 +42,14 @@ def fall(+t: F32) -> F32:
 def light(+ck: U32, +t: F32, +da: F32) -> F32:
   (fall(t) * flicker(ck) * (0.55 + 0.45 * F32.abs(da)) : F32)
 
-# a placed torch's light where the grid's level is l (World.light_at), as
+# how bright the placed torches burn `way` blocks along the world's x and z:
+# the flicker goes over the land as a breath of wind would, 32 blocks a second,
+# so a torch's light moves with its flame, and two torches apart do not beat
+# together
+def burning(+ck: U32, +way: F32) -> F32:
+  flicker((ck + F32.to_u32((way * 31.25 : F32)) : U32))
+
+# a placed torch's light where the level it leaves is l (World.level_at), as
 # the hand's 14 - l blocks away
 def glow(+l: F32) -> F32: fall((14.0 - l : F32))
 
@@ -128,10 +133,10 @@ def texel(+row: U32, +column: U32) -> U32:
       Bool.pick(U32, U32.is_eq(row, 7), Util.rgb(240, 136, 36),
         Bool.pick(U32, U32.is_eq(column, 1), Util.rgb(84, 58, 30), Util.rgb(112, 80, 42)))))
 
-# the torch seen along d where the ray meets its stick at p, at the clock
-# ck: the stick brighter up to the flame, which flickers, a side shaded
-# as a block's
-def look(+ck: U32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
+# the torch seen along d where the ray meets its stick at p, its flame
+# burning as bright as burn: the stick brighter up to the flame, a side
+# shaded as a block's
+def look(+burn: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
   +qx = Util.fracf(px)
   +qy = Util.fracf(py)
   +qz = Util.fracf(pz)
@@ -145,7 +150,7 @@ def look(+ck: U32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32) -
   +across = Bool.pick(F32, side, (qz + dz * t : F32), (qx + dx * t : F32))
   +flame = (row >= 7 : U32)
   Util.dim(texel(row, F32.to_u32(F32.clamp(((across - lo()) * 16.0 : F32), 0.0, 1.0))),
-    Bool.pick(F32, flame, F32.min((flicker(ck) * 1.08 : F32), 1.0),
+    Bool.pick(F32, flame, F32.min((burn * 1.08 : F32), 1.0),
       (Bool.pick(F32, side, 0.8, Bool.pick(F32, up, 1.0, 0.7)) * (0.55 + 0.45 * U32.to_f32(row) / 6.0) : F32)))
 
 # the torch in the tenth slot's swatch, 16 px a side from its corner

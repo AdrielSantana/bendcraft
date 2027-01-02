@@ -23,18 +23,18 @@ def vnoise(+u: F32, +v: F32) -> F32:
 # a face is 8 x 8 texels: each is one of four shades, from a smooth noise
 # sampled at its centre, so the shades come in patches, as pixel art does. A
 # block's lot, a hash of its place in the world, says where in the noise its
-# faces lie, so that no two beside each other are alike
+# faces lie, one of 256, so that two beside each other are seldom alike
 def texture(+u: F32, +v: F32, +lot: U32) -> F32:
   +i = (U32.to_f32((F32.to_u32((Util.fracf(u) * 8.0 : F32)) + lot % 16 * 8 : U32)) + 0.5 : F32)
   +j = (U32.to_f32((F32.to_u32((Util.fracf(v) * 8.0 : F32)) + lot / 16 % 16 * 8 : U32)) + 0.5 : F32)
   +n = (0.6 * vnoise((i * 0.55 : F32), (j * 0.55 : F32)) + 0.4 * vnoise((i * 1.3 + 5.0 : F32), (j * 1.3 + 9.0 : F32)) : F32)
   (0.76 + 0.12 * U32.to_f32(F32.to_u32((n * 3.99 : F32))) : F32)
 
-# the colour of a block type, the grass's on its column green: 0
-# grass (dirt on the sides under a green band), 1 dirt, 2 stone, 3 sand, 4
-# wood (rings on top), 5 leaves,
-# 6 brick, 7 snow, 10 sandstone, 11 cactus, 12 ice, 13 red rock, 14 coal and
-# 15 diamond, their gems (spot) in stone
+# the colour of a block type, the grass's and the leaves' by their column's
+# green: 0 grass (dirt on the sides under a green band), 1 dirt, 2 stone,
+# 3 sand, 4 wood (rings on top), 5 leaves, 6 brick, 7 snow, 10 sandstone,
+# 11 cactus, 12 ice, 13 red rock, 14 coal and 15 diamond, their gems (spot)
+# in stone
 def first8(+what: U32, +side: Bool, +yf: F32, +green: U32) -> U32:
   +grass_side = side && (yf <= 0.72 : F32)
   Bool.pick(U32, (what < 4 : U32),

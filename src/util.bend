@@ -133,6 +133,15 @@ def fours(w: Array<U32>, +p: U32, +q: U32, +r: U32, +s: U32) -> Array<U32> & Fou
 def four(w: Array<U32>, +p: U32, +q: U32) -> Array<U32> & Four:
   fours(w, p, (p + 1 : U32), q, (q + 1 : U32))
 
+# the kth of four, 0 past them, and the four with x in its place
+def nth(f: Four, +k: U32) -> U32:
+  Four{a, b, c, d} = f
+  Bool.pick(U32, (k < 2 : U32), Bool.pick(U32, U32.is_eq(k, 0), a, b), Bool.pick(U32, U32.is_eq(k, 2), c, Bool.pick(U32, U32.is_eq(k, 3), d, 0)))
+
+def with_nth(f: Four, +k: U32, +x: U32) -> Four:
+  Four{a, b, c, d} = f
+  Four{Bool.pick(U32, U32.is_eq(k, 0), x, a), Bool.pick(U32, U32.is_eq(k, 1), x, b), Bool.pick(U32, U32.is_eq(k, 2), x, c), Bool.pick(U32, U32.is_eq(k, 3), x, d)}
+
 def put_four(w: Array<U32>, +p: U32, f: Four) -> Array<U32>:
   Four{a, b, c, d} = f
   Array.set(U32, Array.set(U32, Array.set(U32, Array.set(U32, w, p, a), (p + 1 : U32), b), (p + 2 : U32), c), (p + 3 : U32), d)
@@ -143,6 +152,12 @@ def nibble(+row: U32, +k: U32) -> U32:
 
 def nibble16(+lo: U32, +hi: U32, +k: U32) -> U32:
   nibble(Bool.pick(U32, (k < 8 : U32), lo, hi), (k % 8 : U32))
+
+# the bits of a byte, a nibble apart
+def spread(+b: U32) -> U32:
+  +x = ((b .|. b * 4096) .&. 983055 : U32)
+  +y = ((x .|. x * 64) .&. 50529027 : U32)
+  ((y .|. y * 8) .&. 286331153 : U32)
 
 # what writes an array's map, or the world, at the column (x, z)
 def Put(-W: Type) -> Type:

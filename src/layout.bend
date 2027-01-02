@@ -6,15 +6,15 @@ import Base
 # render's grids, the last, make the array deeper (Screen.room).
 def depth() -> Nat: 22n
 
-# The columns around the player, 128 heights each, in four sections of 32
-# one over another: a ring of 16384 sections of the floor, then those over
+# First the columns around the player, 128 heights each, in four sections of
+# 32 one over another: a ring of 16384 sections of the floor, then those over
 # them (World.sec_at). Thirty-two words a section.
-def far() -> U32: 2097152
 
 # the terrain beyond them, a word a column mod 256 (World.far_at)
-def clouds() -> U32: (far() + 65536 : U32)
+def far() -> U32: 2097152
 
 # the clouds' coverage, its broad octaves and its fine ones (Clouds.map_at)
+def clouds() -> U32: (far() + 65536 : U32)
 def fine() -> U32: (clouds() + 65536 : U32)
 
 # the meadow (Meadow.map_at)
@@ -57,6 +57,4 @@ def top_at(+slot: U32) -> U32: (slot + 21 : U32)
 # the two lights' words, alike but for their plane
 def light() -> U32: 24
 def dark() -> U32: 28
-def level_at(+slot: U32, +y: U32) -> U32: (slot + y / 8 % 4 : U32)
-def light_at(+slot: U32, +y: U32) -> U32: (level_at(slot, y) + light() : U32)
-def dark_at(+slot: U32, +y: U32) -> U32: (level_at(slot, y) + dark() : U32)
+def level_at(+plane: U32, +slot: U32, +y: U32) -> U32: (slot + plane + y / 8 % 4 : U32)

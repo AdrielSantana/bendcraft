@@ -102,10 +102,6 @@ def save(path: String, r: Player.Game & Image) -> IO(Player.Game):
 
 # ---------- timed ----------
 
-def turn(g: Player.Game) -> Player.Game:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  Player.G{w, Player.Me{px, py, pz, (yaw + 0.01 : F32), pit, vy, held, edge, sel, res, (clock + 16 : U32), bag}}
-
 law frames:
   for n: Nat
   for +all: Nat
@@ -119,7 +115,7 @@ law frames:
 @unsafe
 def frames_fin(+n: Nat, +all: Nat, +off: U32, +more: U32, +ms: Nat, +t0: Nat, +t1: Nat, r: Player.Game & Image) -> IO(Player.Game):
   (g, img) = r
-  frames(n, all, off, more, Bool.pick(Nat, (n < all : Nat), (ms + (t1 - t0 : Nat) : Nat), 0n), img, turn(g))
+  frames(n, all, off, more, Bool.pick(Nat, (n < all : Nat), (ms + (t1 - t0 : Nat) : Nat), 0n), img, Lib.turned(16, g))
 
 @unsafe
 def frames(n, all, off, more, ms, old, g):
@@ -153,10 +149,6 @@ def done(task: Task, +name: String, +res: U32, +off: U32, +more: U32, g: Player.
         frames((skip + n : Nat), n, off, more, 0n, Pix{0}, g)
     case Cost{}: Profile.profiled(name, res, g)
 
-def ended(g: Player.Game) -> IO(Unit):
-  Player.G{World.W{ring, meta}, me} = g
-  IO.pure(Unit, Unit{})
-
 def places(n: Nat, +task: Task, +res: U32, xs: List<String>) -> IO(Unit):
   match n:
     case 0n: IO.pure(Unit, Unit{})
@@ -165,7 +157,7 @@ def places(n: Nat, +task: Task, +res: U32, xs: List<String>) -> IO(Unit):
         case Con{name, Con{x, Con{z, Con{up, Con{yaw, Con{pit, Con{clock, Con{extra, Con{off, Con{more, rest}}}}}}}}}}:
           do IO<Unit>:
             g : Player.Game <- done(task, name, res, num(off), num(more), at(res, (num(x) + 1044480 : U32), (num(z) + 1044480 : U32), num(up), num(yaw), num(pit), num(clock), num(extra)))
-            ended(g)
+            Lib.spent(Lib.world(g))
             places(k, task, res, rest)
         case r: IO.pure(Unit, Unit{})
 

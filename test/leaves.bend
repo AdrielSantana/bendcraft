@@ -11,14 +11,10 @@ def ring_of(w: World.World) -> Array<U32>:
 
 # a leaf block at (64, 10, 64), and one with stone two blocks over it
 def leaf() -> World.World:
-  World.edit(World.bare(Layout.depth(), 0, 0), 64, 64, 10, True{}, 5)
+  World.edit(Lib.empty(0), 64, 64, 10, True{}, 5)
 
 def ring() -> Array<U32>:
   ring_of(World.edit(leaf(), 64, 64, 12, True{}, 2))
-
-def word(r: Array<U32> & U32) -> U32:
-  (w, x) = r
-  x
 
 def rayed(r: Array<U32> & Walk.Ray) -> F32:
   (w, hit) = r
@@ -83,7 +79,7 @@ def agreed(r: U32 & Bool) -> Bool:
 
 def main() -> IO(Unit):
   do IO<Unit>:
-    Lib.expect(U32.is_eq(word(Array.get(U32, ring(), Layout.leaf_at(World.sec_at(0, 64, 0, 64)))), 1024),
+    Lib.expect(U32.is_eq(Lib.word(Array.get(U32, ring(), Layout.leaf_at(World.sec_at(0, 64, 0, 64)))), 1024),
       "a column's leaf mask lies in the leaf plane: the leaf block's bit, not the stone's")
     Lib.expect(agreed(texels(64n, 0, 0, True{})),
       "the eye's walk and its glance pass a leaf block where its face's texel is open, about 30 in a hundred, and walks that pierce nothing stop at it")

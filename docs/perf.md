@@ -6,15 +6,15 @@ The budget itself is in [roadmap.md](roadmap.md) ("The budget").
 
 ## Where the time goes
 
-The game's own frame, the mean of `test/limit.bend`'s eight views on an M5
-of 8 cores, the camera turning and the last image given back (2026-12-30),
-beside the same frame, every look in it, written by hand in Metal,
-in the world of 32 heights (59 has the new one's):
+The game's own frame, the mean of eight views of the world of 32 heights on an
+M5 of 8 cores, the camera turning and the last image given back (2026-12-30),
+beside the same frame, every look in it, written by hand in Metal (59 has the
+world of today):
 
 | ms a frame | 735×462 | 1470×924 |
 |---|---|---|
 | the game that morning | 19.1 | 66.9 |
-| the game now | 4.2 | 12.3 |
+| the game that night | 4.2 | 12.3 |
 | its pixel under a plain dispatch, without Bend's runtime | 2.9 | 10.2 |
 | by hand | 2.1 | 7.3 |
 | the game with no pixel traced | 1.5 | 2.7 |
@@ -100,7 +100,7 @@ and 1440×905 at 60 with 3.
 
 - One technique a build, against the build before, in six alternated rounds
   with the game closed (`pgrep -fl build/bendcraft` first): `make limit`
-  prints the eight views at 735×462, the player's scale 2, and at 1470×924.
+  prints nine places at 735×462, the player's scale 2, and at 1470×924.
 - The picture: the bench's digest when the technique should not change it;
   when it does, renders beside the build before, judged by eye.
 - Each result goes in its line below, kept or dropped, with its numbers.
@@ -110,7 +110,7 @@ and 1440×905 at 60 with 3.
 ## Cheaper steps
 
 A step costs a SIMD group what its slowest lane takes: at most the near
-DDA's 60, the far walk's 128 with its cell skip, a mirror's 32, the clouds'
+DDA's 260, the far walk's 128 with its cell skip, a mirror's 32, the clouds'
 16 and the grass's three walks of 64, each out at its answer, and the
 glance's columns, all of them.
 
@@ -139,7 +139,7 @@ glance's columns, all of them.
     10.2 ms at 1470×796, the meadow 54.2 → 53.8, within the noise; a sine
     is not dear here. The weather and the wet, functions of the clock
     alone that a pixel hashed up to a dozen times, are found on the host
-    since 2026-12-30 (`Clouds.Now`): the mean of `test/limit.bend`'s eight
+    since 2026-12-30 (`Clouds.Now`): the mean of the eight
     views 17.2 → 16.6 ms at 735×462 on the frame before 20, 6.32 → 6.25 on
     this one, in every view, the same picture.
 - **16. A narrower walk** — the level as a template, worth nothing
@@ -152,7 +152,7 @@ glance's columns, all of them.
     world's top; both are distances, so the walk's end holds the least of
     them, and its state loses the map's corner. The same picture byte for
     byte. On the frame as it was, 17.4 → 16.8 ms at 735×462, the mean of
-    test/limit.bend's eight views, most of it from reading a column's heights
+    the eight views, most of it from reading a column's heights
     by shifts and not by divisions, which the compiler now does (30); with
     that, 8.35 → 8.31, five alternated rounds, no view slower.
 - **30. A division by a constant is Metal's own** — kept (2026-12-30), in
@@ -353,11 +353,11 @@ glance's columns, all of them.
    nothing (2026-12-30): 45 steps in place of 60 gained 0.1 ms and moved 8%
    of the start's pixels, some by a hundred levels, since the far map knows
    no edit, no grass and no hole in the leaves.
-- **41. More steps, now that only the rays that take them pay** — not taken
-   (2026-12-30). The eye's walk to the window's side whatever it crosses,
-   160 steps at most, costs 0.1 ms at 735×462, 0.3 in the start's view, and
-   shows edits, grass and holes past the sixtieth cell: 1% of the start's
-   pixels by more than 8 levels. That is a look to choose, not time. The
+- **41. More steps, now that only the rays that take them pay** — the eye's
+   since taken, 260 (2027-01-01), the mirror's not (2026-12-30). The eye's walk
+   to the window's side whatever it crosses cost 0.1 ms at 735×462 over 60
+   steps, 0.3 in the start's view, and shows edits, grass and holes past the
+   sixtieth cell: 1% of the start's pixels by more than 8 levels. The
    mirror's 64 for 32 costs 0.25 where there is water and moves 0.2% of
    the night lake's pixels; 16 saves as much and moves 3 to 5% of a lake's
    view, most of them by more than 8 levels.

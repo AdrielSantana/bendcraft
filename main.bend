@@ -22,18 +22,11 @@ import ./src/util.bend as Util
 type Opening is Data:
   Opening{w: U32, h: U32, s: U32, on: U32, hud: Hud.Hud}
 
-# the HUD's screen over a render w x h shown `wide` points across: a pixel is
-# a point of a small window and whole points of a wide one, so that the
-# hotbar keeps its size on the glass whatever the scale
-def laid(+w: U32, +h: U32, +wide: U32) -> Hud.Hud:
-  +a = (wide / U32.max((wide / 735 : U32), 1) : U32)
-  Hud.blank(a, (h * a / w : U32))
-
 def opening(+w: U32, +h: U32, s: U32) -> Opening:
-  Opening{w, h, U32.max(s, 1), 0, laid(w, h, w)}
+  Opening{w, h, U32.max(s, 1), 0, Hud.blank(w, h, w)}
 
 def filling(+w: U32, +h: U32, s: U32, wide: U32) -> Opening:
-  Opening{w, h, U32.max(s, 1), 65536, laid(w, h, wide)}
+  Opening{w, h, U32.max(s, 1), 65536, Hud.blank(w, h, wide)}
 
 def size_of(xs: List<String>) -> Opening:
   match xs:

@@ -76,6 +76,10 @@ def corner_x(+fm: U32) -> F32: U32.to_f32(((fm / 256 + 64) % 256 : U32))
 
 def corner_z(+fm: U32) -> F32: U32.to_f32(((fm % 256 + 64) % 256 : U32))
 
+# the world's column, mod 256, where the window's x or z lies, from 256 under
+# its corner on
+def column_of(+corner: F32, +x: F32) -> U32: (F32.to_u32((x + 256.0 + corner : F32)) % 256 : U32)
+
 # the corner in the clouds' columns: less the way the wind carried them
 # along x, their 256 columns in a half day
 def blown(+fm: U32, +t: U32) -> F32:

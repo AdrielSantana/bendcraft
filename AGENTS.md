@@ -256,7 +256,7 @@ noise.
 place, and `Cam` holds one; a line of sight is a `Util.Line`. The defs of a
 pixel's look take the two whole and open what they use.
 - The looks are `src/looks.bend`'s, a bit each of `Scene.fl` or of `Scene.base`'s
-high bits; of `fl` the bit 16 is spare. Name them (`Util.on(fl,
+high bits; of `fl` the bits 5 and 6 are spare. Name them (`Util.on(fl,
 Looks.meadow())`), never a number, never by `<`. The moon's is its disc, its
 sky and its light on the world once the sun has set (`Sky.side`).
 - `Scene.fm`: the far map's corner mod 256, x's over z's
@@ -311,20 +311,16 @@ knows where a part starts and what a section's thirty-two words hold; it is
 of 128x128 columns, each in four sections of 32 heights; a `World.Col` is a
 section, and its place is `World.sec_at(base, x, y, z)`, y any height in it.
 A height is a bit only within its section: `Util.bit`, `Layout.type_at`,
-`amount_at` and `light_at` take the world's height and keep what is theirs.
+`amount_at` and `level_at` take the world's height and keep what is theirs.
 What looks over a section's edge reads a word that `put_col` keeps for it
 (`told`: the air over a block, `floor_at`; the section over it, `over_at`),
 or the column's roof (`roof_at`, in the lowest section, for the rain and the
-wet); nothing may tell where a section ends (test/sections.bend). Each 8 x 8
-places of the ring have a crest (`World.crest_at`), how high anything of them
-stands, and the eye's walk runs only under them (`Walk.span`): a load and an
-edit keep them, so a test that writes a block into the array by hand shows the
-eye nothing. A local
-cell as one word is `World.pk_u`, the pick's and the light's rounds'; the
-water mask's bit is set exactly when the amount is over zero (`World.pour`
-keeps both), the partial mask's exactly when it is 1..254 (`put_col` derives
-it and keeps the window's count); edits in a `Map`, a section each; a save line has a section's fourteen words. `World.W` is the ring and a
-`World.Meta` (Data, shared: the edits, the corner, and the rest below; `World.base` is the
+wet); nothing may tell where a section ends (test/sections.bend). A local
+cell as one word is `World.pk_u`, the pick's; the water mask's bit is set
+exactly when the amount is over zero (`World.pour` keeps both), the partial
+mask's exactly when it is 1..254 (`put_col` derives it and keeps the window's
+count); edits in a `Map`, a section each; a save line has a section's fourteen
+words. `World.W` is the ring and a `World.Meta` (Data, shared: the edits, the corner, and the rest below; `World.base` is the
 corner's word); the meta also carries the flow's
 queue of marked columns (`World.mark`; marks are on slots, so a mark on a
 column that left the window is spent harmlessly on the one at its slot).
@@ -397,13 +393,14 @@ gave a millisecond at most (`docs/perf.md`, 5, 17 and 22). In a wet world a
 copy of the walks (`~rain`) thins the blades over the puddles, each by
 the puddle's depth at its root (`Grass.thin`, `Wet.pool`).
 - The greens (`Meadow.green_at`): a colour a column mod 256, the climate's
-(`Terrain.green_of`), written with the far map's word; a pixel that meets
+(`Terrain.green`), written with the far map's word; a pixel that meets
 grass or leaves, near, far, a blade or in the mirror, reads it once. The
 climate's two numbers in the meadow's word and the colour mixed in the pixel
 cost the same within the noise; a colour needs no table and no steps.
 - The crests (`World.crest_at`): a word for each 8x8 places of the ring, one
 over the highest block, water or torch of its columns (`Layout.top_at`), never
-too low, kept by every write of a column and every shift. The eye's walk runs
+too low, kept by every write of a column and every shift, so a test that writes
+a block into the array by hand shows the eye nothing. The eye's walk runs
 on the span they leave it (`Walk.span`); a walk of its own, `walk_from`, has
 no span and is the truth to hold it against.
 - The leaves' holes (`Walk.through`): a walk that enters a leaf block
@@ -418,8 +415,8 @@ Bool; both take the clock as `wind` (0 for still leaves), and
 column keeps whatever the window. The leaf plane
 (`World.plane`), leaves and torches, is written by `put_col`, and every
 walk of the window reads it with the solid mask. The
-lights' words hold the torches' levels 0..14 (`Layout.light_at`) and how far
-each cell lies from the open sky, 0 to 15 (`Layout.dark_at`); one machine
+lights' words hold the torches' levels 0..14 (`Layout.light`) and how far
+each cell lies from the open sky, 0 to 15 (`Layout.dark`); one machine
 keeps both on the host (`src/dark.bend`: an edit names the word it touched, a
 shift the row that came in, the birth the window); the render
 reads the cell before a face in both, and the eight around it only where
@@ -441,9 +438,9 @@ all but water, 8, and the torch, 9, are solid (`World.is_block`). Water
 is absent from solid collision, picking and shadow masks. The
 torch is type 9, in neither mask: its nibble in a cell that is not solid,
 on the leaf plane; the eye's walks meet its stick (`Walk.through`, one match with the leaves' holes), and a hit on
-it sets bit 10 of the hit word; the picking is the eye's walk
-(`Player.aim`); a break under it and water in its cell take it
-(`World.unlit_col`). The
+it sets a bit of the hit word (`Walk.torch_met`); the picking is the eye's walk
+(`Player.aim`); a break under it and water in its cell
+(`World.pour_col`) take it. The
 bucket (key `9`, sel 8, `Player.pail`): a click takes the water of the
 cell before the face aimed at into the bag's ninth count, a right click
 fills that cell from it if the bucket holds what the cell lacks, and
@@ -454,9 +451,7 @@ beside `partials`); a cell holding water then rests on a solid or on
 full water, since the down move took all that fit, so falling water
 never dries. Water is only moved: a closed basin, the bucket and `gone`
 sum to what was placed, exactly. A
-solid placed on water shoves its amount up the column (`World.shove`,
-from `World.edit`; `World.probe` is the flow's probe, moved here; the
-edit block sits at the end of world.bend since defs come before use);
+solid placed on water shoves its amount up the column (`World.shove`);
 no room under a ceiling counts in `gone`.
 - `Player.Game` is the world and a `Me`, all the rest of it: where the player
 stands and looks, the keys, the clock, the bag. `Me` is Data, so what only
@@ -477,7 +472,7 @@ is for `@unsafe` code only, so a loop that needs a read's result takes
 it as its last parameter and opens it in each branch (the DDA's `r`),
 and a loop with a state that a read changes probes one ahead
 (`Flow.sides`).
-- The save file's first line and its per-column lines are a format: a
+- The save file's first line and its lines a section are a format: a
 change to it keeps old saves loading, or says it does not.
 
 ## How to work here

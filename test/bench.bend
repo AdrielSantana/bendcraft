@@ -10,10 +10,6 @@ import ./lib.bend as Lib
 # blocks placed. `bend test/bench.bend -o build/bench && ./build/bench`;
 # the checksums must not change between builds that change nothing visible.
 
-def turn(g: Player.Game) -> Player.Game:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  Player.G{w, Player.Me{px, py, pz, (yaw + 0.01 : F32), pit, vy, held, edge, sel, res, clock, bag}}
-
 law bench:
   for  n: Nat
   for  g: Player.Game
@@ -26,7 +22,7 @@ def bench_fin(n: Nat, +t0: Nat, +t1: Nat, r: Player.Game & Image) -> IO(Unit):
     +sum : U32 = Lib.hash(12n, img)
     t2 : Nat <- IO.now()
     IO.print("gpu=" ++ Nat.show((t1 - t0 : Nat)) ++ " walk=" ++ Nat.show((t2 - t1 : Nat)) ++ " checksum=" ++ U32.show(sum))
-    bench(n, turn(g))
+    bench(n, Lib.turned(0, g))
 
 @unsafe
 def bench(n, g):
@@ -48,8 +44,8 @@ def build(n: Nat, w: World.World, +i: U32) -> World.World:
       build(m, World.edit(w, (56 + i % 16 : U32), (70 + i / 16 % 12 : U32), (74 + i % 2 : U32), True{}, (i % 8 : U32)), (i + 1 : U32))
 
 def edited(n: Nat, g: Player.Game) -> Player.Game:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  Player.G{build(n, w, 0), Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}}
+  Player.G{w, me} = g
+  Player.G{build(n, w, 0), me}
 
 def main() -> IO(Unit):
   do IO<Unit>:

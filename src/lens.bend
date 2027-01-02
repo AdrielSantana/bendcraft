@@ -82,14 +82,12 @@ def through(+c: U32, +seen: F32, +u: F32, +v: F32, +dx: F32, +dy: F32, +dz: F32,
 
 # ---------- the sun as the eye sees it ----------
 # How much of the sun, or of the moon once it has set (Sky.side), the eye
-# sees, for the lens (src/lens.bend), found on the host once a frame:
-# thirteen rays from the eye, to the body's middle and to two rings of six
-# points within its disc, each walked as a pixel's ray is, through the
-# window, the leaves' gaps and the water, and on over the far map; a ray
-# that meets a block or water hides its share, so the body fades in steps
-# of a thirteenth as it goes behind an edge. The clouds the sky shows on
-# its line dim what is left (Clouds.unveiled), and it sets and rises
-# (Sky.strength).
+# sees, for the lens, found on the host once a frame: thirteen rays from the
+# eye, to the body's middle and to two rings of six points within its disc,
+# each walked as a pixel's ray is, through the window and the leaves' gaps
+# and on over the far map; a ray that meets a block or water hides its share, so the body fades in steps of a thirteenth as it goes
+# behind an edge. The clouds the sky shows on its line dim what is left
+# (Clouds.unveiled), and it sets and rises (Sky.strength).
 def wet_path(tr: Water.Trace) -> Bool:
   Water.Trace{entry, +depth} = tr
   (depth > 0.0 : F32)
@@ -99,7 +97,7 @@ def clear_ray(+fm: U32, +ln: Util.Line, r: Array<U32> & Walk.Ray) -> Array<U32> 
   (w, ray) = r
   Walk.Ray{+code, +t, rim, rim_end, tr} = ray
   +met = (Walk.side_met(code) > 0 : U32) || wet_path(tr)
-  Walk.clear(Walk.shadow_past(Bool.not(met), met, 128n, w, fm, ox, oy, oz, dx, dy, dz, F32.min(t, Walk.window_exit(ox, oz, dx, dz)), Sky.reach()))
+  Walk.clear(Walk.shadow_past(Bool.not(met), met, 128n, w, fm, ln, F32.min(t, Walk.window_exit(ox, oz, dx, dz)), Sky.reach()))
 
 def added(+sum: F32, r: Array<U32> & F32) -> Array<U32> & F32:
   (w, +s) = r
@@ -119,11 +117,9 @@ def body_rays(n: Nat, +base: U32, +fm: U32, +fl: U32, +ck: Clouds.Now, +ox: F32,
       +angle = (U32.to_f32(i) * 1.0471976 + Bool.pick(F32, (i < 7 : U32), 0.0, 0.5235988) : F32)
       +sa = (ring * F32.cos(angle) : F32)
       +sb = (ring * F32.sin(angle) : F32)
-      +dx = (lx + sa * ax + sb * bx : F32)
-      +dy = (ly + sb * by : F32)
-      +dz = (lz + sa * az + sb * bz : F32)
+      +ln : Util.Line = Util.Line{ox, oy, oz, (lx + sa * ax + sb * bx : F32), (ly + sb * by : F32), (lz + sa * az + sb * bz : F32)}
       body_rays(k, base, fm, fl, ck, ox, oy, oz, lx, ly, lz, ax, az, bx, by, bz, (i + 1 : U32),
-        added(sum, clear_ray(fm, Util.Line{ox, oy, oz, dx, dy, dz}, Walk.eye(~True{}, ~False{}, w, base, fl, Walk.wind_of(fl, ck), Util.Line{ox, oy, oz, dx, dy, dz}))))
+        added(sum, clear_ray(fm, ln, Walk.eye(~True{}, ~False{}, w, base, fl, Walk.wind_of(fl, ck), ln))))
 
 def seen_fin(+k: F32, r: Array<U32> & F32) -> Array<U32> & F32:
   (w, s) = r

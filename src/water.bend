@@ -27,11 +27,11 @@ def no_water() -> Trace: Trace{0.0, 0.0}
 # plane, a ray over the water passes, and the reflection, the ripples,
 # Fresnel, the mirror and the caustic happen on the plane. A full cell's
 # plane is its top face, and its segment is what it was, bit for bit.
-# The walk's hit word records entry through the first water top in bit 8.
+# The walk's hit word records entry through the first water top in bit 2.
 def mark_top(c: U32, top: Bool) -> U32:
-  (c .|. Bool.pick(U32, top, 256, 0) : U32)
+  (c .|. Bool.pick(U32, top, 4, 0) : U32)
 
-def top(c: U32) -> Bool: Util.on(c, 256)
+def top(c: U32) -> Bool: Util.on(c, 4)
 
 # the first wet segment's start is a top entry through the cell's top face (fell),
 # through a partial cell's plane, where the segment starts past the face,
@@ -300,8 +300,8 @@ def surface(on: Bool, hidden: Bool, +fl: U32, c: U32, sky: U32, front: F32, m: M
         case False{}:
           reflected_colour(fl, c, sky, front, m)
 
-# Full extinction at 24 wet blocks hides the 60-step limit even on a
-# diagonal. Sky and solid rays converge to the same daylight-aware colour.
+# full at 24 wet blocks, before a ray leaves the window; sky and solid rays
+# converge to the same daylight-aware colour
 def fog(on: Bool, c: U32, ink: U32, sky: U32, front: F32, depth: F32) -> U32:
   match on:
     case False{}: c

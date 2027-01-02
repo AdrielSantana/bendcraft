@@ -29,7 +29,7 @@ def slot_of(+base: U32, +at: U32) -> U32:
   (((base + at / high()) .&. 16383) * 32 + at % high() / 4 * 524288 : U32)
 
 def word_at(~sky: Bool, +base: U32, +at: U32) -> U32:
-  (Layout.level_at(slot_of(base, at), (at % 4 * 8 : U32)) + Bool.pick(U32, sky, Layout.dark(), Layout.light()) : U32)
+  Layout.level_at(Bool.pick(U32, sky, Layout.dark(), Layout.light()), slot_of(base, at), (at % 4 * 8 : U32))
 
 # a word's byte of its mask
 def byte_of(+mask: U32, +at: U32) -> U32:
@@ -38,10 +38,7 @@ def byte_of(+mask: U32, +at: U32) -> U32:
 # ---------- eight nibbles at once ----------
 
 # 15 where a bit of the byte b is set
-def spread(+b: U32) -> U32:
-  +x = ((b .|. (b * 4096)) .&. 983055 : U32)
-  +y = ((x .|. (x * 64)) .&. 50529027 : U32)
-  (((y .|. (y * 8)) .&. 286331153) * 15 : U32)
+def spread(+b: U32) -> U32: (Util.spread(b) * 15 : U32)
 
 # 15 where x is y or more: by the top bits, and by the rest where those are
 # alike

@@ -26,13 +26,17 @@ def dec(+n: U32) -> F32:
 def num(s: String) -> U32:
   Maybe.default(&2, U32, U32.read(s), 0)
 
+# the player's place along x or z, which is in the window's middle column
+# (Player.step_bump): a number the file lost would march the window there
+def middle(s: String) -> F32:
+  F32.clamp(dec(num(s)), 64.0, 64.999)
+
 # --- writing ---------------------------------------------------------------
 
 # a section's line, before the lines after it
 def col_line(kv: Sigma<&2, &2, String, _ => World.Col>, rest: String) -> String:
   (k, c) = kv
-  World.Col{m, a, b, cc, d, water, lv} = c
-  World.Levels{l0, l1, l2, l3, l4, l5, l6, l7} = lv
+  World.Col{m, Util.Four{a, b, cc, d}, water, World.Levels{l0, l1, l2, l3, l4, l5, l6, l7}} = c
   String.join([k, U32.show(m), U32.show(a), U32.show(b), U32.show(cc), U32.show(d), U32.show(water),
     U32.show(l0), U32.show(l1), U32.show(l2), U32.show(l3), U32.show(l4), U32.show(l5), U32.show(l6), U32.show(l7)], " ") ++ rest
 
@@ -59,14 +63,23 @@ def text(g: Player.Game) -> Player.Game & String:
      U32.show(enc(Util.wrap(yaw))), U32.show(enc(pit)), U32.show(sel), U32.show(clock)], " ") ++ counts_text(bag)
    ++ col_lines(Map.to_list(&2, World.Col, m)))
 
+def told(r: Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
+  match r:
+    case Fail{e}:
+      IO.print("could not save")
+    case Done{u}:
+      IO.pure(Unit, u)
+
 def written(fr: File & Result<&1, &1, U32 & String, Unit>) -> IO(Unit):
   (f, r) = fr
-  File.close(f)
+  do IO<Unit>:
+    File.close(f)
+    told(r)
 
 def opened_w(s: String, r: Result<&1, &1, U32 & String, File>) -> IO(Unit):
   match r:
     case Fail{e}:
-      IO.print("could not save")
+      told(Fail{e})
     case Done{f}:
       IO.bind(File & Result<&1, &1, U32 & String, Unit>, Unit, File.write(f, s), written)
 
@@ -88,7 +101,7 @@ def save(g: Player.Game) -> IO(Player.Game):
 def col_of(fs: List<&2, String>, m: Map<&2, World.Col>) -> Map<&2, World.Col>:
   match fs:
     case Con{k, Con{ms, Con{a, Con{b, Con{c, Con{d, Con{water, Con{l0, Con{l1, Con{l2, Con{l3, Con{l4, Con{l5, Con{l6, Con{l7, rest}}}}}}}}}}}}}}}:
-      Map.set(&2, World.Col, m, k, World.Col{num(ms), num(a), num(b), num(c), num(d), num(water),
+      Map.set(&2, World.Col, m, k, World.Col{num(ms), Util.Four{num(a), num(b), num(c), num(d)}, num(water),
         World.Levels{num(l0), num(l1), num(l2), num(l3), num(l4), num(l5), num(l6), num(l7)}})
     case short:
       m
@@ -116,7 +129,7 @@ def game_of(fs: List<&2, String>, ls: List<&2, String>, +res: U32) -> Player.Gam
   match fs:
     case Con{tag, Con{ver, Con{ox, Con{oz, Con{px, Con{py, Con{pz, Con{yaw, Con{pit, Con{sel, Con{clock, counts}}}}}}}}}}}:
       Player.G{World.load_world(World.edited(Player.room_for(res), cols_of(ls, Map.new(&2, World.Col)), num(ox), num(oz))),
-               Player.Me{dec(num(px)), dec(num(py)), dec(num(pz)), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 16 : U32), res, num(clock), counts_of(Inventory.slots(), counts)}}
+               Player.Me{middle(px), dec(num(py)), middle(pz), dec(num(yaw)), dec(num(pit)), 0.0, 0, 0, (num(sel) % 16 : U32), res, num(clock), counts_of(Inventory.slots(), counts)}}
     case short:
       Player.start_at(res)
 

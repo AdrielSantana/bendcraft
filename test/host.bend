@@ -1,4 +1,5 @@
 import Base
+import ./lib.bend as Lib
 import ../src/world.bend as World
 import ../src/player.bend as Player
 import ../src/flow.bend as Flow
@@ -44,10 +45,6 @@ def bar(tag: String, +n: U32, w: World.World, f: World.World -> World.World) -> 
     +t1 : Nat <- IO.now()
     taken(tag, n, t0, t1, w2)
 
-def ended(w: World.World) -> IO(Unit):
-  World.W{ring, meta} = w
-  IO.pure(Unit, Unit{})
-
 def main() -> IO(Unit):
   do IO<Unit>:
     a : World.World <- bar("birth", 1, World.bare(Player.room_for(Player.res512()), o(), o()), w => World.load_world(w))
@@ -59,4 +56,4 @@ def main() -> IO(Unit):
     g : World.World <- bar("shift x, 2000 edits", 200, f, w => shifts(200n, True{}, True{}, w))
     h : World.World <- bar("a lake poured", 1728, g, w => lake(1728n, w))
     i : World.World <- bar("flow, a turn", 200, h, w => ticks(200n, 0, w))
-    ended(i)
+    Lib.spent(i)

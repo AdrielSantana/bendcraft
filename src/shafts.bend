@@ -115,8 +115,7 @@ def over(h: Haze, +prof: U32, +air: U32, +c: U32) -> U32:
   Haze{glow, +s} = h
   Sky.screened(c, (glow * (of_layer(prof, air) + of_layer(prof, U32.shrn(air, 16n))) / 255.0 : F32), Sky.tint(s))
 
-# the look is on while the sun or the moon is up, and not for the
-# profile's counts
+# the look is on while the sun or the moon is up
 def on(+fl: U32, +base: U32, +ly: F32) -> Bool:
   Util.on(base, Looks.shafts()) && (Sky.up(Sky.moon_on(fl), ly) > 0.0 : F32)
 
@@ -126,8 +125,8 @@ def open_air(+oy: F32, +dy: F32) -> F32:
   F32.min(reach(), ((Clouds.middle() - oy) / F32.max(dy, 0.001) : F32))
 
 # ---------- the sun's shafts in the air ----------
-# The shafts at a corner of the pixels' tiles of 4x4 (src/shafts.bend), once
-# for the four tiles around it (Screen.corners): along the ray through it,
+# The shafts at a corner of the pixels' tiles of 4x4, once for the four
+# tiles around it (Screen.corners): along the ray through it,
 # how much of the sun reaches each of eight points (at): the clouds'
 # shadow, and within the window's reach the sun's way over 15 cells
 # (Walk.way), the leaves' gaps and their wind as the ground's shadow sees

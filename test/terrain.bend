@@ -22,9 +22,8 @@ def look_in(c: Terrain.Column) -> U32:
 # The cell's types as the window holds them: its type where it is solid, 8
 # for water, 32 for air.
 def cell(c: World.Col, +y: U32) -> U32:
-  World.Col{m, a, b, cc, d, water, lv} = c
-  Bool.pick(U32, Util.on(water, Util.bit(y)), 8, Bool.pick(U32, Util.on(m, Util.bit(y)),
-    World.nib_get(Terrain.part(Util.Four{a, b, cc, d}, (y / 8 % 4 : U32)), y), 32))
+  World.Col{m, types, water, lv} = c
+  Bool.pick(U32, Util.on(water, Util.bit(y)), 8, Bool.pick(U32, Util.on(m, Util.bit(y)), World.typed(types, y), 32))
 
 def either(r: U32 & U32) -> U32:
   (m, water) = r
@@ -62,11 +61,11 @@ def layered(n: Nat, +c: Terrain.Column, +look: U32, +rock: Util.Four, +open: Uti
     case 1n+ +m:
       +y = U32.from_nat(m)
       +bit = Util.bit(y)
-      +here = Util.on(Terrain.part(rock, (y / 32 : U32)), bit)
+      +here = Util.on(Util.nth(rock, (y / 32 : U32)), bit)
       +want = Terrain.type_at(look, Bool.pick(U32, (y < Heights.sea() - 1 : U32), U32.max(deep, 1), deep), y)
       +got = cell(World.section(c, x, y, z), y)
       layered(m, c, look, rock, open, Bool.pick(U32, here, (deep + 1 : U32), 0), x, z,
-        ok && (Bool.not(here) || Util.on(Terrain.part(open, (y / 32 : U32)), bit) || U32.is_eq(got, want) || (U32.is_eq(want, 2) && (got > 13 : U32) && (got < 16 : U32))))
+        ok && (Bool.not(here) || Util.on(Util.nth(open, (y / 32 : U32)), bit) || U32.is_eq(got, want) || (U32.is_eq(want, 2) && (got > 13 : U32) && (got < 16 : U32))))
 
 def layers_of(+c: Terrain.Column, +x: U32, +z: U32) -> Bool:
   Terrain.Column{g, growth} = c
@@ -98,7 +97,7 @@ def whole(n: Nat, +t: Terrain.Tree, +x: U32, +z: U32, ok: Bool) -> Bool:
     case 1n+ +k:
       +cx = (x + U32.from_nat(k) / 7 : U32)
       +cz = (z + U32.from_nat(k) % 7 : U32)
-      whole(k, t, x, z, ok && whole_in(Terrain.grown(Con{t, Nil{}}, cx, cz, Terrain.Growth{Util.Four{0, 0, 0, 0}, Util.Four{0, 0, 0, 0}}),
+      whole(k, t, x, z, ok && whole_in(Terrain.growth(Con{t, Nil{}}, cx, cz),
         Terrain.column_at(True{}, cx, cz), cx, cz))
 
 # the trees of a list rooted in the plot at (x, z), a cut one counted 65536
@@ -156,13 +155,9 @@ def sealed(r: Array<U32> & Bool, +x: U32, +z: U32) -> Array<U32> & Bool:
   (ring, ok) = r
   sealed_in(ok, x, z, lows(ring, x, z))
 
-def sealed_of(r: Array<U32> & Bool) -> Bool:
-  (ring, ok) = r
-  ok
-
 def seals_in(w: World.World, +x: U32, +z: U32) -> Bool:
   World.W{ring, meta} = w
-  sealed_of(Util.lines(~(Array<U32> & Bool), ~sealed, 127n, 127n, (ring, True{}), x, z, 1))
+  Lib.yes(Util.lines(~(Array<U32> & Bool), ~sealed, 127n, 127n, (ring, True{}), x, z, 1))
 
 def seals(+x: U32, +z: U32) -> Bool:
   seals_in(World.load(World.bare(Layout.depth(), x, z), x, z, 128, 128), x, z)
@@ -215,13 +210,9 @@ def steps(k: Terrain.Two) -> String:
 def start() -> World.World:
   World.load_world(World.bare(Layout.depth(), 1048512, 1048512))
 
-def far_read(r: Array<U32> & U32) -> U32:
-  (ring, word) = r
-  word
-
 def far_of(w: World.World, +x: U32, +z: U32) -> U32:
   World.W{ring, meta} = w
-  far_read(Array.get(U32, ring, World.far_at(x, z)))
+  Lib.word(Array.get(U32, ring, World.far_at(x, z)))
 
 # the highest top of the cell of the column (x, z), from the noise
 def cell_of(n: Nat, +x: U32, +z: U32, +i: U32, +best: U32) -> U32:
@@ -242,17 +233,8 @@ def far_covers(w: World.World, +x: U32, +z: U32) -> Bool:
   +word = far_of(w, x, z)
   U32.is_eq(World.far_own(word), far_col(x, z)) && (World.far_cell(word) >= World.far_top(far_col(x, z)) : U32)
 
-# the far look against the window's: rays from the start's eye, each
-# shaded by the window's walk and look, then by the far walk's from the
-# eye over the far map, with the game's looks and the mirror but the
-# ripples, the meadow's blades and the leaves' holes, gone past 32 and 40
-# blocks and solid where the far walk begins; the count of rays whose
-# colours part by more than 4 a channel
-def apart(+a: U32, +b: U32) -> U32:
-  Bool.pick(U32, (a > b : U32), (a - b : U32), (b - a : U32))
-
 def part(+a: U32, +b: U32) -> U32:
-  U32.max(U32.max(apart((a / 65536 : U32), (b / 65536 : U32)), apart((a / 256 % 256 : U32), (b / 256 % 256 : U32))), apart((a % 256 : U32), (b % 256 : U32)))
+  U32.max(U32.max(Util.apart((a / 65536 : U32), (b / 65536 : U32)), Util.apart((a / 256 % 256 : U32), (b / 256 % 256 : U32))), Util.apart((a % 256 : U32), (b % 256 : U32)))
 
 def looks() -> U32: (Looks.all() .&. U32.not((1048576 + 2048 + 4096 + 8192 : U32)) : U32)
 
@@ -294,7 +276,7 @@ def parted_in(w: World.World) -> U32:
 # a section that was edited is the save's, whatever the noise says
 def built(r: Array<U32> & World.Col) -> Bool:
   (ring, c) = r
-  World.Col{m, a, b, cc, d, water, lv} = c
+  World.Col{m, Util.Four{a, b, cc, d}, water, lv} = c
   U32.is_eq(m, 511) && U32.is_eq(b, 4) && U32.is_eq(water, 3584)
 
 def saved(w: World.World) -> Bool:
@@ -320,6 +302,8 @@ def main() -> IO(Unit):
     +spruces : U32 = trees(1049396, 1048188)
     Lib.expect((oaks > 20 : U32) && (oaks < 65536 : U32) && (giants > 20 : U32) && (giants < 65536 : U32) && (spruces > 20 : U32) && (spruces < 65536 : U32),
       "trees are whole over the plots' sides and the sections' edges: " ++ U32.show(oaks) ++ " of a wood, " ++ U32.show(giants) ++ " of a jungle and " ++ U32.show(spruces) ++ " of a taiga, 64 x 64 columns each")
+    +around : U32 = (trees(4294967264, 320) + trees(320, 4294967264) : U32)
+    Lib.expect((around > 40 : U32) && (around < 65536 : U32), "and where the world's numbers go around, on either axis: " ++ U32.show(around))
     +near : Land = survey(33n, 1048560, 1048560, 1)
     Lib.expect(meadow(near), "the start is a meadow on dry land, its ground from " ++ heights(near) ++ " within 16 blocks")
     +about : Land = survey(71n, 1047176, 1047176, 40)

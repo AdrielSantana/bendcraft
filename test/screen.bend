@@ -3,7 +3,6 @@ import ../src/camera.bend as Camera
 import ./lib.bend as Lib
 import ../src/screen.bend as Screen
 import ../src/frame.bend as Frame
-import ../src/player.bend as Player
 import ../src/layout.bend as Layout
 
 # The screen, windowless: whatever the render's size, the image shows every

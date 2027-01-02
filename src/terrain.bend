@@ -63,15 +63,10 @@ def noise(+x: U32, +z: U32, +a: U32, +b: U32, +s: U32) -> Two:
   +v = (z * a - x * b : U32)
   corners((u / 1048576 : U32), (v / 1048576 : U32), smooth((u / 256 % 4096 : U32)), smooth((v / 256 % 4096 : U32)), sown(s))
 
-# the same in the air, in cells `tall` blocks tall, a power of two
-def noise3_mix(p: Two, q: Two, +f: U32) -> Two:
-  Two{pa, pb} = p
-  Two{qa, qb} = q
-  Two{mix(pa, qa, f), mix(pb, qb, f)}
-
-def noise3(~tall: U32, +x: U32, +y: U32, +z: U32, +a: U32, +b: U32, +s: U32) -> Two:
+# one in the air, in cells `tall` blocks tall, a power of two
+def noise3(~tall: U32, +x: U32, +y: U32, +z: U32, +a: U32, +b: U32, +s: U32) -> U32:
   +k = (s + 64 * (y / tall) : U32)
-  noise3_mix(noise(x, z, a, b, k), noise(x, z, a, b, (k + 64 : U32)), smooth((y % tall * (4096 / tall) : U32)))
+  mix(fst(noise(x, z, a, b, k)), fst(noise(x, z, a, b, (k + 64 : U32))), smooth((y % tall * (4096 / tall) : U32)))
 
 # a thousandth of a noise, near enough
 def th(+k: U32) -> U32: (k * 65 : U32)
@@ -104,7 +99,7 @@ type Corner is Data:
 def east(+x: U32) -> U32: ((x + 8364) * 16 : U32)
 def south(+z: U32) -> U32: ((z + 470) * 16 : U32)
 
-# steps eleven blocks tall, four of each flat, three the riser
+# steps eleven blocks tall, eight of each flat, three the riser
 def stepped(+h: U32) -> U32:
   (h / 2816 * 2816 + ease((h % 2816 : U32), 1024, 1792) * 11 / 16 : U32)
 
@@ -147,14 +142,14 @@ def corner_at(+x: U32, +z: U32) -> Corner:
   +bed = (ease(v, th(6), th(30)) * (4096 - lake) / 4096 : U32)
   Corner{sunk(sunk(h, 16640, valley), 14848, bed), (w * valley / 4096 * bed / 4096 : U32), t, u, m, c}
 
-# the land is read through a warp, which bends every shape of it
-def warped(+x: U32, +z: U32) -> Corner:
+# the land of the world's column (i, j), read through a warp, which bends
+# every shape of it
+def corner(+i: U32, +j: U32) -> Corner:
+  +x = east(i)
+  +z = south(j)
   +p = noise(x, z, 389, 198, 1)
   +q = noise(x, z, 804, 1578, 2)
   corner_at((x + fst(p) / 64 + fst(q) / 256 : U32), (z + snd(p) / 64 + snd(q) / 256 : U32))
-
-def corner(+x: U32, +z: U32) -> Corner:
-  warped(east(x), south(z))
 
 # a plot's four, from its low corner: at it, along x, along z, along both
 type Tile is Data:
@@ -195,7 +190,7 @@ def stirred(go: Bool, +d: U32, +w: U32, +x: U32, +y: U32, +z: U32) -> U32:
     case False{}:
       d
     case True{}:
-      +n = ((5 * fst(noise3(~32, x, y, z, 1371, 582, 21)) + 3 * fst(noise3(~8, x, y, z, 2866, 3297, 22))) / 8 : U32)
+      +n = ((5 * noise3(~32, x, y, z, 1371, 582, 21) + 3 * noise3(~8, x, y, z, 2866, 3297, 22)) / 8 : U32)
       (d + n * w / 1024 - 32 * w : U32)
 
 def density_in(+d: U32, +w: U32, +x: U32, +l: U32, +z: U32) -> U32:
@@ -309,11 +304,11 @@ def plot(whole: Bool, +x: U32, +z: U32) -> Plot:
   plot_in(whole, tile(x, z), x, z)
 
 # ---------- the look ----------
-# What a column is, one number of sixteen, which says its blocks: a climate's own 0..9,
-# plains, forest, grove, taiga, savanna, jungle, tundra, snowy taiga, desert
-# and badlands; then what height and slope make of one: 10 bare stone, 11
-# a snowed peak, 12 the shore, 13 a butte of sandstone, 14 the deep bed, 15
-# a frozen sea.
+# What a column is, one number of sixteen, which says its blocks: a
+# climate's own 0..9, plains, forest, grove, taiga, savanna, jungle, tundra,
+# snowy taiga, desert and badlands; then what height and slope make of one:
+# 10 bare stone, 11 a snowed peak, 12 the shore, 13 a butte of sandstone, 14
+# the deep bed, 15 a frozen sea.
 def climate(+t: U32, +u: U32, +m: U32) -> U32:
   Bool.pick(U32, (t < th(410) : U32),
     Bool.pick(U32, (t < th(360) : U32), Bool.pick(U32, (u < th(500) : U32), 6, 7), Bool.pick(U32, (u < th(480) : U32), 0, 3)),
@@ -357,7 +352,7 @@ def type_at(+look: U32, +deep: U32, +y: U32) -> U32:
 
 # ---------- a column's ground ----------
 # four words of bits, a section each, the lowest first: one over the highest
-# bit, the lowest bit, and a section's word, 0 over the top
+# bit, and the lowest bit
 def highest(+q: Util.Four) -> U32:
   Util.Four{+a, +b, +c, +d} = q
   Bool.pick(U32, (d > 0 : U32), (97 + U32.from_nat(U32.log2(d)) : U32), Bool.pick(U32, (c > 0 : U32), (65 + U32.from_nat(U32.log2(c)) : U32),
@@ -367,10 +362,6 @@ def lowest(+q: Util.Four) -> U32:
   Util.Four{+a, +b, +c, +d} = q
   Bool.pick(U32, (a > 0 : U32), U32.from_nat(U32.ctz(a)), Bool.pick(U32, (b > 0 : U32), (32 + U32.from_nat(U32.ctz(b)) : U32),
     Bool.pick(U32, (c > 0 : U32), (64 + U32.from_nat(U32.ctz(c)) : U32), (96 + U32.from_nat(U32.ctz(d)) : U32))))
-
-def part(q: Util.Four, +s: U32) -> U32:
-  Util.Four{a, b, c, d} = q
-  Bool.pick(U32, (s < 2 : U32), Bool.pick(U32, U32.is_eq(s, 0), a, b), Bool.pick(U32, U32.is_eq(s, 2), c, Bool.pick(U32, U32.is_eq(s, 3), d, 0)))
 
 # a level at a column, sixteen times each of its numbers
 def pore(v: Level, +a: U32, +b: U32) -> Pore:
@@ -473,14 +464,11 @@ def steep_at(ls: List<&2, Level>, n: Nat, +a: U32, +b: U32) -> U32:
 # The colour of the grass, between four by how warm and how humid it is, so
 # that no step shows where a look ends. In the heat the dry reaches further,
 # over the savanna.
-def green_of(+t: U32, +u: U32) -> U32:
+def green(c: Corner) -> U32:
+  Corner{h, w, +t, +u, m, c2} = c
   +hot = ease(t, th(540), th(610))
   +wet = (U32.to_f32(ramp(u, (th(400) + th(140) * hot / 4096 : U32), (th(620) + th(20) * hot / 4096 : U32), 0, 4096)) / 4096.0 : F32)
   Util.mix(Util.mix(Util.rgb(82, 168, 66), Util.rgb(72, 150, 78), wet), Util.mix(Util.rgb(180, 168, 72), Util.rgb(72, 178, 46), wet), (U32.to_f32(ramp(t, th(360), th(640), 0, 4096)) / 4096.0 : F32))
-
-def green(c: Corner) -> U32:
-  Corner{h, w, t, u, m, c2} = c
-  green_of(t, u)
 
 # h the height of the ground before the caves, 2 to 123; its look and the
 # green of its grass; the bits of its rock and of the caves through it
@@ -542,10 +530,12 @@ def planted(ok: Bool, tree: Tree, ts: List<&2, Tree>) -> List<&2, Tree>:
       tree <> ts
 
 # a tree on the ground of its root, if that is its climate's own (no beach,
-# no cliff, no peak), low enough for it and not the mouth of a cave
+# no cliff, no peak), not the mouth of a cave, and so low that the tallest, 15
+# over its root, ends at 124, the highest top a far cell tells
+# (World.far_cell)
 def rooted(g: Ground, +look: U32, +kind: U32, +x: U32, +z: U32, +e: U32, ts: List<&2, Tree>) -> List<&2, Tree>:
   Ground{+h, own, green, rock, open} = g
-  planted(U32.is_eq(own, look) && (h < 113 : U32) && Bool.not(Util.on(part(open, ((h - 1) / 32 : U32)), Util.bit((h - 1 : U32)))),
+  planted(U32.is_eq(own, look) && (h < 110 : U32) && Bool.not(Util.on(Util.nth(open, ((h - 1) / 32 : U32)), Util.bit((h - 1 : U32)))),
     Tree{kind, x, z, h, trunk(kind, e)}, ts)
 
 def rooted_if(go: Bool, +look: U32, +x: U32, +z: U32, +g: U32, ts: List<&2, Tree>) -> List<&2, Tree>:
@@ -567,14 +557,15 @@ def sprout_if(go: Bool, +x: U32, +z: U32, +g: U32, ts: List<&2, Tree>) -> List<&
     case True{}:
       sprout(corner(low_of(x), low_of(z)), x, z, g, ts)
 
-# how far x lies from the four columns from lo on
-def beside(+x: U32, +lo: U32) -> U32: Util.apart(x, U32.clamp(x, lo, (lo + 3 : U32)))
+# how far a column lies from a plot, its place counted from the plot before,
+# so that no number goes around between the two
+def beside(+at: U32) -> U32: Util.apart(at, U32.clamp(at, 4, 7))
 
 def tree(+x: U32, +z: U32, +tx: U32, +tz: U32, +g: U32, ts: List<&2, Tree>) -> List<&2, Tree>:
   +rx = (tx + g / 1024 % 4 : U32)
   +rz = (tz + g / 4096 % 4 : U32)
-  +dx = beside(rx, x)
-  +dz = beside(rz, z)
+  +dx = beside((rx - x + 4 : U32))
+  +dz = beside((rz - z + 4 : U32))
   sprout_if((g % 1024 < 340 : U32) && (dx * dx + dz * dz < 11 : U32), rx, rz, g, ts)
 
 # the trees over the plot at (x, z), its own and those of the eight around it
@@ -630,13 +621,16 @@ def grown(ts: List<&2, Tree>, +x: U32, +z: U32, g: Growth) -> Growth:
       +r = (dx * dx + dz * dz : U32)
       grown(rest, x, z, grown_in((r < 11 : U32), kind, h, tall, r, g))
 
+def growth(ts: List<&2, Tree>, +x: U32, +z: U32) -> Growth:
+  grown(ts, x, z, Growth{Util.Four{0, 0, 0, 0}, Util.Four{0, 0, 0, 0}})
+
 # ---------- a column ----------
 type Column is Data:
   Column{ground: Ground, growth: Growth}
 
 # a column of the world from its plot, p, and the trees over it, ts
 def column(p: Plot, ts: List<&2, Tree>, +x: U32, +z: U32) -> Column:
-  Column{ground(p, x, z), grown(ts, x, z, Growth{Util.Four{0, 0, 0, 0}, Util.Four{0, 0, 0, 0}})}
+  Column{ground(p, x, z), growth(ts, x, z)}
 
 def trees_of(+x: U32, +z: U32) -> List<&2, Tree>:
   trees(9n, x, z, 0, Nil{})
@@ -661,19 +655,16 @@ def over(+lo: U32, +hi: U32, +k: Nat) -> U32:
 type Under is Data:
   Under{one: U32, four: U32, many: U32}
 
-def under_many(+one: U32, +lo: U32, +hi: U32) -> Under:
-  +lo8 = (lo .|. over(lo, hi, 4n) : U32)
-  +hi8 = (hi .|. U32.shrn(hi, 4n) : U32)
-  Under{one, lo, (lo8 .|. over(lo8, hi8, 7n) : U32)}
-
-def under_four(+one: U32, +lo: U32, +hi: U32) -> Under:
-  under_many(one, (lo .|. over(lo, hi, 2n) : U32), (hi .|. U32.shrn(hi, 2n) : U32))
-
-def under_two(+lo: U32, +hi: U32) -> Under:
-  under_four(lo, (lo .|. over(lo, hi, 1n) : U32), (hi .|. U32.shr(hi) : U32))
-
 def under(+bits: U32, +above: U32) -> Under:
-  under_two(over(bits, above, 1n), U32.shr(above))
+  +lo = over(bits, above, 1n)
+  +hi = U32.shr(above)
+  +lo2 = (lo .|. over(lo, hi, 1n) : U32)
+  +hi2 = (hi .|. U32.shr(hi) : U32)
+  +lo4 = (lo2 .|. over(lo2, hi2, 2n) : U32)
+  +hi4 = (hi2 .|. U32.shrn(hi2, 2n) : U32)
+  +lo8 = (lo4 .|. over(lo4, hi4, 4n) : U32)
+  +hi8 = (hi4 .|. U32.shrn(hi4, 4n) : U32)
+  Under{lo, lo4, (lo8 .|. over(lo8, hi8, 7n) : U32)}
 
 # the types as four planes of bits, a section each: m's cells become of type k
 def paint(p: Util.Four, +m: U32, +k: U32) -> Util.Four:
@@ -681,15 +672,10 @@ def paint(p: Util.Four, +m: U32, +k: U32) -> Util.Four:
   +n = U32.not(m)
   Util.Four{((a .&. n) .|. m * (k % 2) : U32), ((b .&. n) .|. m * (k / 2 % 2) : U32), ((c .&. n) .|. m * (k / 4 % 2) : U32), ((d .&. n) .|. m * (k / 8 % 2) : U32)}
 
-# a byte's bits, a nibble apart
-def spread4(+x: U32) -> U32: ((x .|. x * 8) .&. 286331153 : U32)
-def spread2(+x: U32) -> U32: spread4(((x .|. x * 64) .&. 50529027 : U32))
-def spread(+x: U32) -> U32: spread2(((x .|. x * 4096) .&. 983055 : U32))
-
 def nibbles(+p: Util.Four, +k: Nat) -> U32:
   Util.Four{a, b, c, d} = p
-  (spread((U32.shrn(a, k) .&. 255 : U32)) + 2 * spread((U32.shrn(b, k) .&. 255 : U32))
-    + 4 * spread((U32.shrn(c, k) .&. 255 : U32)) + 8 * spread((U32.shrn(d, k) .&. 255 : U32)) : U32)
+  (Util.spread((U32.shrn(a, k) .&. 255 : U32)) + 2 * Util.spread((U32.shrn(b, k) .&. 255 : U32))
+    + 4 * Util.spread((U32.shrn(c, k) .&. 255 : U32)) + 8 * Util.spread((U32.shrn(d, k) .&. 255 : U32)) : U32)
 
 def woven(+p: Util.Four) -> Util.Four:
   Util.Four{nibbles(p, 0n), nibbles(p, 8n), nibbles(p, 16n), nibbles(p, 24n)}
@@ -760,7 +746,7 @@ def section(c: Column, +x: U32, +z: U32, +s: U32) -> Section:
   Column{g, growth} = c
   Ground{h, +look, green, +rock, open} = g
   Growth{wood, +leaf} = growth
-  section_in(part(rock, s), part(rock, (s + 1 : U32)), part(open, s), part(wood, s), part(leaf, s), tip_of(snowy(look), highest(leaf), s), look, x, z, s)
+  section_in(Util.nth(rock, s), Util.nth(rock, (s + 1 : U32)), Util.nth(open, s), Util.nth(wood, s), Util.nth(leaf, s), tip_of(snowy(look), highest(leaf), s), look, x, z, s)
 
 # ---------- a far column ----------
 # What the far map keeps of a column: the height its ground ends at, the

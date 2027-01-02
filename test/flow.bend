@@ -12,9 +12,6 @@ import ../src/util.bend as Util
 # so a test asks it a list of questions in one pass (`query`) and reads
 # the answers as a list. `bend test/flow.bend`.
 
-def empty() -> World.World:
-  World.bare(Layout.depth(), 0, 0)
-
 # ---------- building ----------
 
 # a stone or water placed by the player's edit, which marks
@@ -77,7 +74,7 @@ def settled(w: World.World) -> World.World:
 # a basin: a floor of side n at (x, z) and walls around it, open above
 def basin(+x: U32, +z: U32, +n: U32, +side: Nat) -> World.World:
   settled(wall_x(side, wall_x(side, wall_z(side, wall_z(side,
-    floor(side, empty(), x, z, side),
+    floor(side, Lib.empty(0), x, z, side),
     (x - 1 : U32), z), (x + n : U32), z), x, (z - 1 : U32)), x, (z + n : U32)))
 
 # a shaft: a 1 x 1 basin, water at 15
@@ -90,6 +87,11 @@ def pool() -> World.World:
 # three full cells in the shaft, 10 to 12
 def three() -> World.World:
   water(water(water(basin(64, 64, 1, 1n), 64, 10, 64), 64, 11, 64), 64, 12, 64)
+
+# a cell of water at rest at the window's side: a stone under it and at the
+# three sides that are not the window's
+def shut() -> World.World:
+  ticks(3n, 0, Flow.budget(), water(stone(stone(stone(stone(Lib.empty(0), 127, 99, 64), 126, 100, 64), 127, 100, 63), 127, 100, 65), 127, 100, 64))
 
 # ---------- asking ----------
 
@@ -261,12 +263,8 @@ def decode_ok(+ox: U32, +oz: U32, +lx: U32, +lz: U32) -> Bool:
   U32.is_eq(lz2, lz) && U32.is_eq(Flow.lx_of(slot, ox, oz, lz2), lx)
 
 # the world of a game advanced by ms from a clock at zero
-def world_of(g: Player.Game) -> World.World:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  w
-
 def advanced(+ms: U32, w: World.World) -> World.World:
-  world_of(Player.advance(Player.G{w, Player.Me{64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 0, Nil{}}}, ms))
+  Lib.world(Player.advance(Player.G{w, Player.Me{64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 0, Nil{}}}, ms))
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -281,16 +279,16 @@ def main() -> IO(Unit):
       && U32.is_eq(Flow.side_take(5, 4), 0) && U32.is_eq(Flow.side_take(4, 5), 0) && U32.is_eq(Flow.side_take(255, 256), 0),
       "a side takes half the difference, floored, only from more")
     # marks
-    Lib.expect(same(query(water(empty(), 64, 15, 64),
+    Lib.expect(same(query(water(Lib.empty(0), 64, 15, 64),
         Marks{64, 64} <> Marks{65, 64} <> Marks{63, 64} <> Marks{64, 65} <> Marks{64, 63} <> Queued{} <> Nil{}),
       98304 <> 32768 <> 32768 <> 32768 <> 32768 <> 5 <> Nil{}),
       "an edit marks the cell, the one above and the four sides, queuing five columns once")
-    Lib.expect(same(query(water(water(empty(), 64, 15, 64), 64, 15, 64), Queued{} <> Nil{}), 5 <> Nil{}),
+    Lib.expect(same(query(water(water(Lib.empty(0), 64, 15, 64), 64, 15, 64), Queued{} <> Nil{}), 5 <> Nil{}),
       "a second mark on a marked column does not queue it again")
-    Lib.expect(same(query(water(empty(), 0, 15, 0), Queued{} <> Nil{}), 3 <> Nil{}),
+    Lib.expect(same(query(water(Lib.empty(0), 0, 15, 0), Queued{} <> Nil{}), 3 <> Nil{}),
       "at the ring's corner, two sides are outside and not marked")
     # the still lake: an unmarked world does not change
-    Lib.expect(same(query(ticks(3n, 0, Flow.budget(), World.pour(empty(), 64, 12, 64, 255)), At{64, 12, 64} <> At{64, 11, 64} <> Queued{} <> Nil{}),
+    Lib.expect(same(query(ticks(3n, 0, Flow.budget(), World.pour(Lib.empty(0), 64, 12, 64, 255)), At{64, 12, 64} <> At{64, 11, 64} <> Queued{} <> Nil{}),
       255 <> 0 <> 0 <> Nil{}), "water nobody marked stays, over the void")
     # a column drains
     Lib.expect(same(query(ticks(1n, 0, Flow.budget(), shaft()), At{64, 15, 64} <> At{64, 14, 64} <> Marks{64, 64} <> Queued{} <> Nil{}),
@@ -319,9 +317,12 @@ def main() -> IO(Unit):
         over(60, 10, 60) <> Sum{63, 10, 60, 1n, 21n, 4n} <> Nil{}), 255 <> 0 <> Nil{}),
       "a wall across the basin keeps the water on its side")
     # the ring's edge holds: a floor at the corner, walls inward only
-    Lib.expect(same(query(ticks(40n, 0, Flow.budget(), water(settled(wall_x(3n, wall_z(3n, floor(3n, empty(), 0, 0, 3n), 3, 0), 0, 3)), 0, 10, 0)),
+    Lib.expect(same(query(ticks(40n, 0, Flow.budget(), water(settled(wall_x(3n, wall_z(3n, floor(3n, Lib.empty(0), 0, 0, 3n), 3, 0), 0, 3)), 0, 10, 0)),
         Sum{0, 10, 0, 2n, 21n, 2n} <> Sum{125, 0, 125, 2n, 31n, 2n} <> Nil{}), 255 <> 0 <> Nil{}),
       "water at the ring's corner spreads inward only, the edge closed, and none wraps to the far corner")
+    Lib.expect(same(query(shut(), At{127, 100, 64} <> Queued{} <> Nil{}), 255 <> 0 <> Nil{})
+      && same(query(ticks(1n, 0, Flow.budget(), World.shift(True{}, True{}, shut())), At{126, 100, 64} <> At{127, 99, 64} <> Nil{}), 128 <> 127 <> Nil{}),
+      "water at rest against the window's side goes on once the next column comes into view, and falls there")
     # the budget
     Lib.expect(same(query(ticks(200n, 0, 2n, pool()), over(60, 10, 60) <> Gone{} <> Queued{} <> Nil{}), 249 <> 6 <> 0 <> Nil{}),
       "two columns a tick, the same pool settles the same, nothing lost or made but the six that dried")
@@ -333,7 +334,7 @@ def main() -> IO(Unit):
     Lib.expect(same(query(water(basin(60, 60, 5, 5n), 62, 10, 62), Partials{} <> Nil{}), 0 <> Nil{})
       && same(query(ticks(1n, 0, Flow.budget(), pool()), Partials{} <> Nil{}), 5 <> Nil{})
       && same(query(ticks(40n, 0, Flow.budget(), pool()), Partials{} <> Nil{}), 25 <> Nil{})
-      && same(query(World.shift_x(True{}, ticks(40n, 0, Flow.budget(), pool())), Partials{} <> Nil{}), 25 <> Nil{})
+      && same(query(World.shift(True{}, True{}, ticks(40n, 0, Flow.budget(), pool())), Partials{} <> Nil{}), 25 <> Nil{})
       && same(query(World.load(ticks(40n, 0, Flow.budget(), pool()), 62, 62, 1, 1), Partials{} <> Nil{}), 25 <> Nil{}),
       "the world counts its partial cells: none placed, five after the first spread, all twenty-five settled, the same after a shift and a reload")
     Lib.expect(U32.is_eq(World.partial_mask(World.Levels{3, 0, 0, 0, 0, 0, 0, 0}), 1) && U32.is_eq(World.partial_mask(World.Levels{255, 0, 0, 0, 0, 0, 0, 0}), 0)

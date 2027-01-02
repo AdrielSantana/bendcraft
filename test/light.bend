@@ -9,22 +9,15 @@ import ../src/inventory.bend as Inventory
 import ../src/torch.bend as Torch
 import ../src/dark.bend as Dark
 
-def empty() -> World.World:
-  World.bare(Layout.depth(), 0, 0)
-
 def put(w: World.World, +x: U32, +y: U32, +z: U32, +what: U32) -> World.World:
   World.edit(w, x, z, y, True{}, what)
 
 # a torch at (64, 10, 64) on stone
 def one() -> World.World:
-  put(put(empty(), 64, 9, 64, 2), 64, 10, 64, 9)
-
-def level_fin(r: World.World & U32) -> U32:
-  (w, l) = r
-  l
+  put(put(Lib.empty(0), 64, 9, 64, 2), 64, 10, 64, 9)
 
 def level(w: World.World, +x: U32, +y: U32, +z: U32) -> U32:
-  level_fin(World.light(w, x, y, z))
+  Lib.cell(Lib.level(w, Layout.light(), x, y, z))
 
 # the torch walled in on its other five sides
 def walled() -> World.World:
@@ -39,9 +32,8 @@ def far_fin(+h: U32, w: World.World, away: Bool) -> World.World & U32:
     case True{}:
       (World.follow(80n, True{}, False{}, World.follow(80n, True{}, True{}, put(w, 70, h, 72, 9))), h)
 
-def ground(away: Bool, g: Player.Game) -> World.World & U32:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  far_fin(Terrain.height(1048582, 1048584), w, away)
+def ground(away: Bool) -> World.World & U32:
+  far_fin(Terrain.height(1048582, 1048584), Lib.world(Player.start_at(Player.res512())), away)
 
 # the level of a cell as the next byte of acc
 def more(+acc: U32, r: World.World & U32) -> World.World & U32:
@@ -50,23 +42,15 @@ def more(+acc: U32, r: World.World & U32) -> World.World & U32:
 
 def ask(r: World.World & U32, +x: U32, +y: U32, +z: U32) -> World.World & U32:
   (w, +acc) = r
-  more(acc, World.light(w, x, y, z))
+  more(acc, Lib.level(w, Layout.light(), x, y, z))
 
 def around_fin(r: World.World & U32) -> U32:
   (w, +h) = r
-  level_fin(ask(ask(ask(ask((w, 0), 70, h, 72), 73, (h + 1 : U32), 72), 70, (h + 4 : U32), 70), 66, h, 72))
+  Lib.cell(ask(ask(ask(ask((w, 0), 70, h, 72), 73, (h + 1 : U32), 72), 70, (h + 4 : U32), 70), 66, h, 72))
 
 # the light of four cells around the torch, a byte each
 def around(away: Bool) -> U32:
-  around_fin(ground(away, Player.start_at(Player.res512())))
-
-def restored(r: Player.Game & String) -> Player.Game:
-  (g, s) = r
-  Save.parse(String.lines(s), Player.res512())
-
-def loaded(g: Player.Game) -> U32:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  level(w, 64, 10, 64)
+  around_fin(ground(away))
 
 def main() -> IO(Unit):
   do IO<Unit>:
@@ -82,8 +66,8 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(level(World.edit(one(), 64, 64, 10, False{}, 0), 64, 10, 64), 0) && U32.is_eq(level(World.edit(one(), 64, 64, 10, False{}, 0), 66, 10, 64), 0),
       "a torch taken takes its light")
     Lib.expect(U32.is_eq(level(World.edit(one(), 64, 64, 9, False{}, 0), 65, 10, 64), 0), "the break under a torch takes its light")
-    Lib.expect(U32.is_eq(level(put(put(empty(), 64, 15, 64, 2), 64, 16, 64, 9), 65, 16, 64), 13)
-      && U32.is_eq(level(World.edit(put(put(empty(), 64, 15, 64, 2), 64, 16, 64, 9), 64, 64, 15, False{}, 0), 65, 16, 64), 0), "and where the torch stands in the next word of eight heights")
+    Lib.expect(U32.is_eq(level(put(put(Lib.empty(0), 64, 15, 64, 2), 64, 16, 64, 9), 65, 16, 64), 13)
+      && U32.is_eq(level(World.edit(put(put(Lib.empty(0), 64, 15, 64, 2), 64, 16, 64, 9), 64, 64, 15, False{}, 0), 65, 16, 64), 0), "and where the torch stands in the next word of eight heights")
     Lib.expect(U32.is_eq(level(put(put(put(put(one(), 65, 10, 64, 5), 64, 11, 64, 2), 63, 10, 64, 2), 64, 10, 63, 2), 65, 10, 64), 13), "a leaf takes the light and hands it on")
     Lib.expect(U32.is_eq(level(World.pour(one(), 64, 10, 64, 255), 64, 10, 64), 0) && U32.is_eq(level(World.pour(one(), 64, 10, 64, 255), 65, 10, 64), 0),
       "water on a torch puts out its light")
@@ -94,7 +78,7 @@ def main() -> IO(Unit):
       "an edit past a torch's reach keeps its light")
     Lib.expect(U32.is_eq(around(True{}), around(False{})) && U32.is_eq((around(False{}) / 16777216 : U32), 14),
       "the window gone past a torch and back finds its light as it was")
-    Lib.expect(U32.is_eq(loaded(restored(Save.text(Player.G{one(), Player.Me{64.5, 11.0, 66.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 786432, Inventory.empty()}}))), 14),
+    Lib.expect(U32.is_eq(level(Lib.world(Lib.restored(Save.text(Player.G{one(), Player.Me{64.5, 11.0, 66.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 786432, Inventory.empty()}}))), 64, 10, 64), 14),
       "a saved torch lights the world it loads into")
     Lib.expect(F32.is_eq(Torch.night((0.0 - 0.2 : F32), 1.0), 1.0) && F32.is_eq(Torch.night(0.3, 1.0), 0.0) && (Torch.night(0.0, 1.0) > 0.0 : F32) && (Torch.night(0.0, 1.0) < 1.0 : F32)
       && (Torch.night(1.0, Dark.share(15.0)) > 0.9 : F32)

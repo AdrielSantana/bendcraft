@@ -1,5 +1,5 @@
 import Base
-import ../src/inventory.bend as Inventory
+import ../src/util.bend as Util
 import ../src/hud.bend as Hud
 import ./lib.bend as Lib
 
@@ -48,7 +48,7 @@ def rows(n: Nat, +img: Image, +y: U32) -> IO(Unit):
 # a HUD with everything on: the torch chosen and in the hand, counts, the
 # readout
 def full(w: U32, h: U32) -> Hud.Hud:
-  Hud.Hud{w, h, 9, Inventory.Shown{1234567, 7654321, 42, 99}, Hud.stat_of(164, 60), 2}
+  Hud.Hud{w, h, 9, Util.Four{1234567, 7654321, 42, 99}, Hud.stat_of(164, 60), 2}
 
 # how many of n pixels spread over the HUD of 735 x 462 are solid, or a
 # number past them all if its tree and Hud.colour part at one

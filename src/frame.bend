@@ -194,9 +194,6 @@ def view_more(old: Image, g: Player.Game, +fl: U32, more: U32) -> Player.Game & 
   Player.G{w, +me} = g
   view_back(me, view_w(~Screen.pixel, old, me, fl, more, w))
 
-def view_with(g: Player.Game, fl: U32) -> Player.Game & Image:
-  view_more(Pix{0}, g, fl, Looks.all_base())
-
 # the game's own, of a dry world and of a wet one
 def view_in(wet: Bool, old: Image, me: Player.Me, w: World.World) -> World.World & Image:
   match wet:

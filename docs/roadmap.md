@@ -55,8 +55,7 @@ The page in the browser runs on its GPU since 2026-12-31, at
 
 - **The rain:** splashes, and the rain in the water's mirror.
 - **The far horizon:** a coarser level where its cell is a few pixels, and
-  the fog farther out; the same cells would let a near ray skip the open
-  air above the ground. The far map carries neither the edits nor the
+  the fog farther out. The far map carries neither the edits nor the
   water's amounts: past the window a built tower is the noise's ground and
   a lake is its plane.
 - **The mirror**, when the budget asks: walk the far map instead (a step a
@@ -146,27 +145,23 @@ The page in the browser runs on its GPU since 2026-12-31, at
   ever: 400 ticks on, 18777 units made and 1212 wet cells, growing a cell a
   tick. The sink stopped the film; the springs then went whole for the
   bucket, so water is only moved.
+- **The tall terrain.** Caves sampled at every level of the lattice, and a
+  column's words built by strict picks of records: a shift of the window
+  cost 0.9 to 1.2 ms, where a value every sixteen heights and a match cost
+  0.54 and look the same. The far map's ground taken as its highest rock
+  made a wall of every arch past the window.
 - **Swimming** first had no way out of a river (2026-09-22): a rule of no
   jump off the bed went, since the water's clamp already held that jump,
   and a wall met swimming became a bank.
 
 ## The game
 
-1. **Collecting and an inventory — done.** Time to break by block type and
-   tools remain.
-2. **Water — done.** Breath remains.
-3. **Day and night — done** with the look's first step.
-4. **A taller world — done**: 128 heights, mountains, caves, sixteen looks.
-   Tried for its terrain and dropped: caves sampled at every level of the
-   lattice, and a column's words built by strict picks of records (a shift of
-   the window cost 0.9 to 1.2 ms; a value every sixteen heights and a match
-   cost 0.54 and look the same); the far map's ground taken as its highest
-   rock, which made a wall of every arch past the window.
-5. **Survival.** Health, falling hurts, hunger, death and a place to come
-   back to.
-6. **Crafting.** A recipe is a vector over the counts: what it takes, what
+1. **Breaking.** Time to break by block type, and tools.
+2. **Survival.** Health, falling hurts, hunger, breath under the water, death
+   and a place to come back to.
+3. **Crafting.** A recipe is a vector over the counts: what it takes, what
    it gives. A grid in the HUD.
-7. **Mobs and entities.** An entity is a few boxes a ray tests, binned by
+4. **Mobs and entities.** An entity is a few boxes a ray tests, binned by
    column so a ray tests only those of the cells it crosses; a dropped
    item is an entity too. Their physics is the player's.
 
@@ -179,21 +174,21 @@ without a server deciding who is right.
 
 ## The water's open question
 
-The rule halves a difference a tick, so a lake levels by diffusion, in
-about as many ticks as the square of its length: the breached lake of
-`make flow` takes 1300 ticks, five and a half minutes of the clock, with
-640 columns active the whole way, 2.5 times the tick's budget, and its
-whole surface a layer of partial cells after, which costs the frame the
-plane's clip (30.3 → 39.4 ms at 1470×796 on a lake partial everywhere).
-The options, each costed: a budget spread over the frames, so many columns
-a millisecond of the clock rather than 256 a tick (1024 columns a tick
-would be 10 ms if paid at once, a hitch every quarter second; a column a
-millisecond is 0.1 ms a frame); a rest threshold of a few units, which
-cuts the tail of the levelling but brings a terrace back, (t − 1)/255 of a
-block a cell; and communicating vessels, one level per connected body of
-still water found by a flood fill each tick, the right model for a lake
-and a step of its own. Their call (2026-09-22): none of this needs
-deciding now; the frame's budget is comfortable.
+The rule halves a difference a tick, so a lake levels by diffusion, in about
+as many ticks as the square of its length: a breached lake took 1300 ticks
+(2026-09-22), five and a half minutes of the clock, with 640 columns active
+the whole way, 2.5 times the tick's budget, and its whole surface a layer of
+partial cells after, which costs the frame the plane's clip (30.3 → 39.4 ms
+at 1470×796 on a lake partial everywhere). The options, each costed: a
+budget spread over the frames, so many columns a millisecond of the clock
+rather than 256 a tick (1024 columns a tick would be 10 ms if paid at once,
+a hitch every quarter second; a column a millisecond is 0.1 ms a frame); a
+rest threshold of a few units, which cuts the tail of the levelling but
+brings a terrace back, (t − 1)/255 of a block a cell; and communicating
+vessels, one level per connected body of still water found by a flood fill
+each tick, the right model for a lake and a step of its own. Their call
+(2026-09-22): none of this needs deciding now; the frame's budget is
+comfortable.
 
 ## The laws to come
 

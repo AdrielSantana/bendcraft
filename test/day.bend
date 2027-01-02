@@ -21,16 +21,13 @@ import ../src/lens.bend as Lens
 import ../src/shafts.bend as Shafts
 import ../src/torch.bend as Torch
 
-def blocked(r: Array<U32> & Bool) -> Bool:
-  (w, got) = r
-  got
-
 # Each blocker is five cells away, beyond the initial cell and in range
 # of the glance, which never goes down: the light never does. Reversing
 # the ray must leave it behind.
 def probe(+x: U32, +y: U32, +z: U32, +dx: F32, +dy: F32, +dz: F32) -> Bool:
   w = Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, x, 0, z), U32.shln(1, U32.to_nat(y)))
-  blocked(Walk.shadow_fin(False{}, 0, 64.5, 10.5, 64.5, dx, dy, dz, Walk.run_glance(23.0, w, 0, Util.Line{64.5, 10.5, 64.5, dx, dy, dz}, 0, 0)))
+  +ln : Util.Line = Util.Line{64.5, 10.5, 64.5, dx, dy, dz}
+  Lib.yes(Walk.shadow_fin(False{}, 0, ln, Walk.run_glance(23.0, w, 0, ln, 0, 0)))
 
 def white(t: Sky.Tint) -> Bool:
   Sky.Tint{r, g, b} = t
@@ -57,7 +54,7 @@ def slab(n: Nat, +x: U32, +y: U32, +z: U32, w: World.World) -> Array<U32>:
       slab(k, x, y, z, World.edit(w, (x + i / 8 : U32), (z + i % 8 : U32), y, True{}, 2))
 
 def under_slab(+x: U32, +y: U32, +z: U32) -> Array<U32>:
-  slab(64n, x, y, z, World.bare(Layout.depth(), 0, 0))
+  slab(64n, x, y, z, Lib.empty(0))
 
 # how much of the fixed sun (0.48, 0.8, 0.36) an eye at (64.5, 10.5, 64.5)
 # of the world w sees, the lens on with the flags more; with the day's
@@ -65,10 +62,6 @@ def under_slab(+x: U32, +y: U32, +z: U32) -> Array<U32>:
 def eye_sun(w: Array<U32>, +more: U32) -> F32:
   seen_in(Lens.sighted(w, Camera.camera(64.5, 10.5, 64.5, 0.0, 0.0, 0, 0, 0, 0,
     (524288 + more : U32), 64, 64, (524288 + Day.morning() : U32))))
-
-def shafts_fin(r: Array<U32> & U32) -> U32:
-  (w, bits) = r
-  bits
 
 # a pixel towards the body in the morning's haze, tr of it showing what its
 # ray met at d, the rest blades
@@ -78,18 +71,16 @@ def hazed(+ly: F32, +prof: U32, +tr: F32, +d: F32, +blades: F32) -> U32:
 # the shafts along the ray from an eye at y 20 of the world w straight
 # ahead, level, under the fixed sun, the clouds' shadows off
 def shafts_in(w: Array<U32>) -> U32:
-  shafts_fin(Shafts.corner(Camera.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Looks.all_base(), 0, 0, 64, 64, 0), w, 32, 32))
+  Lib.word(Shafts.corner(Camera.camera(64.5, 20.0, 64.5, 0.0, 0.0, 0, 0, Looks.all_base(), 0, 0, 64, 64, 0), w, 32, 32))
 
 def clock(g: Player.Game) -> U32:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
   t
 
-def restored(r: Player.Game & String) -> U32:
-  (g, text) = r
-  clock(Save.parse(String.lines(text), Player.res512()))
+def restored(r: Player.Game & String) -> U32: clock(Lib.restored(r))
 
 def fixture(t: U32) -> Player.Game:
-  Player.G{World.bare(Layout.depth(), 1048512, 1048512),
+  Player.G{Lib.empty(1048512),
     Player.Me{64.5, 30.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), t, Inventory.empty()}}
 
 # the game after n frames of `ms` each from the clock's `t`, as main.bend
@@ -138,10 +129,6 @@ def ahead(r: Player.Spot & Player.Game) -> F32:
   Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, t, bag}} = g
   pz
 
-def shown(r: Array<U32> & U32) -> U32:
-  (w, c) = r
-  c
-
 def amount(r: Array<U32> & F32) -> F32:
   (w, x) = r
   x
@@ -157,7 +144,7 @@ def clouded(word: U32) -> Array<U32>:
 # a ray from the eye at (64.5, 30, 64.5) of a window whose corner is 0
 # mod 256, and the same ray from a window 10 columns further along x
 def cloud_at(+fm: U32, +ox: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  shown(Clouds.over(True{}, clouds_map(), fm, Wet.now(154747), 12345, Util.Line{ox, 30.0, 64.5, dx, dy, dz}, 0.48, 0.8, 0.36, 1.0, 6789))
+  Lib.word(Clouds.over(True{}, clouds_map(), fm, Wet.now(154747), 12345, Util.Line{ox, 30.0, 64.5, dx, dy, dz}, 0.48, 0.8, 0.36, 1.0, 6789))
 
 # the march's step at the slab's bottom over the column x along a line of
 # the clouds' columns, the bias a little under the broad octaves there, so
@@ -185,7 +172,7 @@ def agrees(n: Nat, +x: F32, +ok: Bool, r: Array<U32> & Clouds.Cover) -> Bool:
 
 # the clouds the same eye's mirror, on the water at 12, shows
 def glimpse_at(+fm: U32, +ox: F32, +dx: F32, +dy: F32, +dz: F32) -> U32:
-  shown(Clouds.glimpsed(True{}, clouds_map(), fm, Wet.now(154747), 12345, Util.Line{ox, 12.0, 64.5, dx, dy, dz}, 0.48, 0.8, 0.36, 1.0, 6789))
+  Lib.word(Clouds.glimpsed(True{}, clouds_map(), fm, Wet.now(154747), 12345, Util.Line{ox, 12.0, 64.5, dx, dy, dz}, 0.48, 0.8, 0.36, 1.0, 6789))
 
 def fixed(+dx: F32, +dy: F32, +dz: F32) -> Bool:
   U32.is_eq(cloud_at(0, 64.5, dx, dy, dz), cloud_at(2560, 54.5, dx, dy, dz))
@@ -297,14 +284,14 @@ def dry(+sum: U32) -> Bool:
 # (x, 20, 64.5) of a world whose every word is `word`, seen at a slant at
 # the clock t
 def wet_face(+t: U32, +puddly: Bool, +x: F32, +word: U32) -> U32:
-  shown(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), Camera.Scene{Looks.all(), 0, 0, Wet.now(t), 0.48, 0.8, 0.36}, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
+  Lib.word(Render.soak((Wet.left(t) > 0.0 : F32), False{}, Wet.left(t), Camera.Scene{Looks.all(), 0, 0, Wet.now(t), 0.48, 0.8, 0.36}, x, 20.0, 64.5, puddly, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0, ([word : U32^Layout.depth()], 6789)))
 
 # the same face, a puddle's, in the second morning's rain, beside a pillar
 # standing a column along x from it (over z 64 and 65), with the looks in
 # the camera's base: what it shows
 def by_pillar(+more: U32, +x: F32) -> U32:
-  shown(Render.soak(True{}, False{}, Wet.left(1203323), Camera.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
+  Lib.word(Render.soak(True{}, False{}, Wet.left(1203323), Camera.Scene{Looks.all(), Looks.in_base(0, more), 0, Wet.now(1203323), 0.48, 0.8, 0.36}, x, 20.0, 64.5, True{}, x, 64.5, 3.0, 23.0,
     Water.Reflection{0.3, 0.5, 0.2, 0.5}, 12345, 0.0,
     (Array.set(U32, Array.set(U32, [0 : U32^Layout.depth()], World.sec_at(0, (F32.to_u32(x) + 1 : U32), 0, 64), 4294967295),
       World.sec_at(0, (F32.to_u32(x) + 1 : U32), 0, 65), 4294967295), 6789)))
@@ -402,8 +389,8 @@ def main() -> IO(Unit):
       "a cloud, and its glimpse in a mirror, stays over its column when the window moves under it")
     Lib.expect(agrees(186n, 0.5, True{}, step_over(clouds_map(), 0.5)),
       "the clouds' map holds their coverage: the march reads it as the octaves give it")
-    Lib.expect(U32.is_eq(shown(Clouds.over(False{}, clouds_map(), 0, Wet.now(154747), 12345, Util.Line{64.5, 30.0, 64.5, 0.3, 0.6, 0.2}, 0.48, 0.8, 0.36, 1.0, 6789)), 6789)
-      && U32.is_eq(shown(Clouds.over(True{}, clouds_map(), 0, Wet.now(3145728), 12345, Util.Line{64.5, 30.0, 64.5, 0.3, (0.0 - 0.4 : F32), 0.2}, 0.48, 0.8, 0.36, 1.0, 6789)), 6789),
+    Lib.expect(U32.is_eq(Lib.word(Clouds.over(False{}, clouds_map(), 0, Wet.now(154747), 12345, Util.Line{64.5, 30.0, 64.5, 0.3, 0.6, 0.2}, 0.48, 0.8, 0.36, 1.0, 6789)), 6789)
+      && U32.is_eq(Lib.word(Clouds.over(True{}, clouds_map(), 0, Wet.now(3145728), 12345, Util.Line{64.5, 30.0, 64.5, 0.3, (0.0 - 0.4 : F32), 0.2}, 0.48, 0.8, 0.36, 1.0, 6789)), 6789),
       "with the clouds off, or under the horizon on a fair day, the sky shows as it was")
     Lib.expect(row(shaded(86n, 0.0, 1.0, True{}, sun_at(True{}, clouds_map(), 154747, 0.0, False{})))
       && F32.is_eq(amount(sun_at(False{}, clouds_map(), 154747, 10.0, False{})), 1.0)
@@ -481,7 +468,7 @@ def main() -> IO(Unit):
       "the torch is in hand when its slot is chosen with its look on, and not otherwise")
     Lib.expect((Torch.over(True{}, 0, 2.0, 1.0, 0.5) > Torch.over(True{}, 0, 8.0, 1.0, 0.5) : F32)
       && (Torch.over(True{}, 0, 8.0, 1.0, 0.5) > Torch.over(True{}, 0, 8.0, 0.0, 0.5) : F32)
-      && F32.is_eq(Torch.over(True{}, 0, Torch.reach(), 1.0, 0.5), 0.0) && F32.is_eq(Torch.over(False{}, 0, 2.0, 1.0, 0.5), 0.0),
+      && F32.is_eq(Torch.over(True{}, 0, 14.0, 1.0, 0.5), 0.0) && F32.is_eq(Torch.over(False{}, 0, 2.0, 1.0, 0.5), 0.0),
       "the torch's light fades with the distance and the angle, and ends at its reach")
     Lib.expect(U32.is_eq(Torch.lit(True{}, 8421504, 1.0, Sky.light(True{}, 1.0, 0.8), Torch.over(True{}, 0, 6.0, 1.0, Sky.level(True{}, 0.8))),
         Torch.lit(False{}, 8421504, 1.0, Sky.light(True{}, 1.0, 0.8), 0.0))

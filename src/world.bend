@@ -22,19 +22,16 @@ import ./dark.bend as Dark
 # ---------- the world ----------
 
 # A seeded noise says the terrain of any column; a Map keeps the columns
-# the player edited, a section at a time (key "x,z,s"); a ring of 128 x 128 columns holds the ones
-# around the player. Everything the renderer and the physics see is local
-# to the ring's corner (ox, oz), which follows the player one column at a
-# time, loading the row that came into view. World column (x, z) is the
-# (x * 128 + z) mod 2^14 th of the ring, its sections 2^19 words apart
-# (sec_at), so the loaded window is one-to-one with the slots and local
-# column (lx, lz) is the (base + lx * 128 + lz) th, base = ox * 128 + oz:
-# the one word a reader carries. A flow's mark, which no ray reads: bit y
-# says cell y is due a step, and the column's lowest slot is then in the
-# world's queue, once, until the flow pops it. The
-# partial mask, bit y set when 0 < amount < 255, is written with the
-# amounts; the world counts these cells over the window (partials), and a
-# frame with none walks the ray as if every wet cell were full.
+# the player edited, a section at a time (key "x,z,s"); a ring of 128 x 128
+# columns holds the ones around the player. Everything the renderer and the
+# physics see is local to the ring's corner (ox, oz), which follows the
+# player one column at a time, loading the row that came into view. World
+# column (x, z) is the (x * 128 + z) mod 2^14 th of the ring, its sections
+# 2^19 words apart (sec_at), so the loaded window is one-to-one with the
+# slots and local column (lx, lz) is the (base + lx * 128 + lz) th, base =
+# ox * 128 + oz: the one word a reader carries. The world counts the cells
+# of partial water over the window (partials), and a frame with none walks
+# the ray as if every wet cell were full.
 
 # where the section of local column (x, z) that holds the height y starts
 def sec_at(+base: U32, +x: U32, +y: U32, +z: U32) -> U32:
@@ -71,10 +68,10 @@ def nib_get(+word: U32, +y: U32) -> U32:
   (U32.shrn(word, nib_shift(y)) .&. 15 : U32)
 
 # The amount of water in each cell, 0 to 255 units in a byte, eight words
-# a column, four cells a word: the water mask's bit y is set exactly when
+# a section, four cells a word: the water mask's bit y is set exactly when
 # the amount at y is over zero, so the ray keeps walking the mask. A unit
 # is 1/255 of a block: the flow rests at a unit's difference between
-# neighbours, and that slope must not show (an eighth did). A column is
+# neighbours, and that slope must not show (an eighth did). A section is
 # born full wherever its mask has a bit.
 def full() -> U32: 255
 
@@ -110,25 +107,36 @@ def amount(+lv: Levels, +y: U32) -> U32:
   byte_get(level_word(lv, (y / 4 % 8 : U32)), y)
 
 type Col is Data:
-  Col{mask: U32, t0: U32, t1: U32, t2: U32, t3: U32, water: U32, lv: Levels}
+  Col{mask: U32, types: Util.Four, water: U32, lv: Levels}
 
-# a section from its six words, full wherever there is water
-def col6(m: U32, a: U32, b: U32, c: U32, d: U32, +water: U32) -> Col:
-  Col{m, a, b, c, d, water, full_levels(water)}
+# a section full wherever there is water, and one from its six words
+def filled(m: U32, types: Util.Four, +water: U32) -> Col:
+  Col{m, types, water, full_levels(water)}
+
+def col6(m: U32, a: U32, b: U32, c: U32, d: U32, water: U32) -> Col:
+  filled(m, Util.Four{a, b, c, d}, water)
 
 def masks(c: Col) -> U32 & U32:
-  Col{m, a, b, cc, d, water, lv} = c
+  Col{m, types, water, lv} = c
   (m, water)
 
 def levels(c: Col) -> Levels:
-  Col{m, a, b, cc, d, water, lv} = c
+  Col{m, types, water, lv} = c
   lv
+
+# the type at the height y of a section's four words, and the words with it
+# another
+def typed(types: Util.Four, +y: U32) -> U32:
+  nib_get(Util.nth(types, (y / 8 % 4 : U32)), y)
+
+def retyped(+types: Util.Four, +y: U32, +what: U32) -> Util.Four:
+  +k = (y / 8 % 4 : U32)
+  Util.with_nth(types, k, nib_set(Util.nth(types, k), y, what))
 
 # the terrain's section of a column, the one of the height y
 def born(t: Terrain.Section) -> Col:
   Terrain.Section{solid, water, types} = t
-  Util.Four{a, b, c, d} = types
-  col6(solid, a, b, c, d, water)
+  filled(solid, types, water)
 
 def section(c: Terrain.Column, +x: U32, +y: U32, +z: U32) -> Col:
   born(Terrain.section(c, x, z, (y / 32 : U32)))
@@ -159,26 +167,26 @@ def kind_byte(+word: U32, +what: U32) -> U32:
   +c = ((b .|. U32.shrn(b, 6n)) .&. 983055 : U32)
   ((c .|. U32.shrn(c, 12n)) .&. 255 : U32)
 
-def kind(+what: U32, +a: U32, +b: U32, +c: U32, +d: U32) -> U32:
+def kind(+what: U32, types: Util.Four) -> U32:
+  Util.Four{a, b, c, d} = types
   Clouds.quad(kind_byte(a, what), kind_byte(b, what), kind_byte(c, what), kind_byte(d, what))
 
 # the leaf plane: the solid leaves, and the torches, in cells neither solid
 # nor wet
 def plane(c: Col) -> U32:
-  Col{+m, +a, +b, +cc, +d, +water, lv} = c
-  ((m .&. kind(5, a, b, cc, d)) .|. (U32.not((m .|. water : U32)) .&. kind(9, a, b, cc, d)) : U32)
+  Col{+m, +types, +water, lv} = c
+  ((m .&. kind(5, types)) .|. (U32.not((m .|. water : U32)) .&. kind(9, types)) : U32)
 
 # A section's fourteen words in the ring's order are the record's fields
 # in order, so a read or a write walks them by turning the record: the
 # first field falls off and the new word comes in last.
 def first(c: Col) -> U32:
-  Col{m, a, b, cc, d, water, lv} = c
+  Col{m, types, water, lv} = c
   m
 
 def turned(c: Col, +x: U32) -> Col:
-  Col{m, a, b, cc, d, water, lv} = c
-  Levels{l0, l1, l2, l3, l4, l5, l6, l7} = lv
-  Col{a, b, cc, d, water, l0, Levels{l1, l2, l3, l4, l5, l6, l7, x}}
+  Col{m, Util.Four{a, b, cc, d}, water, Levels{l0, l1, l2, l3, l4, l5, l6, l7}} = c
+  Col{a, Util.Four{b, cc, d, water}, l0, Levels{l1, l2, l3, l4, l5, l6, l7, x}}
 
 def get_go(n: Nat, +slot: U32, +i: U32, c: Col, r: Array<U32> & U32) -> Array<U32> & Col:
   match n:
@@ -288,7 +296,7 @@ def put_col(ring: Array<U32>, +slot: U32, +c: Col, +np: U32) -> Array<U32> & U32
       put_go(14n, Array.set(U32, Array.set(U32, ring, Layout.leaf_at(slot), plane(c)), Layout.floor_at(slot), ((m * 2) .&. U32.not(m) : U32)), slot, 0, c))),
       Layout.partial_at(slot)))
 
-# The world is its ring and the rest beside it: the edited columns, the
+# The world is its ring and the rest beside it: the edited sections, the
 # corner, the flow's queue of marked slots, the window's count of partial
 # cells, and the units its films dried. The rest is Data, shared and read
 # where a reader needs a field; a writer takes it apart and puts it
@@ -374,20 +382,14 @@ def mark_around(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
 # ---------- the two lights (src/dark.bend) ----------
 
 # the window's columns [x0, x1) x [z0, z1) are new to it
-def came(ring: Array<U32>, +base: U32, +x0: U32, +x1: U32, +z0: U32, +z1: U32) -> Array<U32>:
-  Dark.came(~False{}, Dark.came(~True{}, ring, base, x0, x1, z0, z1), base, x0, x1, z0, z1)
-
 def relight(w: World, +x0: U32, +x1: U32, +z0: U32, +z1: U32) -> World:
   W{ring, +meta} = w
-  W{came(ring, base(meta), x0, x1, z0, z1), meta}
+  W{Dark.came(~False{}, Dark.came(~True{}, ring, base(meta), x0, x1, z0, z1), base(meta), x0, x1, z0, z1), meta}
 
 # the block of a cell changed, or the torch in it
-def changed(ring: Array<U32>, +base: U32, +lx: U32, +y: U32, +lz: U32) -> Array<U32>:
-  Dark.edited(~False{}, Dark.edited(~True{}, ring, base, lx, y, lz), base, lx, y, lz)
-
 def relight_near(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
   W{ring, +meta} = w
-  W{changed(ring, base(meta), lx, y, lz), meta}
+  W{Dark.edited(~False{}, Dark.edited(~True{}, ring, base(meta), lx, y, lz), base(meta), lx, y, lz), meta}
 
 # ---------- loading ----------
 
@@ -397,7 +399,7 @@ def relight_near(w: World, +lx: U32, +y: U32, +lz: U32) -> World:
 def load_put(ring: Array<U32>, meta: Meta, +x: U32, +y: U32, +z: U32, r: Map<&2, Col> & Col) -> World:
   Meta{old, +ox, +oz, q, +np, gone} = meta
   (m, +c) = r
-  Col{sm, ta, tb, tc, td, +water, lv} = c
+  Col{sm, types, +water, lv} = c
   +lx = (x - ox : U32)
   +lz = (z - oz : U32)
   mark_sides(mark(mark(put_fin(Meta{m, ox, oz, q, np, gone}, put_col(ring, sec_at(0, x, y, z), c, np)),
@@ -533,11 +535,6 @@ def far_type(+word: U32, +y: U32) -> U32:
     Bool.pick(U32, hung || (y < h : U32), Terrain.type_at(look, (Bool.pick(U32, hung, lt, h) - 1 - y : U32), y),
       Bool.pick(U32, far_sea(word), 8, Terrain.trunk_type(look))))
 
-# the type at height y of a block whose types' word is word: a far column's
-# (distant) or the window's
-def type_in(+distant: Bool, +word: U32, +y: U32) -> U32:
-  Bool.pick(U32, distant, far_type(word, y), nib_get(word, y))
-
 # a column's word from the terrain's: what hangs too far over its run is
 # brought down to what the bits hold, and a crown too tall is cut
 def far_fin(c: Terrain.Far) -> U32:
@@ -549,12 +546,10 @@ def far_green(c: Terrain.Far) -> U32:
   Terrain.Far{ground, run, low, high, rock, look, green} = c
   green
 
-def far_kept(ring: Array<U32>, +x: U32, +z: U32, +c: Terrain.Far) -> Array<U32>:
-  Array.set(U32, Array.set(U32, ring, far_at(x, z), far_fin(c)), Meadow.green_at(x, z), far_green(c))
-
 # a column of the far map, and the green of its grass
 def far_put(ring: Array<U32>, +c: Terrain.Column, +x: U32, +z: U32) -> Array<U32>:
-  far_kept(ring, x, z, Terrain.far(c))
+  +f = Terrain.far(c)
+  Array.set(U32, Array.set(U32, ring, far_at(x, z), far_fin(f)), Meadow.green_at(x, z), far_green(f))
 
 def load_far(ring: Array<U32>, +x0: U32, +z0: U32, +dx: U32, +dz: U32) -> Array<U32>:
   sown(~Array<U32>, ~far_put, ~False{}, ring, x0, z0, dx, dz)
@@ -610,33 +605,61 @@ def far_cam(meta: Meta) -> U32:
   Meta{m, +ox, +oz, q, np, gone} = meta
   (far_corner(ox) % 256 * 256 + far_corner(oz) % 256 : U32)
 
-# the corner moves one column along an axis, up (pos) or down, and the
-# row that came into view loads, the window's, and the far map's with
-# its line of cells; the light spreads into the row and from it
-def edge(+pos: Bool) -> U32: Bool.pick(U32, pos, 127, 0)
+# The corner moves one column along an axis, up (pos) or down, and the row
+# that came into view loads, the window's, dx by dz from its column (ex, ez),
+# and the far map's with its line of cells; the light spreads into the row and
+# from it. One of ax and az is 1, the axis's.
+def moved(+along_x: Bool, +pos: Bool, w: World) -> World:
+  W{ring, Meta{m, +ox, +oz, q, np, gone}} = w
+  +ax = Bool.pick(U32, along_x, 1, 0)
+  +az = (1 - ax : U32)
+  +by = Bool.pick(U32, pos, 1, 4294967295)
+  +end = Bool.pick(U32, pos, 255, 0)
+  +nox = (ox + ax * by : U32)
+  +noz = (oz + az * by : U32)
+  +ex = (ax * (end / 2) : U32)
+  +ez = (az * (end / 2) : U32)
+  +dx = (1 + 127 * az : U32)
+  +dz = (1 + 127 * ax : U32)
+  +fx = (far_corner(nox) + ax * end : U32)
+  +fz = (far_corner(noz) + az * end : U32)
+  relight(Util.line(~World, ~crested, 17n, load(W{Util.line(~Array<U32>, ~load_cell, 64n, load_far(ring, fx, fz, (1 + 255 * az : U32), (1 + 255 * ax : U32)), (fx - fx % 4 : U32), (fz - fz % 4 : U32), (4 * az : U32), (4 * ax : U32)),
+    Meta{m, nox, noz, q, np, gone}}, (nox + ex : U32), (noz + ez : U32), dx, dz), (nox + ex : U32), (noz + ez : U32), (8 * az : U32), (8 * ax : U32)), ex, (ex + dx : U32), ez, (ez + dz : U32))
 
-def shift_x(+pos: Bool, w: World) -> World:
-  W{ring, meta} = w
-  Meta{m, +ox, +oz, q, np, gone} = meta
-  +nox = Bool.pick(U32, pos, (ox + 1 : U32), (ox - 1 : U32))
-  +fx = (far_corner(nox) + Bool.pick(U32, pos, 255, 0) : U32)
-  relight(Util.line(~World, ~crested, 17n, load(W{Util.line(~Array<U32>, ~load_cell, 64n, load_far(ring, fx, far_corner(oz), 1, 256), (fx - fx % 4 : U32), 0, 0, 4), Meta{m, nox, oz, q, np, gone}},
-    Bool.pick(U32, pos, (ox + 128 : U32), nox), oz, 1, 128), Bool.pick(U32, pos, (ox + 128 : U32), nox), oz, 0, 8), edge(pos), (edge(pos) + 1 : U32), 0, 128)
+# The window's side is shut to the water, which comes to rest against it. A
+# row that comes in from the terrain, full of water or dry, opens it: where it
+# and the row before it both let water in, and one is wet and the other dry,
+# or the one before partly full, their water is due a step.
+def met_fin(+lx: U32, +lz: U32, +mx: U32, +mz: U32, +y: U32, +open: U32, +unlike: U32, meta: Meta, r: Array<U32> & U32) -> World:
+  (ring, partial) = r
+  +due = (open .&. (unlike .|. partial) : U32)
+  mark(mark(W{ring, meta}, lx, y, lz, due), mx, y, mz, due)
 
-def shift_z(+pos: Bool, w: World) -> World:
-  W{ring, meta} = w
-  Meta{m, +ox, +oz, q, np, gone} = meta
-  +noz = Bool.pick(U32, pos, (oz + 1 : U32), (oz - 1 : U32))
-  +fz = (far_corner(noz) + Bool.pick(U32, pos, 255, 0) : U32)
-  relight(Util.line(~World, ~crested, 17n, load(W{Util.line(~Array<U32>, ~load_cell, 64n, load_far(ring, far_corner(ox), fz, 256, 1), 0, (fz - fz % 4 : U32), 4, 0), Meta{m, ox, noz, q, np, gone}},
-    ox, Bool.pick(U32, pos, (oz + 128 : U32), noz), 128, 1), ox, Bool.pick(U32, pos, (oz + 128 : U32), noz), 8, 0), 0, 128, edge(pos), (edge(pos) + 1 : U32))
+def met_masks(+lx: U32, +lz: U32, +mx: U32, +mz: U32, +y: U32, +at: U32, meta: Meta, r: Array<U32> & Util.Four) -> World:
+  (ring, f) = r
+  Util.Four{a, b, water, water2} = f
+  met_fin(lx, lz, mx, mz, y, U32.not((a .|. b : U32)), (water .^. water2 : U32), meta, Array.get(U32, ring, at))
 
-def shift(along_x: Bool, pos: Bool, w: World) -> World:
-  match along_x:
-    case True{}:
-      shift_x(pos, w)
-    case False{}:
-      shift_z(pos, w)
+def met(w: World, +lx: U32, +lz: U32, +mx: U32, +mz: U32, +y: U32) -> World:
+  W{ring, +meta} = w
+  +a = sec_at(base(meta), lx, y, lz)
+  +b = sec_at(base(meta), mx, y, mz)
+  met_masks(lx, lz, mx, mz, y, Layout.partial_at(b), meta, Util.fours(ring, a, b, Layout.water_at(a), Layout.water_at(b)))
+
+# n sections of the row that came in, and those beside them
+def meet(n: Nat, +along_x: Bool, +pos: Bool, w: World) -> World:
+  match n:
+    case 0n:
+      w
+    case 1n+ +k:
+      +i = (U32.from_nat(k) / 4 : U32)
+      +new = Bool.pick(U32, pos, 127, 0)
+      +old = Bool.pick(U32, pos, 126, 1)
+      meet(k, along_x, pos, met(w, Bool.pick(U32, along_x, new, i), Bool.pick(U32, along_x, i, new), Bool.pick(U32, along_x, old, i), Bool.pick(U32, along_x, i, old),
+        (U32.from_nat(k) % 4 * 32 : U32)))
+
+def shift(+along_x: Bool, +pos: Bool, w: World) -> World:
+  meet(512n, along_x, pos, moved(along_x, pos, w))
 
 # the player keeps local column 64: n columns past it, n shifts
 def follow(n: Nat, +along_x: Bool, +pos: Bool, w: World) -> World:
@@ -648,21 +671,6 @@ def follow(n: Nat, +along_x: Bool, +pos: Bool, w: World) -> World:
 
 def setbit(+b: U32, +ybit: U32, set: Bool) -> U32:
   Bool.pick(U32, set, (b .|. ybit : U32), (b .&. U32.not(ybit) : U32))
-
-# A torch goes where the water comes into its cell. Its nibble at y cleared,
-# the rest of the section kept.
-def unlit(+word: U32, +y: U32) -> U32:
-  Bool.pick(U32, U32.is_eq(nib_get(word, y), 9), nib_set(word, y, 0), word)
-
-def unlit_col(go: Bool, c: Col, +y: U32) -> Col:
-  match go:
-    case False{}:
-      c
-    case True{}:
-      Col{m, +a, +b, +cc, +d, water, lv} = c
-      +k = (y / 8 % 4 : U32)
-      Col{m, Bool.pick(U32, U32.is_eq(k, 0), unlit(a, y), a), Bool.pick(U32, U32.is_eq(k, 1), unlit(b, y), b),
-        Bool.pick(U32, U32.is_eq(k, 2), unlit(cc, y), cc), Bool.pick(U32, U32.is_eq(k, 3), unlit(d, y), d), water, lv}
 
 # an edit: the height's bit in the mask for a solid, its type in the
 # nibble, and the section is remembered; water placed is a full cell, and a
@@ -680,17 +688,13 @@ def edit_levels(+lv: Levels, +y: U32, +k: U32, +amt: U32) -> Levels:
          Bool.pick(U32, U32.is_eq(k, 7), byte_set(l7, y, amt), l7)}
 
 def edit_col(c: Col, +y: U32, +set: Bool, +what: U32) -> Col:
-  Col{+m, +a, +b, +cc, +d, +water, +lv} = c
-  +k = (y / 8 % 4 : U32)
+  Col{+m, +types, +water, +lv} = c
   +bit = Util.bit(y)
   +wet = U32.is_eq(what, 8)
   +blocked = set && wet && Util.on(m, bit)
   +poured = set && wet && Bool.not(blocked)
   Col{Bool.pick(U32, blocked, m, setbit(m, bit, set && is_block(what))),
-      Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 0), nib_set(a, y, what), a),
-      Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 1), nib_set(b, y, what), b),
-      Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 2), nib_set(cc, y, what), cc),
-      Bool.pick(U32, Bool.not(blocked) && U32.is_eq(k, 3), nib_set(d, y, what), d),
+      Bool.pick(Util.Four, blocked, types, retyped(types, y, what)),
       setbit(water, bit, poured),
       Bool.pick(Levels, blocked, lv, edit_levels(lv, y, (y / 4 % 8 : U32), Bool.pick(U32, poured, full(), 0)))}
 
@@ -699,10 +703,10 @@ def edit_col(c: Col, +y: U32, +set: Bool, +what: U32) -> Col:
 # a cell holds, and water puts out a torch, and its light. The flow's
 # one write.
 def pour_col(c: Col, +y: U32, +a: U32) -> Col:
-  Col{+m, ta, tb, tc, td, +water, +lv} = c
+  Col{+m, +types, +water, +lv} = c
   +bit = Util.bit(y)
   +amt = Bool.pick(U32, Util.on(m, bit), 0, U32.min(a, full()))
-  unlit_col((amt > 0 : U32), Col{m, ta, tb, tc, td, setbit(water, bit, (amt > 0 : U32)), edit_levels(lv, y, (y / 4 % 8 : U32), amt)}, y)
+  Col{m, Bool.pick(Util.Four, (amt > 0 : U32) && U32.is_eq(typed(types, y), 9), retyped(types, y, 0), types), setbit(water, bit, (amt > 0 : U32)), edit_levels(lv, y, (y / 4 % 8 : U32), amt)}
 
 # an edited section written over the height y of (x, z), and remembered
 def write_col(ring: Array<U32>, meta: Meta, +x: U32, +y: U32, +z: U32, +c: Col) -> World:
@@ -728,10 +732,9 @@ def pour(w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> World:
   +z = (oz + lz : U32)
   pour_fin(meta, x, z, lx, lz, y, a, get_col(ring, sec_at(0, x, y, z)))
 
-def inside(+vx: F32, +vy: F32, +vz: F32) -> Bool:
-  (vx > (0.0 - 0.5) : F32) && (vx < 127.5 : F32) &&
-  (vz > (0.0 - 0.5) : F32) && (vz < 127.5 : F32) &&
-  (vy > (0.0 - 0.5) : F32) && (vy < Heights.roof() - 0.5 : F32)
+# whether a point, or a cell by its lowest corner, is in the window
+def inside(+x: F32, +y: F32, +z: F32) -> Bool:
+  (F32.min(F32.min(x, y), z) >= 0.0 : F32) && (F32.max(x, z) < 128.0 : F32) && (y < Heights.roof() : F32)
 
 # the nibble in one of the lights' planes of the cell a point is in, 0 past
 # the window's side and over the world
@@ -741,7 +744,7 @@ def level_fin(+in: Bool, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
 
 def level_at(w: Array<U32>, +plane: U32, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & U32:
   +yi = F32.to_u32(y)
-  level_fin((F32.min(F32.min(x, y), z) >= 0.0 : F32) && (F32.max(x, z) < 128.0 : F32) && (y < Heights.roof() : F32), yi, Array.get(U32, w, (Layout.level_at(sec_at(base, F32.to_u32(x), yi, F32.to_u32(z)), yi) + plane : U32)))
+  level_fin(inside(x, y, z), yi, Array.get(U32, w, Layout.level_at(plane, sec_at(base, F32.to_u32(x), yi, F32.to_u32(z)), yi)))
 
 def solid_bit(+ybit: U32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, b) = r
@@ -755,7 +758,7 @@ def solid_at(ok: Bool, w: Array<U32>, +base: U32, +x: U32, +y: U32, +z: U32) -> 
       solid_bit(Util.bit(y), Array.get(U32, w, sec_at(base, x, y, z)))
 
 def solid(w: Array<U32>, +base: U32, +vx: F32, +vy: F32, +vz: F32) -> Array<U32> & Bool:
-  solid_at(inside(vx, vy, vz), w, base, F32.to_u32(vx), F32.to_u32(F32.max(vy, 0.0)), F32.to_u32(vz))
+  solid_at(inside(vx, vy, vz), w, base, F32.to_u32(vx), F32.to_u32(vy), F32.to_u32(vz))
 
 # the same, on the world
 def whole(-T: Type, meta: Meta, r: Array<U32> & T) -> World & T:
@@ -801,18 +804,6 @@ def amount_fin(+y: U32, r: World & U32) -> World & U32:
 
 def amount_at(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
   amount_fin(y, word_at(w, lx, y, lz, Layout.amount_at(0, y)))
-
-# the light of a local cell, 0 to 14
-def light_fin(+y: U32, r: World & U32) -> World & U32:
-  (w, word) = r
-  (w, nib_get(word, y))
-
-def light(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
-  light_fin(y, word_at(w, lx, y, lz, Layout.light_at(0, y)))
-
-# how far a local cell lies from the open sky, 0 to 15
-def dark(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
-  light_fin(y, word_at(w, lx, y, lz, Layout.dark_at(0, y)))
 
 # the units that dried (Flow.settle) or found no room (shove), counted
 def dry(w: World, +k: U32) -> World:
@@ -891,19 +882,13 @@ def shove(w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> World:
 
 # the water a solid placed at y would shove: the cell's amount, where a
 # solid is placed on water
-def shoved(c: Col, +y: U32, set: Bool, +what: U32) -> Col & U32:
-  Col{m, a, b, cc, d, +water, +lv} = c
-  +bit = Util.bit(y)
-  +solid = set && is_block(what)
-  (Col{m, a, b, cc, d, water, lv}, Bool.pick(U32, solid && Util.on(water, bit), amount(lv, y), 0))
-
-def edit_put(meta: Meta, +x: U32, +z: U32, +lx: U32, +lz: U32, +y: U32, set: Bool, +what: U32, ring: Array<U32>, r: Col & U32) -> World:
-  (c, +out) = r
-  shove(mark_around(write_col(ring, meta, x, y, z, edit_col(c, y, set, what)), lx, y, lz), lx, y, lz, out)
+def shoved(c: Col, +y: U32, set: Bool, +what: U32) -> U32:
+  Col{m, types, water, lv} = c
+  Bool.pick(U32, set && is_block(what) && Util.on(water, Util.bit(y)), amount(lv, y), 0)
 
 def edit_fin(meta: Meta, +x: U32, +z: U32, +lx: U32, +lz: U32, +y: U32, +set: Bool, +what: U32, r: Array<U32> & Col) -> World:
-  (ring, c) = r
-  edit_put(meta, x, z, lx, lz, y, set, what, ring, shoved(c, y, set, what))
+  (ring, +c) = r
+  shove(mark_around(write_col(ring, meta, x, y, z, edit_col(c, y, set, what)), lx, y, lz), lx, y, lz, shoved(c, y, set, what))
 
 def edit_cell(w: World, +lx: U32, +lz: U32, +y: U32, set: Bool, +what: U32) -> World:
   W{ring, +meta} = w

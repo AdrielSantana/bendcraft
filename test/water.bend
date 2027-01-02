@@ -15,9 +15,6 @@ import ../src/inventory.bend as Inventory
 import ../src/util.bend as Util
 import ../src/sky.bend as Sky
 
-def empty() -> World.World:
-  World.bare(Layout.depth(), 0, 0)
-
 def ray_ok(+axis: U32, top: Bool, +entry: F32, +depth: F32, +distance: F32, r: Array<U32> & Walk.Ray) -> Bool:
   (w, hit) = r
   Walk.Ray{+code, t, rim, rim_end, Water.Trace{e, d}} = hit
@@ -45,7 +42,7 @@ def probe(~wet: Bool, +axis: U32, +pos: Bool, under: Bool, +blocked: Bool) -> Bo
   +a = Bool.pick(U32, pos, Bool.pick(U32, blocked, (64 - offset : U32), (64 + offset : U32)),
                                          Bool.pick(U32, blocked, (64 + offset : U32), (64 - offset : U32)))
   probe_w(~wet, axis, pos, under, blocked,
-    World.edit(World.edit(empty(), 64, 64, 10, True{}, 8),
+    World.edit(World.edit(Lib.empty(0), 64, 64, 10, True{}, 8),
       Bool.pick(U32, U32.is_eq(axis, 0), a, 64),
       Bool.pick(U32, U32.is_eq(axis, 2), a, 64),
       Bool.pick(U32, U32.is_eq(axis, 1), (a - 54 : U32), 10), True{}, 2))
@@ -61,25 +58,12 @@ def axes(n: Nat, +i: U32) -> IO(Unit):
         Lib.expect(probe(~False{}, i, True{}, False{}, False{}) && probe(~False{}, i, False{}, False{}, False{}), "water flag removes wet intervals, axis " ++ U32.show(i))
         axes(k, (i + 1 : U32))
 
-def solid(r: World.World & Bool) -> Bool:
-  (w, b) = r
-  b
-
-def material(r: World.World & U32) -> U32:
-  (w, what) = r
-  what
-
 def col(r: Array<U32> & World.Col) -> World.Col:
   (w, c) = r
   c
 
-# the ring alone after a column is written into it
-def ring_of(r: Array<U32> & U32) -> Array<U32>:
-  (w, np) = r
-  w
-
 def same_masks(c: World.Col, +solid: U32, +water: U32) -> Bool:
-  World.Col{m, a, b, cc, d, w, lv} = c
+  World.Col{m, types, w, lv} = c
   U32.is_eq(m, solid) && U32.is_eq(w, water)
 
 def same_levels(a: World.Levels, b: World.Levels) -> Bool:
@@ -88,13 +72,11 @@ def same_levels(a: World.Levels, b: World.Levels) -> Bool:
   U32.is_eq(a0, b0) && U32.is_eq(a1, b1) && U32.is_eq(a2, b2) && U32.is_eq(a3, b3)
     && U32.is_eq(a4, b4) && U32.is_eq(a5, b5) && U32.is_eq(a6, b6) && U32.is_eq(a7, b7)
 
-def saved_col(g: Player.Game) -> World.Col:
-  Player.G{World.W{ring, meta}, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
+def saved_col(w: World.World) -> World.Col:
+  World.W{ring, meta} = w
   col(World.get_col(ring, World.sec_at(0, 64, 0, 64)))
 
-def restored(r: Player.Game & String) -> World.Col:
-  (g, text) = r
-  saved_col(Save.parse(String.lines(text), Player.res512()))
+def restored(r: Player.Game & String) -> World.Col: saved_col(Lib.world(Lib.restored(r)))
 
 def fixture(w: World.World) -> Player.Game:
   Player.G{w, Player.Me{64.5, 14.0, 64.5, 0.0, 0.0, 0.0, 0, 0, 0, Player.res512(), 154747, Inventory.empty()}}
@@ -110,10 +92,6 @@ def picked(r: World.World & (U32 & U32)) -> Bool:
   U32.is_eq(prev, (1 + World.pk_u(64, 10, 64) : U32))
     && U32.is_eq(hit, (1 + World.pk_u(64, 9, 64) : U32))
 
-def shadow(r: Array<U32> & Bool) -> Bool:
-  (w, hit) = r
-  hit
-
 # A horizontal strip lets a real ray either stay wet until the DDA limit
 # or leave water after half a block and meet a distant wall in air.
 def pool_at(n: Nat, w: World.World, +x: U32, +y: U32, +wet_until: U32) -> World.World:
@@ -125,15 +103,11 @@ def pool_at(n: Nat, w: World.World, +x: U32, +y: U32, +wet_until: U32) -> World.
 def pool(n: Nat, w: World.World, +x: U32, +wet_until: U32) -> World.World:
   pool_at(n, w, x, 10, wet_until)
 
-def snd(r: World.World & U32) -> U32:
-  (w, v) = r
-  v
-
 def amount(w: World.World, +lx: U32, +y: U32, +lz: U32) -> U32:
-  snd(World.amount_at(w, lx, y, lz))
+  Lib.cell(World.amount_at(w, lx, y, lz))
 
 def voxel_of(w: World.World, +lx: U32, +y: U32, +lz: U32) -> U32:
-  snd(World.voxel(w, lx, y, lz))
+  Lib.cell(World.voxel(w, lx, y, lz))
 
 # One cell of `a` units at (64, 10, 64). A ray along an axis from
 # (x, y, z), or sloping down 1 in 4 along x (`level` false): its trace.
@@ -146,36 +120,32 @@ def partial_trace_w(+level: Bool, +x: F32, +y: F32, +z: F32, +axis: U32, w: Worl
   trace_of(Walk.walk_from(~True{}, ~True{}, 60n, ring, 0, 0, 0, Util.Line{x, y, z, Bool.pick(F32, Bool.not(level) || U32.is_eq(axis, 0), 1.0, 0.0), Bool.pick(F32, level, Bool.pick(F32, U32.is_eq(axis, 1), (0.0 - 1.0 : F32), 0.0), (0.0 - 0.25 : F32)), Bool.pick(F32, level && U32.is_eq(axis, 2), 1.0, 0.0)}, 0.0))
 
 def partial_trace(+level: Bool, +a: U32, +x: F32, +y: F32, +z: F32, +axis: U32) -> Walk.Ray:
-  partial_trace_w(level, x, y, z, axis, World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, a))
+  partial_trace_w(level, x, y, z, axis, World.pour(pool(1n, Lib.empty(0), 64, 128), 64, 10, 64, a))
 
 # two cells side by side at (63, 10, 64) and (64, 10, 64), holding a and
 # b, and a level ray along x at y = 10.5 from x = 62.5: the step between
 # their planes
 def step_trace(+a: U32, +b: U32) -> Walk.Ray:
-  partial_trace_w(True{}, 62.5, 10.5, 64.5, 0, World.pour(World.pour(pool(2n, empty(), 63, 128), 63, 10, 64, a), 64, 10, 64, b))
+  partial_trace_w(True{}, 62.5, 10.5, 64.5, 0, World.pour(World.pour(pool(2n, Lib.empty(0), 63, 128), 63, 10, 64, a), 64, 10, 64, b))
 
 def ray_matches(+entry: F32, +depth: F32, top: Bool, ray: Walk.Ray) -> Bool:
   Walk.Ray{code, t, rim, rim_end, Water.Trace{e, d}} = ray
   Lib.near(e, entry, 0.0001) && Lib.near(d, depth, 0.0001) && Bool.not(Bool.xor(Water.top(code), top))
 
-def partial_ok(+level: Bool, +a: U32, +x: F32, +y: F32, +z: F32, +axis: U32, +along: Bool, +entry: F32, +depth: F32, top: Bool) -> Bool:
+def partial_ok(+level: Bool, +a: U32, +x: F32, +y: F32, +z: F32, +axis: U32, +entry: F32, +depth: F32, top: Bool) -> Bool:
   ray_matches(entry, depth, top, partial_trace(level, a, x, y, z, axis))
 
 # a stone at 9 under a water cell at 10, the surface ray's pool
 def surface_pool() -> World.World:
-  World.edit(World.edit(empty(), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8)
-
-def pixel(r: Array<U32> & U32) -> U32:
-  (w, c) = r
-  c
+  World.edit(World.edit(Lib.empty(0), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8)
 
 def fog_ray_w(+fl: U32, +oy: F32, w: World.World) -> U32:
   World.W{ring, meta} = w
-  pixel(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{1.5, oy, 64.5, 1.0, 0.0, 0.0}, Util.rgb(100, 140, 180), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{1.5, oy, 64.5, 1.0, 0.0, 0.0}, Util.rgb(100, 140, 180), 0))
 
 # a level ray through a pool of cells at height y, to a wall at that height
 def fog_ray_y(fl: U32, +y: U32, wet_until: U32, wall: U32) -> U32:
-  fog_ray_w(fl, (U32.to_f32(y) + 0.5 : F32), World.edit(pool_at(128n, empty(), 0, y, wet_until), wall, 64, y, True{}, 2))
+  fog_ray_w(fl, (U32.to_f32(y) + 0.5 : F32), World.edit(pool_at(128n, Lib.empty(0), 0, y, wet_until), wall, 64, y, True{}, 2))
 
 def fog_ray(fl: U32, wet_until: U32, wall: U32) -> U32:
   fog_ray_y(fl, 10, wet_until, wall)
@@ -184,7 +154,7 @@ def fog_ray(fl: U32, wet_until: U32, wall: U32) -> U32:
 # It rises through the water surface before reaching either background.
 def emerged_ray_w(+fl: U32, +sun_y: F32, w: World.World) -> U32:
   World.W{ring, meta} = w
-  pixel(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, sun_y, 0.36}, Util.Line{1.5, 2.5, 64.5, 0.99875, 0.05, 0.0}, Sky.packed(Sky.gradient(True{}, 0.05, sun_y)), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, sun_y, 0.36}, Util.Line{1.5, 2.5, 64.5, 0.99875, 0.05, 0.0}, Sky.packed(Sky.gradient(True{}, 0.05, sun_y)), 0))
 
 def emerged_wall(fl: U32, sun_y: F32, wall: U32, w: World.World) -> U32:
   World.W{ring, +meta} = w
@@ -193,7 +163,7 @@ def emerged_wall(fl: U32, sun_y: F32, wall: U32, w: World.World) -> U32:
     World.col6(4294967295, 572662306, 572662306, 572662306, 572662306, 0), np)))
 
 def emerged_ray(fl: U32, sun_y: F32, wall: U32) -> U32:
-  emerged_wall(fl, sun_y, wall, pool_at(128n, empty(), 0, 2, 128))
+  emerged_wall(fl, sun_y, wall, pool_at(128n, Lib.empty(0), 0, 2, 128))
 
 def no_silhouette(+fl: U32, +sun_y: F32) -> Bool:
   +sky = emerged_ray(fl, sun_y, 100)
@@ -206,19 +176,19 @@ def no_silhouette(+fl: U32, +sun_y: F32) -> Bool:
 def surface_ray_w(+fl: U32, +under: Bool, w: World.World) -> U32:
   World.W{ring, meta} = w
   World.Meta{m, ox, oz, q, +np, gone} = meta
-  pixel(Render.shoot(ring, Camera.Scene{fl, Looks.with_partial(0, (np > 0 : U32)), 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{64.5, Bool.pick(F32, under, 10.5, 14.5), 64.5, 0.0, (0.0 - 1.0 : F32), 0.0}, Util.rgb(130, 170, 235), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, Looks.with_partial(0, (np > 0 : U32)), 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{64.5, Bool.pick(F32, under, 10.5, 14.5), 64.5, 0.0, (0.0 - 1.0 : F32), 0.0}, Util.rgb(130, 170, 235), 0))
 
 def surface_ray(fl: U32, under: Bool, blocked: Bool) -> U32:
-  surface_ray_w(fl, under, World.edit(World.edit(World.edit(empty(), 64, 64, 9, True{}, 2),
+  surface_ray_w(fl, under, World.edit(World.edit(World.edit(Lib.empty(0), 64, 64, 9, True{}, 2),
     64, 64, 10, True{}, 8), 64, 64, 12, blocked, 2))
 
 # a ray from the window's west edge, east and a little down, over a pool
 def far_surface_w(w: World.World, +fl: U32, +oy: F32, +dy: F32) -> U32:
   World.W{ring, meta} = w
-  pixel(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{1.5, oy, 64.5, 0.9949874, dy, 0.0}, Util.rgb(100, 140, 180), 0))
+  Lib.word(Render.shoot(ring, Camera.Scene{fl, 0, 0, Wet.now(0), 0.48, 0.8, 0.36}, Util.Line{1.5, oy, 64.5, 0.9949874, dy, 0.0}, Util.rgb(100, 140, 180), 0))
 
 def low_pool() -> World.World:
-  pool_at(2n, empty(), 51, 2, 53)
+  pool_at(2n, Lib.empty(0), 51, 2, 53)
 
 # the looks without the low mist, which is whole this far under the sea
 def clear_low() -> U32: (Looks.all() .&. U32.not(Looks.height_fog()) : U32)
@@ -258,25 +228,25 @@ def main() -> IO(Unit):
       && F32.is_eq(Water.caustic(4000000, 700, 60.4, 66.7, 0.0, (0.0 - 1.0 : F32), 0.9, 0.9), Water.caustic(4000000, 700, 60.4, 66.7, 0.0, (0.0 - 1.0 : F32), 0.9, 3.0))
       && F32.is_eq(Render.thickness(2.0, 1.5, (0.0 - 0.5 : F32)), 0.75) && F32.is_eq(Render.thickness(0.0, 0.2, (0.0 - 0.5 : F32)), 9.0),
       "the caustic grows with the water over the bed: none under no water, half under half a block, whole from nine tenths; a submerged eye's bed counts as deep")
-    Lib.expect(partial_ok(True{}, 102, 64.5, 14.5, 64.5, 1, False{}, 4.1, 0.4, True{})
-      && partial_ok(True{}, 255, 64.5, 14.5, 64.5, 1, False{}, 3.5, 1.0, True{})
-      && partial_ok(True{}, 255, 64.5, 10.25, 62.5, 2, True{}, 1.5, 1.0, False{})
-      && partial_ok(True{}, 102, 64.5, 10.25, 62.5, 2, True{}, 1.5, 1.0, False{})
-      && partial_ok(True{}, 102, 64.5, 10.75, 62.5, 2, True{}, 0.0, 0.0, False{}),
+    Lib.expect(partial_ok(True{}, 102, 64.5, 14.5, 64.5, 1, 4.1, 0.4, True{})
+      && partial_ok(True{}, 255, 64.5, 14.5, 64.5, 1, 3.5, 1.0, True{})
+      && partial_ok(True{}, 255, 64.5, 10.25, 62.5, 2, 1.5, 1.0, False{})
+      && partial_ok(True{}, 102, 64.5, 10.25, 62.5, 2, 1.5, 1.0, False{})
+      && partial_ok(True{}, 102, 64.5, 10.75, 62.5, 2, 0.0, 0.0, False{}),
       "the DDA's wet segment: a full cell's is what it was; a cell four tenths full starts down at its plane from above, is whole from the side under the plane, and is none over it")
-    Lib.expect(partial_ok(False{}, 102, 63.5, 10.95, 64.5, 0, True{}, 0.0, 0.0, False{})
-      && partial_ok(False{}, 255, 63.5, 10.95, 64.5, 0, True{}, 0.5, 1.0, False{})
-      && partial_ok(False{}, 204, 63.5, 10.95, 64.5, 0, True{}, 0.6, 0.9, True{}),
+    Lib.expect(partial_ok(False{}, 102, 63.5, 10.95, 64.5, 0, 0.0, 0.0, False{})
+      && partial_ok(False{}, 255, 63.5, 10.95, 64.5, 0, 0.5, 1.0, False{})
+      && partial_ok(False{}, 204, 63.5, 10.95, 64.5, 0, 0.6, 0.9, True{}),
       "a ray sloping down over a cell four tenths full leaves it before its plane and stays dry; one eight tenths full it meets at its plane, a top entry")
     Lib.expect(ray_matches(1.5, 1.0, True{}, step_trace(102, 153))
       && ray_matches(0.5, 1.0, False{}, step_trace(153, 102))
       && ray_matches(1.5, 1.0, True{}, step_trace(102, 255)),
       "a ray over a cell's plane that enters its higher neighbour by the step between them enters the surface, a top entry; one that enters water from the air by a side is at a wall")
-    Lib.expect(U32.is_eq(amount(World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, 5), 64, 10, 64), 5)
-      && U32.is_eq(amount(World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, 300), 64, 10, 64), 255)
-      && U32.is_ne(voxel_of(World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, 0), 64, 10, 64), 8)
-      && U32.is_eq(voxel_of(World.pour(pool(1n, empty(), 64, 128), 64, 10, 64, 3), 64, 10, 64), 8)
-      && U32.is_eq(amount(World.pour(World.edit(empty(), 64, 64, 10, True{}, 2), 64, 10, 64, 5), 64, 10, 64), 0),
+    Lib.expect(U32.is_eq(amount(World.pour(pool(1n, Lib.empty(0), 64, 128), 64, 10, 64, 5), 64, 10, 64), 5)
+      && U32.is_eq(amount(World.pour(pool(1n, Lib.empty(0), 64, 128), 64, 10, 64, 300), 64, 10, 64), 255)
+      && U32.is_ne(voxel_of(World.pour(pool(1n, Lib.empty(0), 64, 128), 64, 10, 64, 0), 64, 10, 64), 8)
+      && U32.is_eq(voxel_of(World.pour(pool(1n, Lib.empty(0), 64, 128), 64, 10, 64, 3), 64, 10, 64), 8)
+      && U32.is_eq(amount(World.pour(World.edit(Lib.empty(0), 64, 64, 10, True{}, 2), 64, 10, 64, 5), 64, 10, 64), 0),
       "an amount poured reads back, is capped at 255, sets the mask's bit exactly when over zero, and a solid cell holds none")
     Lib.expect(U32.is_ne(surface_ray_w(Looks.all(), False{}, World.pour(surface_pool(), 64, 10, 64, 128)), surface_ray_w(Looks.all(), False{}, surface_pool()))
       && U32.is_eq(surface_ray_w(Looks.all(), False{}, World.pour(surface_pool(), 64, 10, 64, 255)), surface_ray_w(Looks.all(), False{}, surface_pool())),
@@ -290,8 +260,8 @@ def main() -> IO(Unit):
     Lib.expect(U32.is_eq(surface_ray(Looks.all(), True{}, False{}), surface_ray((Looks.all() .&. U32.not(1048576) : U32), True{}, False{}))
       && U32.is_eq(surface_ray(Looks.all(), False{}, True{}), surface_ray((Looks.all() .&. U32.not(1048576) : U32), False{}, True{})),
       "ripples preserve submerged eyes and foreground banks")
-    Lib.expect(U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), clear_low(), 15.5, (0.0 - 0.1 : F32)), far_surface_w(pool(88n, empty(), 40, 128), (clear_low() .&. U32.not(Looks.fog()) : U32), 15.5, (0.0 - 0.1 : F32)))
-      && U32.is_ne(far_surface_w(pool(88n, empty(), 40, 128), clear_low(), 15.5, (0.0 - 0.1 : F32)), Util.rgb(100, 140, 180)),
+    Lib.expect(U32.is_ne(far_surface_w(pool(88n, Lib.empty(0), 40, 128), clear_low(), 15.5, (0.0 - 0.1 : F32)), far_surface_w(pool(88n, Lib.empty(0), 40, 128), (clear_low() .&. U32.not(Looks.fog()) : U32), 15.5, (0.0 - 0.1 : F32)))
+      && U32.is_ne(far_surface_w(pool(88n, Lib.empty(0), 40, 128), clear_low(), 15.5, (0.0 - 0.1 : F32)), Util.rgb(100, 140, 180)),
       "air fog dims a reflecting water top 45 blocks off and leaves it in view")
     Lib.expect(U32.is_eq(far_surface_w(low_pool(), Looks.all(), 5.5, (0.0 - 0.05 : F32)), Util.rgb(100, 140, 180)), "the mist hides a reflecting water top 50 blocks off in low ground: the exact sky")
     Lib.expect(no_silhouette(2157969416, 0.8) && no_silhouette(2157969416, 0.0)
@@ -299,7 +269,7 @@ def main() -> IO(Unit):
     Lib.expect(no_silhouette(2153775112, 0.8), "the same with the water fog off")
     Lib.expect(U32.is_eq(fog_ray_y(2149580808, 2, 2, 50), fog_ray_y(2149580808, 2, 2, 100))
       && U32.is_ne(fog_ray_y(2149580808, 2, 2, 50), Util.rgb(100, 140, 180)), "the mist through a wet side exit reaches the same tinted sky")
-    Lib.expect(U32.is_eq(fog_ray_w(2157969416, 2.5, World.edit(pool_at(78n, empty(), 50, 2, 128), 58, 64, 2, True{}, 2)),
+    Lib.expect(U32.is_eq(fog_ray_w(2157969416, 2.5, World.edit(pool_at(78n, Lib.empty(0), 50, 2, 128), 58, 64, 2, True{}, 2)),
       Util.rgb(100, 140, 180)), "water past the mist's reach stays hidden, the wall behind it too: the exact sky")
     Lib.expect(U32.is_eq(fog_ray(6291464, 128, 40), Water.ink_at(Water.colour(0.8), 0.8, 1.0, Water.drop(Heights.level(), 10.5)))
       && U32.is_eq(fog_ray(6291464, 128, 100), Water.ink_at(Water.colour(0.8), 0.8, 1.0, Water.drop(Heights.level(), 10.5)))
@@ -313,17 +283,17 @@ def main() -> IO(Unit):
       && U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 24.0), 456)
       && U32.is_eq(Water.fog(True{}, 123, 456, 456, 0.0, 80.0), 456)
       && U32.is_eq(Water.fog(False{}, 123, 456, 456, 0.0, 80.0), 123), "wet fog bounds and disable")
-    Lib.expect(picked(Player.aim(World.edit(World.edit(empty(), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8),
+    Lib.expect(picked(Player.aim(World.edit(World.edit(Lib.empty(0), 64, 64, 9, True{}, 2), 64, 64, 10, True{}, 8),
       Util.Line{64.5, 12.5, 64.5, 0.0, (0.0 - 1.0 : F32), 0.0})), "picking traverses water and finds the bottom")
-    Lib.expect(Bool.not(shadow(Walk.shadow_fin(False{}, 0, 64.5, 8.5, 64.5, 0.0, 1.0, 0.0, Walk.run_glance(23.0, ring_of(World.put_col([0 : U32^Layout.depth()], World.sec_at(0, 64, 0, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
+    Lib.expect(Bool.not(Lib.yes(Walk.shadow_fin(False{}, 0, Util.Line{64.5, 8.5, 64.5, 0.0, 1.0, 0.0}, Walk.run_glance(23.0, Lib.ring(World.put_col([0 : U32^Layout.depth()], World.sec_at(0, 64, 0, 64), World.col6(0, 0, 0, 0, 0, 1024), 0)),
       0, Util.Line{64.5, 8.5, 64.5, 0.0, 1.0, 0.0}, 0, 0)))), "water casts no solid shadow")
-    Lib.expect(U32.is_eq(material(World.voxel(World.shift_x(False{}, World.shift_x(True{}, World.edit(empty(), 0, 64, 10, True{}, 8))), 0, 10, 64)), 8), "ring reload keeps edited water")
-    Lib.expect(Bool.not(solid(World.wsolid(World.edit(empty(), 64, 64, 10, True{}, 8), 64.0, 10.0, 64.0))), "water is not a collision")
-    Lib.expect(U32.is_eq(material(World.voxel(World.edit(empty(), 64, 64, 10, True{}, 8), 64, 10, 64)), 8), "water material reads back")
+    Lib.expect(U32.is_eq(Lib.cell(World.voxel(World.shift(True{}, False{}, World.shift(True{}, True{}, World.edit(Lib.empty(0), 0, 64, 10, True{}, 8))), 0, 10, 64)), 8), "ring reload keeps edited water")
+    Lib.expect(Bool.not(Lib.solid(World.wsolid(World.edit(Lib.empty(0), 64, 64, 10, True{}, 8), 64.0, 10.0, 64.0))), "water is not a collision")
+    Lib.expect(U32.is_eq(Lib.cell(World.voxel(World.edit(Lib.empty(0), 64, 64, 10, True{}, 8), 64, 10, 64)), 8), "water material reads back")
     Lib.expect(placed(Player.edit_world(True{}, World.pk_u(64, 10, 64), True{}, 6,
-      (World.edit(empty(), 64, 64, 10, True{}, 8), [0n, 0n, 0n, 0n, 0n, 0n, 1n, 0n, 0n]))), "placing spends one brick and shoves the water up onto it")
-    Lib.expect(same_masks(restored(Save.text(fixture(World.edit(empty(), 64, 64, 10, True{}, 8)))), 0, 1024), "save restores the water mask")
-    Lib.expect(same_masks(restored(Save.text(fixture(World.edit(World.edit(empty(), 64, 64, 10, True{}, 8), 64, 64, 10, True{}, 6)))), 1024, 2048), "save preserves displacement, the water above the brick")
-    Lib.expect(same_masks(col(World.get_col(ring_of(World.put_col([0 : U32^Layout.depth()], World.sec_at(0, 64, 0, 64), World.col6(256, 1, 2, 3, 4, 3584), 0)), World.sec_at(0, 64, 0, 64))), 256, 3584), "column storage keeps both masks")
+      (World.edit(Lib.empty(0), 64, 64, 10, True{}, 8), [0n, 0n, 0n, 0n, 0n, 0n, 1n, 0n, 0n]))), "placing spends one brick and shoves the water up onto it")
+    Lib.expect(same_masks(restored(Save.text(fixture(World.edit(Lib.empty(0), 64, 64, 10, True{}, 8)))), 0, 1024), "save restores the water mask")
+    Lib.expect(same_masks(restored(Save.text(fixture(World.edit(World.edit(Lib.empty(0), 64, 64, 10, True{}, 8), 64, 64, 10, True{}, 6)))), 1024, 2048), "save preserves displacement, the water above the brick")
+    Lib.expect(same_masks(col(World.get_col(Lib.ring(World.put_col([0 : U32^Layout.depth()], World.sec_at(0, 64, 0, 64), World.col6(256, 1, 2, 3, 4, 3584), 0)), World.sec_at(0, 64, 0, 64))), 256, 3584), "column storage keeps both masks")
     Lib.expect(same_levels(World.levels(restored(Save.text(fixture(World.pour(surface_pool(), 64, 10, 64, 5))))), World.Levels{0, 0, 327680, 0, 0, 0, 0, 0}),
       "a poured amount survives a save and a load")

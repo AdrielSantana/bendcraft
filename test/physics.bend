@@ -44,13 +44,12 @@ def persist_fin(r: World.World & U32) -> String:
   "a brick in the rock at 64, 20, 64, after 130 shifts away and back: type " ++ U32.show(t) ++ " (6 is brick)"
 
 def persist(g: Player.Game) -> String:
-  Player.G{w, me} = g
-  persist_fin(World.voxel(World.follow(130n, False{}, False{}, World.follow(130n, False{}, True{}, World.edit(w, 64, 64, 20, True{}, 6))), 64, 20, 64))
+  persist_fin(World.voxel(World.follow(130n, False{}, False{}, World.follow(130n, False{}, True{}, World.edit(Lib.world(g), 64, 64, 20, True{}, 6))), 64, 20, 64))
 
 # the start with one sand in the bag, for the one placement
 def supplied(g: Player.Game) -> Player.Game:
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, bag}} = g
-  Player.G{w, Player.Me{px, py, pz, yaw, pit, vy, held, edge, sel, res, clock, [0n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n]}}
+  Player.G{w, me} = g
+  Player.step_done(me, (w, [0n, 0n, 0n, 1n, 0n, 0n, 0n, 0n, 0n]))
 
 # the player over a lake east of the start, five deep, its shore 23 blocks
 # ahead, along z; the eye half a block over the surface

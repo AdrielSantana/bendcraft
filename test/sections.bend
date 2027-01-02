@@ -88,7 +88,7 @@ def slab(n: Nat, +y: U32, w: World.World) -> World.World:
       slab(k, y, World.edit(w, (48 + i / 32 : U32), (48 + i % 32 : U32), y, True{}, 2))
 
 def raised(+k: U32) -> World.World:
-  played(800n, Box{56, (k + 1 : U32), 56, 16, 40}, 0, slab(1024n, k, World.bare(Layout.depth(), 0, 0)))
+  played(800n, Box{56, (k + 1 : U32), 56, 16, 40}, 0, slab(1024n, k, Lib.empty(0)))
 
 # A ray that meets nothing goes on to the world's top or its floor, which
 # are as near as the box is high, so only a hit's distance is kept.
@@ -106,7 +106,7 @@ def walk_sum(+acc: U32, r: Array<U32> & Walk.Ray) -> Array<U32> & U32:
   (w, ray) = r
   Walk.Ray{+hit, t, rim, rim_end, tr} = ray
   Water.Trace{depth, entry} = tr
-  (w, more(more(more(more(more(more(acc, hit), Util.wide(Bool.pick(F32, (Walk.side_met(hit) > 0 : U32), t, 0.0))), Util.wide(rim)), Util.wide(rim_end)), Util.wide(depth)), Util.wide(entry)))
+  (w, more(more(more(more(more(more(acc, (hit % 32 : U32)), Util.wide(Bool.pick(F32, (Walk.side_met(hit) > 0 : U32), t, 0.0))), Util.wide(rim)), Util.wide(rim_end)), Util.wide(depth)), Util.wide(entry)))
 
 def walks(n: Nat, +k: U32, +i: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   match n:
@@ -136,7 +136,7 @@ def glances(n: Nat, +k: U32, +i: U32, r: Array<U32> & U32) -> Array<U32> & U32:
 # the words of a cell: its bit in the solid mask, its type, its water and
 # its two lights
 def word_of(+j: U32, +y: U32) -> U32:
-  Bool.pick(U32, U32.is_eq(j, 0), 0, Bool.pick(U32, U32.is_eq(j, 1), Layout.type_at(0, y), Bool.pick(U32, U32.is_eq(j, 2), Layout.amount_at(0, y), Bool.pick(U32, U32.is_eq(j, 3), Layout.light_at(0, y), Layout.dark_at(0, y)))))
+  Bool.pick(U32, U32.is_eq(j, 0), 0, Bool.pick(U32, U32.is_eq(j, 1), Layout.type_at(0, y), Bool.pick(U32, U32.is_eq(j, 2), Layout.amount_at(0, y), Bool.pick(U32, U32.is_eq(j, 3), Layout.level_at(Layout.light(), 0, y), Layout.level_at(Layout.dark(), 0, y)))))
 
 def cell_of(+j: U32, +y: U32, +word: U32) -> U32:
   Bool.pick(U32, U32.is_eq(j, 0), Bool.pick(U32, Util.on(word, Util.bit(y)), 1, 0), Bool.pick(U32, U32.is_eq(j, 2), World.byte_get(word, y), World.nib_get(word, y)))
@@ -174,11 +174,11 @@ def facts(n: Nat, +c: World.Col, f: Facts) -> Facts:
     case 0n:
       f
     case 1n+ +k:
-      World.Col{solid, t0, t1, t2, t3, water, lv} = c
+      World.Col{solid, types, water, lv} = c
       Facts{had, leaf, wet, partial} = f
       +y = U32.from_nat(k)
       +block = Util.on(solid, Util.bit(y))
-      +what = World.nib_get(Bool.pick(U32, (y < 16 : U32), Bool.pick(U32, (y < 8 : U32), t0, t1), Bool.pick(U32, (y < 24 : U32), t2, t3)), y)
+      +what = World.typed(types, y)
       +amount = World.amount(lv, y)
       facts(k, c, Facts{(had .|. bit_if(y, block) : U32),
         (leaf .|. bit_if(y, (block && U32.is_eq(what, 5)) || (Bool.not(block) && U32.is_eq(amount, 0) && U32.is_eq(what, 9))) : U32),
@@ -340,8 +340,8 @@ def plain(fuel: Nat, go: Bool, +ln: Util.Line, +ex: F32, +ey: F32, +ez: F32, +x:
           plain(f, Bool.not(met) && (nx < 128 : U32) && (ny < Heights.top() : U32) && (nz < 128 : U32), ln, ex, ey, ez, nx, ny, nz,
             Bool.pick(F32, ux, (mx + ex : F32), mx), Bool.pick(F32, uy, (my + ey : F32), my), Bool.pick(F32, ux || uy, mz, (mz + ez : F32)),
             Bool.pick(U32, ux, 1, Bool.pick(U32, uy, 2, 3)), nt, (amount > 0 : U32),
-            Walk.Ray{(hit .|. Bool.pick(U32, met, axis, 0) .|. Bool.pick(U32, met && Bool.not(solid), 1024, 0)
-                .|. Bool.pick(U32, first && (from > 0.0 : F32) && ((U32.is_eq(axis, 2) && Bool.not(up)) || (from > t : F32) || wet), 256, 0) : U32),
+            Walk.Ray{(hit .|. Bool.pick(U32, met, axis, 0) .|. Bool.pick(U32, met && Bool.not(solid), 16, 0) .|. Bool.pick(U32, met, Walk.cell_word(x, y, z), 0)
+                .|. Bool.pick(U32, first && (from > 0.0 : F32) && ((U32.is_eq(axis, 2) && Bool.not(up)) || (from > t : F32) || wet), 4, 0) : U32),
               nt, Bool.pick(F32, grass && (rim < 0.0 : F32), t, rim), Bool.pick(F32, grass, nt, rim_end),
               Water.Trace{Bool.pick(F32, first, from, entry), (depth + Bool.pick(F32, in, (to - from : F32), 0.0) : F32)}},
             cell(w, nx, ny, nz))
@@ -359,12 +359,16 @@ def plainly(w: World.World, +ln: Util.Line) -> World.World & Walk.Ray:
 
 def near(a: F32, b: F32) -> Bool: Lib.near(a, b, 0.002)
 
-# the same face, torch and surface, as far, through as much water, and
-# grass in the same place
+# what the walks compared tell of a hit: its face, the surface, a torch, and
+# the cell of what was met
+def parts(+hit: U32) -> U32:
+  (hit .&. Bool.pick(U32, (Walk.side_met(hit) > 0 : U32), 4294967287, 7) : U32)
+
+# the same parts, as far, through as much water, and grass in the same place
 def alike(p: Walk.Ray, q: Walk.Ray) -> Bool:
   Walk.Ray{+hit, t, rim, rim_end, Water.Trace{entry, depth}} = p
   Walk.Ray{+hit2, t2, rim2, rim_end2, Water.Trace{entry2, depth2}} = q
-  U32.is_eq((hit .&. 1283 : U32), (hit2 .&. 1283 : U32)) && (U32.is_eq(Walk.side_met(hit), 0) || near(t, t2))
+  U32.is_eq(parts(hit), parts(hit2)) && (U32.is_eq(Walk.side_met(hit), 0) || near(t, t2))
     && near(rim, rim2) && near(rim_end, rim_end2) && near(entry, entry2) && near(depth, depth2)
 
 # The ith ray: from over the window's middle, three in four above the
