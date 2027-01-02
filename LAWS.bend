@@ -12,6 +12,7 @@ import ./src/walk.bend as Walk
 import ./src/util.bend as Util
 import ./src/looks.bend as Looks
 import ./src/world.bend as World
+import ./src/heights.bend as Heights
 import ./src/player.bend as Player
 import ./src/day.bend as Day
 import ./src/inventory.bend as Inventory
@@ -23,18 +24,18 @@ import ./src/screen.bend as Screen
 import ./src/shafts.bend as Shafts
 import ./src/rain.bend as Rain
 
-# --- a cell as one word: (lx * 32 + y) * 128 + lz, and back ---------------
+# --- a cell as one word: (lx * top + y) * 128 + lz, and back --------------
 # The pick's and the light's rounds'. The checker computes integers, not
 # floats: the law is on the integer packing, and Player.pk is that
 # packing of the floored coordinates. It holds for every cell of the
-# window, x and z under 128 and y under 32.
+# window, x and z under 128 and y under the top.
 
 law cell_reads_back:
   for +x: U32
   for +y: U32
   for +z: U32
   for hx: {(x < 128 : U32) == True{} : Bool}
-  for hy: {(y < 32 : U32) == True{} : Bool}
+  for hy: {(y < Heights.top() : U32) == True{} : Bool}
   for hz: {(z < 128 : U32) == True{} : Bool}
   {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (x, (y, z)) : U32 & (U32 & U32)}
 

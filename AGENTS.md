@@ -301,6 +301,10 @@ with an empty bag.
 back and fast, `Day.run`), 65536 T; F's and T's bits are also main.bend's
 switches (`Run.on`: the readout, full screen); C turns the weather on its press
 (`Wet.turn_key`).
+- How many heights a column has and where the sea lies are
+`src/heights.bend`'s, which imports nothing but Base: a look's height is so
+many blocks from `Heights.level()`, and a law's or a walk's bound is
+`Heights.top()`, never a number.
 - The world's one `Array<U32>` is laid out in `src/layout.bend`, which alone
 knows where a part starts and what a column's sixteen words hold, none
 spare; it is 2^20 words, more with the screen's (`Screen.room`). First in it

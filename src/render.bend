@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./world.bend as World
+import ./heights.bend as Heights
 import ./sky.bend as Sky
 import ./water.bend as Water
 import ./clouds.bend as Clouds
@@ -89,7 +90,7 @@ def far_solid(+y: F32, +word: U32) -> Bool:
 
 def solid_word(+far: Bool, +y: F32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, +word) = r
-  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < 32.0 : F32) && Util.on(word, Util.bit(F32.to_u32(y)))))
+  (w, Bool.pick(Bool, far, far_solid(y, word), (y >= 0.0 : F32) && (y < Heights.roof() : F32) && Util.on(word, Util.bit(F32.to_u32(y)))))
 
 # a cell past the window's side is the far map's, for a block near it too
 def solid_in(distant: Bool, w: Array<U32>, +base: U32, +fm: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & Bool:
@@ -157,7 +158,7 @@ def level_fin(+in: Bool, +y: U32, r: Array<U32> & U32) -> Array<U32> & U32:
   (w, Bool.pick(U32, in, World.nib_get(word, y), 0))
 
 def level_at(w: Array<U32>, +base: U32, +x: F32, +y: F32, +z: F32) -> Array<U32> & U32:
-  +yi = U32.min(F32.to_u32(y), 31)
+  +yi = U32.min(F32.to_u32(y), (Heights.top() - 1 : U32))
   level_fin(World.inside(x, y, z), yi, Array.get(U32, w, (World.light_at(World.col_at(base, F32.to_u32(x), F32.to_u32(z))) + yi / 8 : U32)))
 
 def levels(n: Nat, +four: Bool, +base: U32, +acc: U32, +i: U32, +ox: F32, +oy: F32, +oz: F32, +ux: F32, +uz: F32, +ey: F32, +ez: F32,

@@ -1,6 +1,7 @@
 import Base
 import ./util.bend as Util
 import ./world.bend as World
+import ./heights.bend as Heights
 import ./sky.bend as Sky
 import ./clouds.bend as Clouds
 import ./walk.bend as Walk
@@ -146,7 +147,7 @@ def in_air(+near: Bool, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z
 
 def sunlit(+near: Bool, w: Array<U32>, +base: U32, +open: U32, +wind: U32, +x: F32, +y: F32, +z: F32,
            +lx: F32, +ly: F32, +lz: F32) -> Array<U32> & F32:
-  in_air(near && (y < 32.0 : F32) && Walk.inside(128.0, x, z), base, open, wind, x, y, z, lx, ly, lz, Array.get(U32, w, World.col_at(base, F32.to_u32(x), F32.to_u32(z))))
+  in_air(near && (y < Heights.roof() : F32) && Walk.inside(128.0, x, z), base, open, wind, x, y, z, lx, ly, lz, Array.get(U32, w, World.col_at(base, F32.to_u32(x), F32.to_u32(z))))
 
 def beamed(+q: U32, +bits: U32, +sun: F32, r: Array<U32> & F32) -> Array<U32> & U32:
   (w, +cloud) = r

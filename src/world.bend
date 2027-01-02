@@ -54,13 +54,13 @@ def tnoise(+u: F32, +v: F32) -> F32:
 def col_at(+base: U32, +x: U32, +z: U32) -> U32:
   (((base + x * 128 + z) * 16) .&. 262143 : U32)
 
-# a local cell as one word, (lx * 32 + y) * 128 + lz, and back: the
+# a local cell as one word, (lx * top + y) * 128 + lz, and back: the
 # pick's (Player.aim) and the light's rounds'
 def pk_u(+x: U32, +y: U32, +z: U32) -> U32:
-  ((x * 32 + y) * 128 + z : U32)
+  ((x * Heights.top() + y) * 128 + z : U32)
 
-def ix_x(+i: U32) -> U32: (i / 4096 : U32)
-def ix_y(+i: U32) -> U32: (i / 128 % 32 : U32)
+def ix_x(+i: U32) -> U32: (i / 128 / Heights.top() : U32)
+def ix_y(+i: U32) -> U32: (i / 128 % Heights.top() : U32)
 def ix_z(+i: U32) -> U32: (i % 128 : U32)
 
 # the flow's mark of the column at a slot
@@ -458,8 +458,8 @@ def spread(+id: U32, +base: U32, +l: U32, r: Array<U32> & List<&2, U32>) -> Arra
   +x = ix_x(id)
   +y = ix_y(id)
   +z = ix_z(id)
-  give((x < 127 : U32), (id + 4096 : U32), base, l, give((x > 0 : U32), (id - 4096 : U32), base, l,
-    give((y < 31 : U32), (id + 128 : U32), base, l, give((y > 0 : U32), (id - 128 : U32), base, l,
+  give((x < 127 : U32), (id + pk_u(1, 0, 0) : U32), base, l, give((x > 0 : U32), (id - pk_u(1, 0, 0) : U32), base, l,
+    give((y + 1 < Heights.top() : U32), (id + 128 : U32), base, l, give((y > 0 : U32), (id - 128 : U32), base, l,
       give((z < 127 : U32), (id + 1 : U32), base, l, give((z > 0 : U32), (id - 1 : U32), base, l, r))))))
 
 def round(f: List<&2, U32>, +base: U32, +l: U32, r: Array<U32> & List<&2, U32>) -> Array<U32> & List<&2, U32>:
@@ -782,7 +782,7 @@ def pour(w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> World:
 def inside(+vx: F32, +vy: F32, +vz: F32) -> Bool:
   (vx > (0.0 - 0.5) : F32) && (vx < 127.5 : F32) &&
   (vz > (0.0 - 0.5) : F32) && (vz < 127.5 : F32) &&
-  (vy > (0.0 - 0.5) : F32) && (vy < 31.5 : F32)
+  (vy > (0.0 - 0.5) : F32) && (vy < Heights.roof() - 0.5 : F32)
 
 def solid_bit(+ybit: U32, r: Array<U32> & U32) -> Array<U32> & Bool:
   (w, b) = r
@@ -884,7 +884,7 @@ def probe_in(ok: Bool, w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
       probe_mask(lx, y, lz, word_at(w, lx, lz, 0))
 
 def probe(w: World, +lx: U32, +y: U32, +lz: U32) -> World & U32:
-  probe_in((lx < 128 : U32) && (lz < 128 : U32) && (y < 32 : U32), w, lx, y, lz)
+  probe_in((lx < 128 : U32) && (lz < 128 : U32) && (y < Heights.top() : U32), w, lx, y, lz)
 
 # A solid placed in water shoves the water up its column, into the first
 # cells with room, each marked so the flow takes it from there (a lake
@@ -923,7 +923,7 @@ def shove_if(some: Bool, w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> Worl
     case False{}:
       w
     case True{}:
-      shove_fin(32n, False{}, lx, (y + 1 : U32), lz, a, probe(w, lx, (y + 1 : U32), lz))
+      shove_fin(U32.to_nat(Heights.top()), False{}, lx, (y + 1 : U32), lz, a, probe(w, lx, (y + 1 : U32), lz))
 
 def shove(w: World, +lx: U32, +y: U32, +lz: U32, +a: U32) -> World:
   shove_if((a > 0 : U32), w, lx, y, lz, a)

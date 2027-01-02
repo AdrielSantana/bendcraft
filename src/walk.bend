@@ -498,7 +498,7 @@ def run_far(fuel: Nat, w: Array<U32>, +fm: U32, +ln: Util.Line, +t0: F32, +end: 
   +ix = (1.0 / Util.rate(dx) : F32)
   +iz = (1.0 / Util.rate(dz) : F32)
   +iy = (1.0 / Util.rate(dy) : F32)
-  +last = F32.min(F32.min(end, ((Bool.pick(F32, (dy > 0.0 : F32), 32.0, 0.0) - oy) * iy : F32)),
+  +last = F32.min(F32.min(end, ((Bool.pick(F32, (dy > 0.0 : F32), Heights.roof(), 0.0) - oy) * iy : F32)),
     F32.min(((256.0 * px1 + bx - fox) * ix - 0.001 : F32), ((256.0 * pz1 + bz - foz) * iz - 0.001 : F32)))
   +ex = off_grid((fox + dx * t0 : F32))
   +ey = off_grid((oy + dy * t0 : F32))

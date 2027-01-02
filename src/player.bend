@@ -3,6 +3,7 @@ import ./camera.bend as Camera
 import ./walk.bend as Walk
 import ./util.bend as Util
 import ./world.bend as World
+import ./heights.bend as Heights
 import ./flow.bend as Flow
 import ./render.bend as Render
 import ./day.bend as Day
@@ -122,7 +123,7 @@ def feed(evs: List<Event>, g: Game) -> Game:
 # ---------- picking the block under the crosshair ----------
 # The eye's walk, 40 steps (Walk.walk_from), which meets a torch's stick
 # and no leaf's hole: the block hit and the air cell before it
-# (Render.face), as words 1 + (lx * 32 + y) * 128 + lz, 0 for none; a
+# (Render.face), as words, 1 + World.pk_u, 0 for none; a
 # cell past the window is none, so nothing is placed there, and neither
 # is anything against a torch, met inside its cell.
 
@@ -189,7 +190,7 @@ def edit_if(act: Bool, +idx: U32, set: Bool, what: U32, r: World.World & List<&2
       edit_solid(set, what, idx, bag, World.wsolid(w, U32.to_f32(World.ix_x(idx)), U32.to_f32(World.ix_y(idx)), U32.to_f32(World.ix_z(idx))))
 
 def edit_world(act: Bool, +idx: U32, set: Bool, what: U32, r: World.World & List<&2, Nat>) -> World.World & List<&2, Nat>:
-  edit_if(act && (idx < 524288 : U32), idx, set, what, r)
+  edit_if(act && (idx < World.pk_u(128, 0, 0) : U32), idx, set, what, r)
 
 # ---------- the torch ----------
 # The tenth slot's torch costs nothing: a right click stands one in the
@@ -310,7 +311,7 @@ def step_bump(me: Me, +npx: F32, +npz: F32, +ty: F32, below: Bool, bank: Bool, r
   +bump = (vy > 0.0 : F32) && above
   +feet = (ty - eye() : F32)
   +npy = F32.clamp(Bool.pick(F32, land, (F32.floor(feet) + 1.0 + eye() : F32),
-                             Bool.pick(F32, bump, py, ty)), eye(), 31.5)
+                             Bool.pick(F32, bump, py, ty)), eye(), (Heights.roof() - 0.5 : F32))
   +nvy = Bool.pick(F32, (land && Util.on(held, 8192)) || bank, 0.2,
                    Bool.pick(F32, land || bump, 0.0, vy))
   +cx = F32.to_u32(npx)

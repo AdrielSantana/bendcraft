@@ -8,6 +8,7 @@ import Base
 import ./LAWS.bend as Laws
 import ./src/inventory.bend as Inventory
 import ./src/world.bend as World
+import ./src/heights.bend as Heights
 import bend-collections-laws-containers@1.0.0.0/proofs/lib/nat.bend as N
 import bend-collections-laws-containers@1.0.0.0/proofs/lib/u32.bend as U
 import bend-collections-laws-containers@1.0.0.0/proofs/lib/u32div.bend as UD
@@ -341,21 +342,6 @@ def rest(+p: U32, +q: U32, +d: U32, +rv: Nat, +hd: {U32.is_zero(d) == False{} : 
 def Under(+a: U32, +n: Nat) -> Data:
   {Nat.is_lt(U32.to_nat(a), n) == True{} : Bool}
 
-# (a * d1 + b) * d2 + c is a * (d1 * d2) + (b * d2 + c)
-def spread(+a: Nat, +b: Nat, +c: Nat, +d1: Nat, +d2: Nat) -> {Nat.add(Nat.mul(Nat.add(Nat.mul(a, d1), b), d2), c) == Nat.add(Nat.mul(a, Nat.mul(d1, d2)), Nat.add(Nat.mul(b, d2), c)) : Nat}:
-  %NA.add_assoc(Nat.mul(a, Nat.mul(d1, d2)), Nat.mul(b, d2), c) : {Nat.add(Nat.mul(Nat.add(Nat.mul(a, d1), b), d2), c) == _ : Nat}
-  %NA.mul_assoc(a, d1, d2) : {Nat.add(Nat.mul(Nat.add(Nat.mul(a, d1), b), d2), c) == Nat.add(Nat.add(_, Nat.mul(b, d2)), c) : Nat}
-  %NA.mul_add_right(Nat.mul(a, d1), b, d2) : {Nat.add(Nat.mul(Nat.add(Nat.mul(a, d1), b), d2), c) == Nat.add(_, c) : Nat}
-  {==}
-
-# the cell's word, (x * 32 + y) * 128 + z: its column part x * 32 + y
-def col_val(+x: U32, +y: U32, hx: Under(x, 128n), hy: Under(y, 32n)) -> {U32.to_nat(U32.add(U32.mul(x, 32), y)) == Nat.add(Nat.mul(U32.to_nat(x), 32n), U32.to_nat(y)) : Nat}:
-  pack_val(x, 32, y, 12n, {==}, digit_lt(U32.to_nat(x), 128n, 32n, U32.to_nat(y), hx, hy))
-
-def col_lt(+x: U32, +y: U32, +hx: Under(x, 128n), +hy: Under(y, 32n)) -> {Nat.is_lt(U32.to_nat(U32.add(U32.mul(x, 32), y)), 4096n) == True{} : Bool}:
-  %Equal.sym(Nat, U32.to_nat(U32.add(U32.mul(x, 32), y)), Nat.add(Nat.mul(U32.to_nat(x), 32n), U32.to_nat(y)), col_val(x, y, hx, hy)) : {Nat.is_lt(_, 4096n) == True{} : Bool}
-  digit_lt(U32.to_nat(x), 128n, 32n, U32.to_nat(y), hx, hy)
-
 def pow2_add(+a: Nat, +b: Nat) -> {Nat.mul(SC.pow2(a), SC.pow2(b)) == SC.pow2(Nat.add(a, b)) : Nat}:
   match a:
     case 0n:
@@ -372,30 +358,40 @@ def shift_lt(+q: Nat, +r: Nat, +a: Nat, +b: Nat, +d: Nat, hd: {SC.pow2(b) == d :
   %Equal.sym(Nat, SC.pow2(b), d, hd) : {Nat.is_lt(Nat.add(Nat.mul(q, d), r), Nat.mul(SC.pow2(a), _)) == True{} : Bool}
   digit_lt(q, SC.pow2(a), d, r, hq, hr)
 
-def cell_val(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, 32n), hz: Under(z, 128n)) -> {U32.to_nat(World.pk_u(x, y, z)) == Nat.add(Nat.mul(U32.to_nat(U32.add(U32.mul(x, 32), y)), 128n), U32.to_nat(z)) : Nat}:
-  pack_val(U32.add(U32.mul(x, 32), y), 128, z, Nat.add(12n, 7n), {==}, shift_lt(U32.to_nat(U32.add(U32.mul(x, 32), y)), U32.to_nat(z), 12n, 7n, U32.to_nat(128), {==}, col_lt(x, y, hx, hy), hz))
+# the cell's word, (x * top + y) * 128 + z: its column part x * top + y,
+# the top being 2^top_log
+def top_log() -> Nat: 5n
 
-def cell_z(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, 32n), +hz: Under(z, 128n)) -> {World.ix_z(World.pk_u(x, y, z)) == z : U32}:
-  digit(World.pk_u(x, y, z), U32.to_nat(U32.add(U32.mul(x, 32), y)), 128, z, {==}, cell_val(x, y, z, hx, hy, hz), hz)
+def col_bound(+x: U32, +y: U32, hx: Under(x, 128n), hy: Under(y, U32.to_nat(Heights.top()))) -> {Nat.is_lt(Nat.add(Nat.mul(U32.to_nat(x), U32.to_nat(Heights.top())), U32.to_nat(y)), SC.pow2(Nat.add(7n, top_log()))) == True{} : Bool}:
+  shift_lt(U32.to_nat(x), U32.to_nat(y), 7n, top_log(), U32.to_nat(Heights.top()), {==}, hx, hy)
 
-def cell_col(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, 32n), +hz: Under(z, 128n)) -> {U32.div(World.pk_u(x, y, z), 128) == U32.add(U32.mul(x, 32), y) : U32}:
-  rest(World.pk_u(x, y, z), U32.add(U32.mul(x, 32), y), 128, U32.to_nat(z), {==}, cell_val(x, y, z, hx, hy, hz), hz)
+def col_val(+x: U32, +y: U32, hx: Under(x, 128n), hy: Under(y, U32.to_nat(Heights.top()))) -> {U32.to_nat(U32.add(U32.mul(x, Heights.top()), y)) == Nat.add(Nat.mul(U32.to_nat(x), U32.to_nat(Heights.top())), U32.to_nat(y)) : Nat}:
+  pack_val(x, Heights.top(), y, Nat.add(7n, top_log()), {==}, col_bound(x, y, hx, hy))
 
-def cell_y(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, 32n), +hz: Under(z, 128n)) -> {World.ix_y(World.pk_u(x, y, z)) == y : U32}:
-  %Equal.sym(U32, U32.div(World.pk_u(x, y, z), 128), U32.add(U32.mul(x, 32), y), cell_col(x, y, z, hx, hy, hz)) : {U32.mod(_, 32) == y : U32}
-  digit(U32.add(U32.mul(x, 32), y), U32.to_nat(x), 32, y, {==}, col_val(x, y, hx, hy), hy)
+def col_lt(+x: U32, +y: U32, +hx: Under(x, 128n), +hy: Under(y, U32.to_nat(Heights.top()))) -> {Nat.is_lt(U32.to_nat(U32.add(U32.mul(x, Heights.top()), y)), SC.pow2(Nat.add(7n, top_log()))) == True{} : Bool}:
+  %Equal.sym(Nat, U32.to_nat(U32.add(U32.mul(x, Heights.top()), y)), Nat.add(Nat.mul(U32.to_nat(x), U32.to_nat(Heights.top())), U32.to_nat(y)), col_val(x, y, hx, hy)) : {Nat.is_lt(_, SC.pow2(Nat.add(7n, top_log()))) == True{} : Bool}
+  col_bound(x, y, hx, hy)
 
-def cell_x_val(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, 32n), hz: Under(z, 128n)) -> {U32.to_nat(World.pk_u(x, y, z)) == Nat.add(Nat.mul(U32.to_nat(x), Nat.mul(32n, 128n)), Nat.add(Nat.mul(U32.to_nat(y), 128n), U32.to_nat(z))) : Nat}:
-  %spread(U32.to_nat(x), U32.to_nat(y), U32.to_nat(z), 32n, 128n) : {U32.to_nat(World.pk_u(x, y, z)) == _ : Nat}
-  %col_val(x, y, hx, hy) : {U32.to_nat(World.pk_u(x, y, z)) == Nat.add(Nat.mul(_, 128n), U32.to_nat(z)) : Nat}
-  cell_val(x, y, z, hx, hy, hz)
+def cell_val(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, U32.to_nat(Heights.top())), hz: Under(z, 128n)) -> {U32.to_nat(World.pk_u(x, y, z)) == Nat.add(Nat.mul(U32.to_nat(U32.add(U32.mul(x, Heights.top()), y)), 128n), U32.to_nat(z)) : Nat}:
+  pack_val(U32.add(U32.mul(x, Heights.top()), y), 128, z, Nat.add(Nat.add(7n, top_log()), 7n), {==}, shift_lt(U32.to_nat(U32.add(U32.mul(x, Heights.top()), y)), U32.to_nat(z), Nat.add(7n, top_log()), 7n, U32.to_nat(128), {==}, col_lt(x, y, hx, hy), hz))
 
-def cell_x(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, 32n), +hz: Under(z, 128n)) -> {World.ix_x(World.pk_u(x, y, z)) == x : U32}:
-  rest(World.pk_u(x, y, z), x, 4096, Nat.add(Nat.mul(U32.to_nat(y), 128n), U32.to_nat(z)), {==}, cell_x_val(x, y, z, hx, hy, hz), digit_lt(U32.to_nat(y), 32n, 128n, U32.to_nat(z), hy, hz))
+def cell_z(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, U32.to_nat(Heights.top())), +hz: Under(z, 128n)) -> {World.ix_z(World.pk_u(x, y, z)) == z : U32}:
+  digit(World.pk_u(x, y, z), U32.to_nat(U32.add(U32.mul(x, Heights.top()), y)), 128, z, {==}, cell_val(x, y, z, hx, hy, hz), hz)
+
+def cell_col(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, U32.to_nat(Heights.top())), +hz: Under(z, 128n)) -> {U32.div(World.pk_u(x, y, z), 128) == U32.add(U32.mul(x, Heights.top()), y) : U32}:
+  rest(World.pk_u(x, y, z), U32.add(U32.mul(x, Heights.top()), y), 128, U32.to_nat(z), {==}, cell_val(x, y, z, hx, hy, hz), hz)
+
+def cell_y(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, U32.to_nat(Heights.top())), +hz: Under(z, 128n)) -> {World.ix_y(World.pk_u(x, y, z)) == y : U32}:
+  %Equal.sym(U32, U32.div(World.pk_u(x, y, z), 128), U32.add(U32.mul(x, Heights.top()), y), cell_col(x, y, z, hx, hy, hz)) : {U32.mod(_, Heights.top()) == y : U32}
+  digit(U32.add(U32.mul(x, Heights.top()), y), U32.to_nat(x), Heights.top(), y, {==}, col_val(x, y, hx, hy), hy)
+
+def cell_x(+x: U32, +y: U32, +z: U32, +hx: Under(x, 128n), +hy: Under(y, U32.to_nat(Heights.top())), +hz: Under(z, 128n)) -> {World.ix_x(World.pk_u(x, y, z)) == x : U32}:
+  %Equal.sym(U32, U32.div(World.pk_u(x, y, z), 128), U32.add(U32.mul(x, Heights.top()), y), cell_col(x, y, z, hx, hy, hz)) : {U32.div(_, Heights.top()) == x : U32}
+  rest(U32.add(U32.mul(x, Heights.top()), y), x, Heights.top(), U32.to_nat(y), {==}, col_val(x, y, hx, hy), hy)
 
 def Laws.cell_reads_back(x, y, z, hx, hy, hz):
   +nx = under(x, 128, hx)
-  +ny = under(y, 32, hy)
+  +ny = under(y, Heights.top(), hy)
   +nz = under(z, 128, hz)
   %cell_x(x, y, z, nx, ny, nz) : {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (_, (y, z)) : U32 & (U32 & U32)}
   %cell_y(x, y, z, nx, ny, nz) : {(World.ix_x(World.pk_u(x, y, z)), (World.ix_y(World.pk_u(x, y, z)), World.ix_z(World.pk_u(x, y, z)))) == (World.ix_x(World.pk_u(x, y, z)), (_, z)) : U32 & (U32 & U32)}
